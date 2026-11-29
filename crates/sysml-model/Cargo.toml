@@ -15,6 +15,7 @@ workspace = true
 
 [dependencies]
 uuid.workspace = true
+serde.workspace = true
 
 [build-dependencies]
 serde_json.workspace = true

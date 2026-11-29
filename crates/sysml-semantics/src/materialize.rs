@@ -59,6 +59,74 @@ impl PartialEq for Overlay {
 
 impl Eq for Overlay {}
 
+/// A reference in an image: the position of the file among the snapshot's files, and the index.
+type At = (u32, u32);
+
+/// An implied relationship's ends in an image: its index, its sources and its targets.
+type EndsImage = (u32, Vec<At>, Vec<At>);
+
+/// An overlay as the library snapshot holds it (ADR 0024): each `Global` as the position of its
+/// file among the snapshot's files, and its index.
+#[derive(serde::Serialize, serde::Deserialize)]
+pub struct OverlayImage {
+    base: u32,
+    graph: Graph,
+    owned: Vec<(u32, Vec<u32>)>,
+    owner: Vec<(u32, u32)>,
+    ends: Vec<EndsImage>,
+    constructed: Vec<(u32, u32)>,
+    defaults: Vec<(u32, At)>,
+}
+
+impl Overlay {
+    /// The overlay as the snapshot holds it, with `at` giving each `Global`'s position. The maps
+    /// are written in key order, so the same overlay gives the same bytes.
+    pub fn to_image(&self, at: &dyn Fn(Global) -> (u32, u32)) -> OverlayImage {
+        fn sorted<K: Ord + Copy, V, W>(m: &HashMap<K, V>, f: impl Fn(&V) -> W) -> Vec<(K, W)> {
+            let mut v: Vec<(K, W)> = m.iter().map(|(k, x)| (*k, f(x))).collect();
+            v.sort_by_key(|e| e.0);
+            v
+        }
+        let ends = sorted(&self.ends, |(s, t)| {
+            (
+                s.iter().map(|g| at(*g)).collect::<Vec<_>>(),
+                t.iter().map(|g| at(*g)).collect::<Vec<_>>(),
+            )
+        });
+        OverlayImage {
+            base: self.base,
+            graph: self.graph.clone(),
+            owned: sorted(&self.owned, |v| v.clone()),
+            owner: sorted(&self.owner, |v| *v),
+            ends: ends.into_iter().map(|(k, (s, t))| (k, s, t)).collect(),
+            constructed: sorted(&self.constructed, |v| *v),
+            defaults: sorted(&self.defaults, |v| at(*v)),
+        }
+    }
+
+    /// The overlay of a snapshot, with `global` giving each position's `Global`.
+    pub fn from_image(i: OverlayImage, global: &dyn Fn((u32, u32)) -> Global) -> Overlay {
+        let globals = |v: Vec<(u32, u32)>| v.into_iter().map(global).collect::<Vec<_>>();
+        Overlay {
+            base: i.base,
+            graph: i.graph,
+            owned: i.owned.into_iter().collect(),
+            owner: i.owner.into_iter().collect(),
+            ends: i
+                .ends
+                .into_iter()
+                .map(|(k, s, t)| (k, (globals(s), globals(t))))
+                .collect(),
+            constructed: i.constructed.into_iter().collect(),
+            defaults: i
+                .defaults
+                .into_iter()
+                .map(|(k, v)| (k, global(v)))
+                .collect(),
+        }
+    }
+}
+
 impl Overlay {
     /// The number of implied elements.
     pub fn len(&self) -> usize {
@@ -88,6 +156,10 @@ impl Overlay {
 /// (ADR 0022).
 #[salsa::tracked(returns(ref), cycle_initial = no_overlay, cycle_fn = settle_overlay)]
 pub fn overlay(db: &dyn salsa::Database, project: Project, file: SourceFile) -> Overlay {
+    // A file of the library snapshot has its overlay already (ADR 0024).
+    if let Some(image) = file.image(db) {
+        return image.overlay.clone();
+    }
     let s = structure(db, file);
     let g = s.graph();
     let base = g.len() as u32;

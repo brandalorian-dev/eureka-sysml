@@ -1,0 +1,183 @@
+// SPDX-License-Identifier: Apache-2.0
+//! The library snapshot (ADR 0024): loaded, the libraries are what their text gives.
+
+use sysml_model::FileId;
+use sysml_semantics::{
+    derived, identity, overlay, resolved_names, view, Database, Global, Project, SourceFile,
+};
+use sysml_syntax::Language;
+#[cfg(target_arch = "wasm32")]
+use wasm_bindgen_test::wasm_bindgen_test as test;
+
+/// The KerML libraries loaded from their text, in the snapshot's order.
+fn from_text(db: &Database) -> (Project, Vec<SourceFile>) {
+    let corpus = sysml_corpus::Corpus::load().unwrap();
+    let files: Vec<SourceFile> = corpus
+        .sources()
+        .filter(|s| s.language == sysml_corpus::Language::KerML)
+        .enumerate()
+        .map(|(i, s)| {
+            SourceFile::new(
+                db,
+                FileId(i as u32),
+                s.id.clone(),
+                Language::KerML,
+                s.text.clone(),
+            )
+        })
+        .collect();
+    (Project::new(db, files.clone()), files)
+}
+
+#[test]
+fn the_snapshot_holds_the_kerml_libraries_from_the_pinned_archives() {
+    let snapshot = sysml_libraries::decode(sysml_libraries::SNAPSHOT).unwrap();
+    let h = &snapshot.header;
+    assert_eq!(h.format, sysml_libraries::FORMAT);
+    assert_eq!(h.release, "https://www.omg.org/spec/KerML/20250201");
+    let archives: Vec<&str> = h.archives.iter().map(|a| a.0.as_str()).collect();
+    assert_eq!(
+        archives,
+        [
+            "KerML/normative/Data-Type-Library.kpar",
+            "KerML/normative/Function-Library.kpar",
+            "KerML/normative/Semantic-Library.kpar"
+        ]
+    );
+    assert!(h.archives.iter().all(|a| a.1.len() == 64));
+    assert_eq!(h.crate_version, env!("CARGO_PKG_VERSION"));
+    assert_eq!(snapshot.files.len(), 36);
+}
+
+#[test]
+fn loaded_from_the_snapshot_the_libraries_are_what_their_text_gives() {
+    // every name resolves to the same element, every overlay is the same, and every element,
+    // implied ones included, has the same path() and KerML 9.1 id
+    let text_db = Database::default();
+    let (text_project, text_files) = from_text(&text_db);
+    let mut db = Database::default();
+    let libraries = sysml_libraries::load_builtin(&mut db, FileId(0));
+    assert_eq!(libraries.files.len(), text_files.len());
+    let position = |files: &[SourceFile], g: Global| {
+        (files.iter().position(|f| *f == g.file).unwrap(), g.index)
+    };
+    let (mut names, mut elements) = (0, 0);
+    for (i, (f, t)) in libraries.files.iter().zip(&text_files).enumerate() {
+        assert_eq!(f.path(&db), t.path(&text_db));
+        let ours = resolved_names(&db, libraries.project, *f);
+        let theirs = resolved_names(&text_db, text_project, *t);
+        assert_eq!(ours.len(), theirs.len(), "{}", f.path(&db));
+        for (a, b) in ours.iter().zip(theirs.iter()) {
+            assert_eq!(
+                (a.relationship, a.slot, a.position),
+                (b.relationship, b.slot, b.position)
+            );
+            assert_eq!(
+                a.target.map(|g| position(&libraries.files, g)),
+                b.target.map(|g| position(&text_files, g)),
+                "a name of {}",
+                f.path(&db)
+            );
+        }
+        names += ours.len();
+        // the same overlay, byte for byte once each reference is a file position
+        let ours = overlay(&db, libraries.project, *f)
+            .to_image(&|g| (position(&libraries.files, g).0 as u32, g.index));
+        let theirs = overlay(&text_db, text_project, *t)
+            .to_image(&|g| (position(&text_files, g).0 as u32, g.index));
+        assert_eq!(
+            postcard::to_stdvec(&ours).unwrap(),
+            postcard::to_stdvec(&theirs).unwrap(),
+            "the overlay of {}",
+            f.path(&db)
+        );
+        let n = view(&db, libraries.project, *f).len();
+        assert_eq!(n, view(&text_db, text_project, *t).len());
+        for index in 0..n as u32 {
+            let (x, y) = (Global { file: *f, index }, Global { file: *t, index });
+            assert_eq!(
+                derived::path(&db, libraries.project, x),
+                derived::path(&text_db, text_project, y),
+                "element {index} of file {i}"
+            );
+            assert_eq!(
+                identity::element_id(&db, libraries.project, x),
+                identity::element_id(&text_db, text_project, y)
+            );
+        }
+        elements += n;
+    }
+    // the 4,003 names, and the 24,931 lowered and 52,327 implied elements, of the libraries
+    assert_eq!((names, elements), (4_003, 24_931 + 52_327));
+}
+
+#[test]
+fn the_snapshot_is_what_the_text_gives_byte_for_byte() {
+    // images built here from text encode as those the build script wrote: the snapshot is
+    // deterministic, and holds nothing but what the text gives
+    let db = Database::default();
+    let (project, _) = from_text(&db);
+    let ours = sysml_semantics::image::build(&db, project);
+    let snapshot = sysml_libraries::decode(sysml_libraries::SNAPSHOT).unwrap();
+    for (a, b) in ours.iter().zip(&snapshot.files) {
+        assert_eq!(
+            postcard::to_stdvec(a).unwrap(),
+            postcard::to_stdvec(&b.image).unwrap(),
+            "{}",
+            b.path
+        );
+    }
+}
+
+#[test]
+fn a_user_model_resolves_against_the_loaded_libraries() {
+    let text = "classifier C specializes Base::Anything { feature f : ScalarValues::Integer; }";
+    let resolve = |db: &mut Database, libraries: Vec<SourceFile>| {
+        let user = SourceFile::new(
+            &*db,
+            FileId(100),
+            "user.kerml".into(),
+            Language::KerML,
+            text.into(),
+        );
+        let mut files = libraries.clone();
+        files.push(user);
+        let project = Project::new(&*db, files);
+        resolved_names(&*db, project, user)
+            .iter()
+            .map(|n| {
+                n.target
+                    .map(|g| derived::path(&*db, project, g).to_string())
+            })
+            .collect::<Vec<_>>()
+    };
+    let mut text_db = Database::default();
+    let (_, text_files) = from_text(&text_db);
+    let mut db = Database::default();
+    let libraries = sysml_libraries::load_builtin(&mut db, FileId(0));
+    let ours = resolve(&mut db, libraries.files);
+    assert_eq!(ours, resolve(&mut text_db, text_files));
+    assert_eq!(
+        ours,
+        [
+            Some("Base::Anything".to_owned()),
+            Some("ScalarValues::Integer".to_owned())
+        ]
+    );
+}
+
+#[test]
+fn a_snapshot_of_another_header_or_none_is_not_loaded() {
+    let mut snapshot = sysml_libraries::decode(sysml_libraries::SNAPSHOT).unwrap();
+    snapshot.header.crate_version = "0.0.0-other".to_owned();
+    let bytes = postcard::to_stdvec(&snapshot).unwrap();
+    let mut db = Database::default();
+    assert!(matches!(
+        sysml_libraries::load(&mut db, &bytes, FileId(0)),
+        Err(sysml_libraries::Error::Header { .. })
+    ));
+    assert!(matches!(
+        sysml_libraries::load(&mut db, &sysml_libraries::SNAPSHOT[..100], FileId(0)),
+        Err(sysml_libraries::Error::Decode(_))
+    ));
+}

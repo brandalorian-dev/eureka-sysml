@@ -14,13 +14,16 @@ use sysml_model::{
 use sysml_syntax::{Diagnostic, SyntaxElement, SyntaxKind as K, SyntaxNode, SyntaxToken};
 use uuid::Uuid;
 
-/// The elements lowered from one file.
+/// The elements lowered from one file. The library snapshot holds it without its diagnostics,
+/// which a library has none of (ADR 0024).
+#[derive(serde::Serialize, serde::Deserialize)]
 pub struct Lowered {
     /// The fragment: the root namespace and everything it owns.
     pub graph: Graph,
     /// The root namespace (KerML 8.2.3.4.1).
     pub root: ElementIx,
     /// Problems the syntax does not show, such as a literal too large for its type.
+    #[serde(skip)]
     pub diagnostics: Vec<Diagnostic>,
 }
 

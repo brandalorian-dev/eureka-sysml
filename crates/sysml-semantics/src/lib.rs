@@ -39,6 +39,7 @@ macro_rules! settle {
 pub mod checks;
 pub mod derived;
 pub mod identity;
+pub mod image;
 mod implied;
 mod lower;
 mod materialize;

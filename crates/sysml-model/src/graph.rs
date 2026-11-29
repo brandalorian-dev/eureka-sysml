@@ -18,7 +18,9 @@ use std::collections::HashMap;
 use uuid::Uuid;
 
 /// The index of an element in its [`Graph`].
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
+)]
 pub struct ElementIx(u32);
 
 impl ElementIx {
@@ -39,15 +41,19 @@ impl ElementIx {
 }
 
 /// The index of an unresolved name in its [`Graph`].
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
+)]
 pub struct NameIx(u32);
 
 /// The file a source span is in, numbered by whoever builds the graph.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
+)]
 pub struct FileId(pub u32);
 
 /// A byte range in a file.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub struct Span {
     /// The file.
     pub file: FileId,
@@ -59,7 +65,7 @@ pub struct Span {
 
 /// One end of a relationship: an element, or until name resolution (step 1a.7) the qualified
 /// name the text gives for it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum Endpoint {
     /// A resolved element.
     Element(ElementIx),
@@ -68,7 +74,7 @@ pub enum Endpoint {
 }
 
 /// A qualified name as written (KerML 8.2.3.4.1), waiting for resolution.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct QualifiedName {
     /// `$::` at the start: the global namespace.
     pub global: bool,
@@ -79,7 +85,7 @@ pub struct QualifiedName {
 }
 
 /// The value of an attribute that is not a reference.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize)]
 pub enum Value {
     /// A Boolean.
     Boolean(bool),
@@ -93,8 +99,39 @@ pub enum Value {
     Enumeration(&'static str),
 }
 
+/// A value as it is read back: an enumeration literal is mapped to the metamodel's own string,
+/// so `Value::Enumeration` keeps a `&'static str` (the library snapshot, ADR 0024).
+#[derive(serde::Deserialize)]
+enum ValueRepr {
+    Boolean(bool),
+    String(Box<str>),
+    Integer(i64),
+    Real(f64),
+    Enumeration(String),
+}
+
+impl<'de> serde::Deserialize<'de> for Value {
+    fn deserialize<D: serde::Deserializer<'de>>(de: D) -> Result<Value, D::Error> {
+        Ok(match ValueRepr::deserialize(de)? {
+            ValueRepr::Boolean(b) => Value::Boolean(b),
+            ValueRepr::String(s) => Value::String(s),
+            ValueRepr::Integer(i) => Value::Integer(i),
+            ValueRepr::Real(r) => Value::Real(r),
+            ValueRepr::Enumeration(e) => Value::Enumeration(
+                crate::ENUMERATION_LITERALS
+                    .iter()
+                    .copied()
+                    .find(|l| *l == e)
+                    .ok_or_else(|| {
+                        serde::de::Error::custom(format!("`{e}` is no enumeration literal"))
+                    })?,
+            ),
+        })
+    }
+}
+
 /// One element of the graph.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Element {
     metaclass: Metaclass,
     span: Option<Span>,
@@ -145,6 +182,57 @@ pub struct Graph {
     ids: Vec<Uuid>,
     by_id: HashMap<Uuid, ElementIx>,
     names: Vec<QualifiedName>,
+}
+
+/// The graph as it is serialized, for the library snapshot (ADR 0024): without the map from ids,
+/// which is rebuilt, so the same graph always gives the same bytes.
+#[derive(serde::Serialize)]
+struct GraphRef<'a> {
+    elements: &'a Vec<Element>,
+    ids: &'a Vec<Uuid>,
+    names: &'a Vec<QualifiedName>,
+}
+
+#[derive(serde::Deserialize)]
+struct GraphData {
+    elements: Vec<Element>,
+    ids: Vec<Uuid>,
+    names: Vec<QualifiedName>,
+}
+
+impl serde::Serialize for Graph {
+    fn serialize<S: serde::Serializer>(&self, ser: S) -> Result<S::Ok, S::Error> {
+        GraphRef {
+            elements: &self.elements,
+            ids: &self.ids,
+            names: &self.names,
+        }
+        .serialize(ser)
+    }
+}
+
+impl<'de> serde::Deserialize<'de> for Graph {
+    fn deserialize<D: serde::Deserializer<'de>>(de: D) -> Result<Graph, D::Error> {
+        let GraphData {
+            elements,
+            ids,
+            names,
+        } = GraphData::deserialize(de)?;
+        if elements.len() != ids.len() {
+            return Err(serde::de::Error::custom("a graph has one id per element"));
+        }
+        let by_id = ids
+            .iter()
+            .enumerate()
+            .map(|(i, id)| (*id, ElementIx(i as u32)))
+            .collect();
+        Ok(Graph {
+            elements,
+            ids,
+            by_id,
+            names,
+        })
+    }
 }
 
 impl Graph {

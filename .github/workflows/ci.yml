@@ -150,6 +150,62 @@ jobs:
       - name: smoke-test the package from JavaScript
         run: node scripts/smoke_wasm_pkg.mjs
 
+  # The §7 budgets that can be measured, gated by instruction count (ADR 0025): each budget's
+  # probe runs once under Cachegrind and is compared with its baseline in
+  # crates/sysml-bench/baselines.json. Wall-clock times are measured and reported, not gated.
+  budgets:
+    name: Budgets (instruction counts)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Cache spec files
+        uses: actions/cache@v6
+        with:
+          path: docs/specs
+          key: specs-${{ hashFiles('specs.lock.json') }}
+
+      - name: Fetch and verify specs
+        run: python scripts/fetch_specs.py fetch
+
+      # The spec snippets (ADR 0016) are extracted from the pinned PDFs, never committed. The
+      # runner is pinned to ubuntu-24.04 for its poppler 24.02, which the script checks.
+      - name: Extract the spec snippets, install Valgrind
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends poppler-utils valgrind
+          python scripts/extract_spec_snippets.py
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: budgets
+
+      - name: Build the probes
+        run: cargo build --release --locked -p sysml-bench --example library_load_probe
+
+      - name: library-load, by instruction count
+        run: |
+          echo "### Budgets" >> "$GITHUB_STEP_SUMMARY"
+          python scripts/check_instruction_budget.py crates/sysml-bench/baselines.json \
+            library-load target/release/examples/library_load_probe
+
+      - name: library-load, wall clock (reported, not gated)
+        run: |
+          cargo bench --locked -p sysml-bench --bench libraries 2>&1 | tee bench.log
+          {
+            echo ""
+            echo "Wall clock on this runner (< 300 ms server budget, for all 10 libraries):"
+            echo '```'
+            grep -E "library_load" bench.log
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
   # Builds and tests with exactly the minimum Rust version that Cargo.toml declares, so a
   # dependency update that needs a newer compiler fails here instead of going unnoticed.
   msrv:

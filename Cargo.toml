@@ -29,6 +29,9 @@ rowan = "0.17"
 salsa = { version = "0.28", default-features = false, features = ["macros", "inventory"] }
 sysml-syntax = { path = "crates/sysml-syntax", version = "0.0.1" }
 sysml-semantics = { path = "crates/sysml-semantics", version = "0.0.1" }
+sysml-libraries = { path = "crates/sysml-libraries", version = "0.0.1" }
+# The library snapshot's format (ADR 0024).
+postcard = { version = "1", default-features = false, features = ["use-std"] }
 wasm-bindgen-test = "0.3"
 expect-test = "1"
 

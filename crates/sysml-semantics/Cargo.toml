@@ -13,6 +13,7 @@ authors.workspace = true
 workspace = true
 
 [dependencies]
+serde.workspace = true
 sysml-model.workspace = true
 sysml-syntax.workspace = true
 uuid = { workspace = true, features = ["v5"] }
