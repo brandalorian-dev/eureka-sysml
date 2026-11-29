@@ -1,0 +1,727 @@
+{
+ "$comment": "SPDX-License-Identifier: Apache-2.0. The open names of the KerML spec snippets that are valid models but name what the snippet does not declare (ADR 0016, step 1a.12): by snippet id, every name, as written, that does not resolve against the KerML libraries. Every other valid KerML snippet resolves with zero diagnostics. Kept exact by crates/sysml-libraries/tests/snippets.rs.",
+ "kerml/7.2.3.2/1": [
+  "Application Layer",
+  "Data Layer",
+  "External Interface Layer",
+  "Service Layer"
+ ],
+ "kerml/7.2.3.2/2": [
+  "Data Layer",
+  "External Interface Layer",
+  "Service Layer"
+ ],
+ "kerml/7.2.4.2/4": [
+  "A",
+  "B"
+ ],
+ "kerml/7.2.5.4/2": [
+  "N4"
+ ],
+ "kerml/7.2.5.4/4": [
+  "N4::A",
+  "N5"
+ ],
+ "kerml/7.2.5.4/5": [
+  "Annotations",
+  "Approved",
+  "NA"
+ ],
+ "kerml/7.3.2.2/1": [
+  "B"
+ ],
+ "kerml/7.3.2.2/5": [
+  "MaterialThing",
+  "Wheel"
+ ],
+ "kerml/7.3.2.3/1": [
+  "A",
+  "B",
+  "x"
+ ],
+ "kerml/7.3.2.3/2": [
+  "A",
+  "B",
+  "C"
+ ],
+ "kerml/7.3.2.3/3": [
+  "A",
+  "B"
+ ],
+ "kerml/7.3.2.4/2": [
+  "Conjugate1",
+  "Conjugate2",
+  "Original"
+ ],
+ "kerml/7.3.2.4/3": [
+  "Original"
+ ],
+ "kerml/7.3.2.5/1": [
+  "A",
+  "B",
+  "Mammal",
+  "Mineral",
+  "Person::children",
+  "Person::parents"
+ ],
+ "kerml/7.3.2.5/2": [
+  "A",
+  "B",
+  "Mammal",
+  "Mineral",
+  "Person::children",
+  "Person::parents"
+ ],
+ "kerml/7.3.2.5/3": [
+  "A",
+  "Animal",
+  "Anything",
+  "B",
+  "Mineral"
+ ],
+ "kerml/7.3.2.7/2": [
+  "Adult",
+  "Child"
+ ],
+ "kerml/7.3.3.2/2": [
+  "Fuel"
+ ],
+ "kerml/7.3.3.3/1": [
+  "A",
+  "B"
+ ],
+ "kerml/7.3.3.3/2": [
+  "A",
+  "B",
+  "C"
+ ],
+ "kerml/7.3.3.3/3": [
+  "A",
+  "B"
+ ],
+ "kerml/7.3.4.2/1": [
+  "A",
+  "B",
+  "f",
+  "g"
+ ],
+ "kerml/7.3.4.2/2": [
+  "Person"
+ ],
+ "kerml/7.3.4.2/3": [
+  "Fuel"
+ ],
+ "kerml/7.3.4.2/4": [
+  "Person",
+  "children"
+ ],
+ "kerml/7.3.4.2/6": [
+  "Person",
+  "children",
+  "parents",
+  "siblings"
+ ],
+ "kerml/7.3.4.2/7": [
+  "Entry",
+  "Fuel",
+  "Object",
+  "amount",
+  "entries",
+  "sum"
+ ],
+ "kerml/7.3.4.3/1": [
+  "Organization",
+  "Person",
+  "customer",
+  "employer"
+ ],
+ "kerml/7.3.4.3/2": [
+  "Organization",
+  "Person",
+  "customer",
+  "employer"
+ ],
+ "kerml/7.3.4.3/3": [
+  "Food",
+  "InventoryItem"
+ ],
+ "kerml/7.3.4.4/1": [
+  "mother",
+  "parent",
+  "person"
+ ],
+ "kerml/7.3.4.4/2": [
+  "driveWheels",
+  "rearWheels",
+  "wheels"
+ ],
+ "kerml/7.3.4.4/3": [
+  "driveWheels",
+  "wheels"
+ ],
+ "kerml/7.3.4.4/5": [
+  "DriveWheel",
+  "anyWheels"
+ ],
+ "kerml/7.3.4.4/6": [
+  "URL"
+ ],
+ "kerml/7.3.4.5/1": [
+  "LegalRecord::guardian",
+  "RegisteredAsset::identifier",
+  "Vehicle::vin",
+  "parent"
+ ],
+ "kerml/7.3.4.5/2": [
+  "RegisteredAsset::identifier",
+  "Vehicle::vin",
+  "legalIdentification"
+ ],
+ "kerml/7.3.4.5/3": [
+  "RegisteredAsset::identifier",
+  "legalIdentification"
+ ],
+ "kerml/7.3.4.5/5": [
+  "AutomobileWheel",
+  "Wheel"
+ ],
+ "kerml/7.3.4.6/1": [
+  "children",
+  "parents",
+  "siblings"
+ ],
+ "kerml/7.3.4.6/2": [
+  "children",
+  "parents",
+  "road",
+  "siblings",
+  "vehicle",
+  "wheelAssembly",
+  "wheels"
+ ],
+ "kerml/7.3.4.7/1": [
+  "Person::child",
+  "Person::parent"
+ ],
+ "kerml/7.3.4.7/2": [
+  "Person::children",
+  "Person::parents"
+ ],
+ "kerml/7.3.4.7/4": [
+  "B"
+ ],
+ "kerml/7.3.4.8/2": [
+  "Engine"
+ ],
+ "kerml/7.4.10.2/1": [
+  "Computer"
+ ],
+ "kerml/7.4.10.3/1": [
+  "Fuel"
+ ],
+ "kerml/7.4.10.3/2": [
+  "Fuel"
+ ],
+ "kerml/7.4.10.3/3": [
+  "Fuel",
+  "engine",
+  "fuelIn",
+  "fuelOut",
+  "fuelTank"
+ ],
+ "kerml/7.4.10.3/4": [
+  "engine",
+  "fuelIn",
+  "fuelOut",
+  "fuelTank"
+ ],
+ "kerml/7.4.10.3/5": [
+  "Focus",
+  "Image",
+  "Shoot"
+ ],
+ "kerml/7.4.11/1": [
+  "Integer",
+  "Natural",
+  "Rational",
+  "size",
+  "sum"
+ ],
+ "kerml/7.4.11/2": [
+  "Natural"
+ ],
+ "kerml/7.4.11/3": [
+  "Engine",
+  "Rational",
+  "Real",
+  "TestRecord",
+  "averageScore",
+  "standardEngine"
+ ],
+ "kerml/7.4.11/4": [
+  "ApplyTorque",
+  "Command",
+  "GenerateTorque",
+  "Torque"
+ ],
+ "kerml/7.4.12/1": [
+  "Positive",
+  "Wheel"
+ ],
+ "kerml/7.4.12/3": [
+  "n",
+  "wheels",
+  "zeroOrMore"
+ ],
+ "kerml/7.4.13/1": [
+  "Boolean",
+  "String"
+ ],
+ "kerml/7.4.13/2": [
+  "SecurityDesign",
+  "SecurityRelated"
+ ],
+ "kerml/7.4.13/3": [
+  "ApprovalAnnotation",
+  "Design",
+  "approved",
+  "approver"
+ ],
+ "kerml/7.4.13/4": [
+  "ApprovalAnnotation",
+  "Design",
+  "approved",
+  "approver"
+ ],
+ "kerml/7.4.13/5": [
+  "ApprovalAnnotation",
+  "approved",
+  "approver"
+ ],
+ "kerml/7.4.13/7": [
+  "SemanticMetadata",
+  "baseType"
+ ],
+ "kerml/7.4.13/8": [
+  "SemanticMetadata",
+  "baseType",
+  "userActions"
+ ],
+ "kerml/7.4.13/9": [
+  "SecurityRelated",
+  "command"
+ ],
+ "kerml/7.4.14/1": [
+  "String"
+ ],
+ "kerml/7.4.14/3": [
+  "Annotations",
+  "ApprovalAnnotation",
+  "DesignModel",
+  "approved",
+  "level"
+ ],
+ "kerml/7.4.14/4": [
+  "Annotations",
+  "ApprovalAnnotation",
+  "ApprovalAnnotation::approved",
+  "DesignModel"
+ ],
+ "kerml/7.4.3/1": [
+  "ConditionCode",
+  "SituationCode",
+  "StatusMonitor"
+ ],
+ "kerml/7.4.3/2": [
+  "Situation",
+  "condition"
+ ],
+ "kerml/7.4.5.2/1": [
+  "Asset",
+  "LegalEntity",
+  "MonetaryValue"
+ ],
+ "kerml/7.4.5.2/2": [
+  "Asset",
+  "LegalEntity",
+  "MonetaryValue"
+ ],
+ "kerml/7.4.5.2/3": [
+  "MonetaryValue"
+ ],
+ "kerml/7.4.5.2/4": [
+  "Asset",
+  "LegalEntity",
+  "MonetaryValue",
+  "assetsOwned",
+  "owningEntities"
+ ],
+ "kerml/7.4.5.2/5": [
+  "Asset",
+  "LegalEntity",
+  "MonetaryValue"
+ ],
+ "kerml/7.4.5.2/6": [
+  "Asset",
+  "LegalEntity",
+  "MonetaryValue"
+ ],
+ "kerml/7.4.5.2/7": [
+  "Asset",
+  "LegalEntity",
+  "OwnershipAgreement"
+ ],
+ "kerml/7.4.5.2/8": [
+  "LegalAssetOwnership"
+ ],
+ "kerml/7.4.5.3/1": [
+  "MonetaryValue"
+ ],
+ "kerml/7.4.5.3/2": [
+  "Asset",
+  "LegalEntity"
+ ],
+ "kerml/7.4.6.2/1": [
+  "Axle",
+  "Wheel"
+ ],
+ "kerml/7.4.6.2/10": [
+  "HalfAxle",
+  "Hub",
+  "Mounting",
+  "Tire"
+ ],
+ "kerml/7.4.6.2/2": [
+  "Axle",
+  "Mounting",
+  "Wheel"
+ ],
+ "kerml/7.4.6.2/3": [
+  "Axle",
+  "Mounting",
+  "Wheel"
+ ],
+ "kerml/7.4.6.2/4": [
+  "Axle",
+  "Mounting",
+  "Wheel"
+ ],
+ "kerml/7.4.6.2/5": [
+  "Axle",
+  "Wheel"
+ ],
+ "kerml/7.4.6.2/6": [
+  "Axle",
+  "Mounting",
+  "Wheel"
+ ],
+ "kerml/7.4.6.2/7": [
+  "Axle",
+  "Mounting",
+  "Wheel"
+ ],
+ "kerml/7.4.6.2/8": [
+  "Axle",
+  "Mounting",
+  "Wheel"
+ ],
+ "kerml/7.4.6.2/9": [
+  "Axle",
+  "Mounting",
+  "Wheel"
+ ],
+ "kerml/7.4.6.3/1": [
+  "Fuel"
+ ],
+ "kerml/7.4.6.3/2": [
+  "Fuel"
+ ],
+ "kerml/7.4.6.4/1": [
+  "Focus",
+  "Shoot"
+ ],
+ "kerml/7.4.6.4/2": [
+  "Focus",
+  "Shoot"
+ ],
+ "kerml/7.4.6.4/3": [
+  "Focus",
+  "Shoot"
+ ],
+ "kerml/7.4.7.2/1": [
+  "Picture",
+  "Scene"
+ ],
+ "kerml/7.4.7.2/3": [
+  "A",
+  "B"
+ ],
+ "kerml/7.4.7.2/4": [
+  "Image",
+  "Picture",
+  "Scene"
+ ],
+ "kerml/7.4.7.2/5": [
+  "Focus",
+  "Picture",
+  "Scene",
+  "Shoot",
+  "image",
+  "picture",
+  "scene"
+ ],
+ "kerml/7.4.7.3/1": [
+  "Focus"
+ ],
+ "kerml/7.4.7.3/2": [
+  "AutoFocus",
+  "TakePicture",
+  "focus",
+  "picture",
+  "scene"
+ ],
+ "kerml/7.4.8.2/1": [
+  "AccelerationValue",
+  "TimeValue",
+  "VelocityValue"
+ ],
+ "kerml/7.4.8.2/2": [
+  "DynamicState",
+  "TimeValue",
+  "VehicleState"
+ ],
+ "kerml/7.4.8.2/3": [
+  "Rational",
+  "size",
+  "sum"
+ ],
+ "kerml/7.4.8.2/4": [
+  "Rational",
+  "size",
+  "sum"
+ ],
+ "kerml/7.4.8.3/1": [
+  "ComputeDynamics",
+  "VehicleState"
+ ],
+ "kerml/7.4.8.3/2": [
+  "VehicleDynamics",
+  "vehicleComputation"
+ ],
+ "kerml/7.4.8.3/3": [
+  "Dynamics",
+  "VehicleState",
+  "vehicleComputation"
+ ],
+ "kerml/7.4.8.4/1": [
+  "Assembly"
+ ],
+ "kerml/7.4.8.4/2": [
+  "FuelTank",
+  "fuelLevel",
+  "maxFuelLevel"
+ ],
+ "kerml/7.4.8.5/1": [
+  "isAssembled"
+ ],
+ "kerml/7.4.9.4/1": [
+  "Anything"
+ ],
+ "kerml/7.4.9.4/3": [
+  "Image",
+  "String",
+  "image1"
+ ],
+ "kerml/7.4.9.4/4": [
+  "Integer",
+  "String"
+ ],
+ "kerml/7.4.9.4/5": [
+  "Integer",
+  "UnaryFunction",
+  "apply",
+  "x"
+ ],
+ "kerml/7.4.9.4/6": [
+  "Integer",
+  "Number",
+  "apply",
+  "collect",
+  "values"
+ ],
+ "kerml/8.4.4.10.2/1": [
+  "T",
+  "f1",
+  "f1_out",
+  "f2",
+  "f2_in"
+ ],
+ "kerml/8.4.4.10.2/2": [
+  "T",
+  "Transfers::Transfer::item",
+  "f1",
+  "f1_out",
+  "f2",
+  "f2_in"
+ ],
+ "kerml/8.4.4.11/6": [
+  "T",
+  "f",
+  "f::e",
+  "result"
+ ],
+ "kerml/8.4.4.12.2/2": [
+  "Member"
+ ],
+ "kerml/8.4.4.2/1": [
+  "ScalarValue::String"
+ ],
+ "kerml/8.4.4.3/3": [
+  "C1_snapshots"
+ ],
+ "kerml/8.4.4.4/1": [
+  "Object::objects"
+ ],
+ "kerml/8.4.4.5.1/4": [
+  "T1",
+  "T2",
+  "e1_cross",
+  "e2_cross"
+ ],
+ "kerml/8.4.4.5.1/6": [
+  "T1",
+  "T2",
+  "e1_cross",
+  "e2_cross"
+ ],
+ "kerml/8.4.4.5.1/7": [
+  "A",
+  "B",
+  "C"
+ ],
+ "kerml/8.4.4.5.1/8": [
+  "A",
+  "B",
+  "C",
+  "a_b",
+  "a_c",
+  "a_cross",
+  "b_c",
+  "b_cross",
+  "c_cross"
+ ],
+ "kerml/8.4.4.5.1/9": [
+  "B2",
+  "T1",
+  "T2"
+ ],
+ "kerml/8.4.4.6.1/2": [
+  "B",
+  "B::source",
+  "B::target",
+  "f1",
+  "f2"
+ ],
+ "kerml/8.4.4.6.1/3": [
+  "B2",
+  "f1",
+  "f2"
+ ],
+ "kerml/8.4.4.6.1/4": [
+  "B2",
+  "B2::e1",
+  "B2::e1::e1_cross",
+  "B2::e2",
+  "B2::e2::e2_cross",
+  "T1",
+  "T2",
+  "e1",
+  "e1a_cross",
+  "e2_cross",
+  "e2a",
+  "f1",
+  "f2"
+ ],
+ "kerml/8.4.4.6.1/7": [
+  "CL1_snapshots",
+  "CL2_snapshots"
+ ],
+ "kerml/8.4.4.6.2/1": [
+  "f1",
+  "f2"
+ ],
+ "kerml/8.4.4.6.2/2": [
+  "f1",
+  "f2"
+ ],
+ "kerml/8.4.4.6.3/1": [
+  "f1",
+  "f2"
+ ],
+ "kerml/8.4.4.6.3/2": [
+  "f1",
+  "f2"
+ ],
+ "kerml/8.4.4.7.2/1": [
+  "B",
+  "B1",
+  "B1::x",
+  "B2::y",
+  "B::x",
+  "B::y",
+  "B::z",
+  "x1",
+  "z1"
+ ],
+ "kerml/8.4.4.7.2/2": [
+  "Objects::Object::ownedPerformance",
+  "Performances::Performance::enclosedPerformance",
+  "Performances::Performance::subperformance"
+ ],
+ "kerml/8.4.4.8.1/2": [
+  "result",
+  "resultExpr"
+ ],
+ "kerml/8.4.4.8.2/1": [
+  "F",
+  "F::a",
+  "F::b",
+  "F::result",
+  "G",
+  "G::result"
+ ],
+ "kerml/8.4.4.8.2/2": [
+  "Performances::Evaluation",
+  "result",
+  "resultExpr"
+ ],
+ "kerml/8.4.4.8.2/3": [
+  "P",
+  "P::x",
+  "Performance::BooleanEvaluation::result"
+ ],
+ "kerml/8.4.4.8.2/4": [
+  "p"
+ ],
+ "kerml/8.4.4.9.3/1": [
+  "f"
+ ],
+ "kerml/8.4.4.9.3/3": [
+  "Performances::evaluation",
+  "body"
+ ],
+ "kerml/8.4.4.9.6/3": [
+  "f",
+  "src"
+ ],
+ "kerml/8.4.4.9.6/4": [
+  "f",
+  "g",
+  "h",
+  "src",
+  "tgt"
+ ],
+ "kerml/8.4.4.9.7/1": [
+  "M"
+ ]
+}
