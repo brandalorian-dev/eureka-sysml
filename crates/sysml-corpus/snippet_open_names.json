@@ -1,727 +1,151 @@
 {
- "$comment": "SPDX-License-Identifier: Apache-2.0. The open names of the KerML spec snippets that are valid models but name what the snippet does not declare (ADR 0016, step 1a.12): by snippet id, every name, as written, that does not resolve against the KerML libraries. Every other valid KerML snippet resolves with zero diagnostics. Kept exact by crates/sysml-libraries/tests/snippets.rs.",
- "kerml/7.2.3.2/1": [
-  "Application Layer",
-  "Data Layer",
-  "External Interface Layer",
-  "Service Layer"
- ],
- "kerml/7.2.3.2/2": [
-  "Data Layer",
-  "External Interface Layer",
-  "Service Layer"
- ],
- "kerml/7.2.4.2/4": [
-  "A",
-  "B"
- ],
- "kerml/7.2.5.4/2": [
-  "N4"
- ],
- "kerml/7.2.5.4/4": [
-  "N4::A",
-  "N5"
- ],
- "kerml/7.2.5.4/5": [
-  "Annotations",
-  "Approved",
-  "NA"
- ],
- "kerml/7.3.2.2/1": [
-  "B"
- ],
- "kerml/7.3.2.2/5": [
-  "MaterialThing",
-  "Wheel"
- ],
- "kerml/7.3.2.3/1": [
-  "A",
-  "B",
-  "x"
- ],
- "kerml/7.3.2.3/2": [
-  "A",
-  "B",
-  "C"
- ],
- "kerml/7.3.2.3/3": [
-  "A",
-  "B"
- ],
- "kerml/7.3.2.4/2": [
-  "Conjugate1",
-  "Conjugate2",
-  "Original"
- ],
- "kerml/7.3.2.4/3": [
-  "Original"
- ],
- "kerml/7.3.2.5/1": [
-  "A",
-  "B",
-  "Mammal",
-  "Mineral",
-  "Person::children",
-  "Person::parents"
- ],
- "kerml/7.3.2.5/2": [
-  "A",
-  "B",
-  "Mammal",
-  "Mineral",
-  "Person::children",
-  "Person::parents"
- ],
- "kerml/7.3.2.5/3": [
-  "A",
-  "Animal",
-  "Anything",
-  "B",
-  "Mineral"
- ],
- "kerml/7.3.2.7/2": [
-  "Adult",
-  "Child"
- ],
- "kerml/7.3.3.2/2": [
-  "Fuel"
- ],
- "kerml/7.3.3.3/1": [
-  "A",
-  "B"
- ],
- "kerml/7.3.3.3/2": [
-  "A",
-  "B",
-  "C"
- ],
- "kerml/7.3.3.3/3": [
-  "A",
-  "B"
- ],
- "kerml/7.3.4.2/1": [
-  "A",
-  "B",
-  "f",
-  "g"
- ],
- "kerml/7.3.4.2/2": [
-  "Person"
- ],
- "kerml/7.3.4.2/3": [
-  "Fuel"
- ],
- "kerml/7.3.4.2/4": [
-  "Person",
-  "children"
- ],
- "kerml/7.3.4.2/6": [
-  "Person",
-  "children",
-  "parents",
-  "siblings"
- ],
- "kerml/7.3.4.2/7": [
-  "Entry",
-  "Fuel",
-  "Object",
-  "amount",
-  "entries",
-  "sum"
- ],
- "kerml/7.3.4.3/1": [
-  "Organization",
-  "Person",
-  "customer",
-  "employer"
- ],
- "kerml/7.3.4.3/2": [
-  "Organization",
-  "Person",
-  "customer",
-  "employer"
- ],
- "kerml/7.3.4.3/3": [
-  "Food",
-  "InventoryItem"
- ],
- "kerml/7.3.4.4/1": [
-  "mother",
-  "parent",
-  "person"
- ],
- "kerml/7.3.4.4/2": [
-  "driveWheels",
-  "rearWheels",
-  "wheels"
- ],
- "kerml/7.3.4.4/3": [
-  "driveWheels",
-  "wheels"
- ],
- "kerml/7.3.4.4/5": [
-  "DriveWheel",
-  "anyWheels"
- ],
- "kerml/7.3.4.4/6": [
-  "URL"
- ],
- "kerml/7.3.4.5/1": [
-  "LegalRecord::guardian",
-  "RegisteredAsset::identifier",
-  "Vehicle::vin",
-  "parent"
- ],
- "kerml/7.3.4.5/2": [
-  "RegisteredAsset::identifier",
-  "Vehicle::vin",
-  "legalIdentification"
- ],
- "kerml/7.3.4.5/3": [
-  "RegisteredAsset::identifier",
-  "legalIdentification"
- ],
- "kerml/7.3.4.5/5": [
-  "AutomobileWheel",
-  "Wheel"
- ],
- "kerml/7.3.4.6/1": [
-  "children",
-  "parents",
-  "siblings"
- ],
- "kerml/7.3.4.6/2": [
-  "children",
-  "parents",
-  "road",
-  "siblings",
-  "vehicle",
-  "wheelAssembly",
-  "wheels"
- ],
- "kerml/7.3.4.7/1": [
-  "Person::child",
-  "Person::parent"
- ],
- "kerml/7.3.4.7/2": [
-  "Person::children",
-  "Person::parents"
- ],
- "kerml/7.3.4.7/4": [
-  "B"
- ],
- "kerml/7.3.4.8/2": [
-  "Engine"
- ],
- "kerml/7.4.10.2/1": [
-  "Computer"
- ],
- "kerml/7.4.10.3/1": [
-  "Fuel"
- ],
- "kerml/7.4.10.3/2": [
-  "Fuel"
- ],
- "kerml/7.4.10.3/3": [
-  "Fuel",
-  "engine",
-  "fuelIn",
-  "fuelOut",
-  "fuelTank"
- ],
- "kerml/7.4.10.3/4": [
-  "engine",
-  "fuelIn",
-  "fuelOut",
-  "fuelTank"
- ],
- "kerml/7.4.10.3/5": [
-  "Focus",
-  "Image",
-  "Shoot"
- ],
- "kerml/7.4.11/1": [
-  "Integer",
-  "Natural",
-  "Rational",
-  "size",
-  "sum"
- ],
- "kerml/7.4.11/2": [
-  "Natural"
- ],
- "kerml/7.4.11/3": [
-  "Engine",
-  "Rational",
-  "Real",
-  "TestRecord",
-  "averageScore",
-  "standardEngine"
- ],
- "kerml/7.4.11/4": [
-  "ApplyTorque",
-  "Command",
-  "GenerateTorque",
-  "Torque"
- ],
- "kerml/7.4.12/1": [
-  "Positive",
-  "Wheel"
- ],
- "kerml/7.4.12/3": [
-  "n",
-  "wheels",
-  "zeroOrMore"
- ],
- "kerml/7.4.13/1": [
-  "Boolean",
-  "String"
- ],
- "kerml/7.4.13/2": [
-  "SecurityDesign",
-  "SecurityRelated"
- ],
- "kerml/7.4.13/3": [
-  "ApprovalAnnotation",
-  "Design",
-  "approved",
-  "approver"
- ],
- "kerml/7.4.13/4": [
-  "ApprovalAnnotation",
-  "Design",
-  "approved",
-  "approver"
- ],
- "kerml/7.4.13/5": [
-  "ApprovalAnnotation",
-  "approved",
-  "approver"
- ],
- "kerml/7.4.13/7": [
-  "SemanticMetadata",
-  "baseType"
- ],
- "kerml/7.4.13/8": [
-  "SemanticMetadata",
-  "baseType",
-  "userActions"
- ],
- "kerml/7.4.13/9": [
-  "SecurityRelated",
-  "command"
- ],
- "kerml/7.4.14/1": [
-  "String"
- ],
- "kerml/7.4.14/3": [
-  "Annotations",
-  "ApprovalAnnotation",
-  "DesignModel",
-  "approved",
-  "level"
- ],
- "kerml/7.4.14/4": [
-  "Annotations",
-  "ApprovalAnnotation",
-  "ApprovalAnnotation::approved",
-  "DesignModel"
- ],
- "kerml/7.4.3/1": [
-  "ConditionCode",
-  "SituationCode",
-  "StatusMonitor"
- ],
- "kerml/7.4.3/2": [
-  "Situation",
-  "condition"
- ],
- "kerml/7.4.5.2/1": [
-  "Asset",
-  "LegalEntity",
-  "MonetaryValue"
- ],
- "kerml/7.4.5.2/2": [
-  "Asset",
-  "LegalEntity",
-  "MonetaryValue"
- ],
- "kerml/7.4.5.2/3": [
-  "MonetaryValue"
- ],
- "kerml/7.4.5.2/4": [
-  "Asset",
-  "LegalEntity",
-  "MonetaryValue",
-  "assetsOwned",
-  "owningEntities"
- ],
- "kerml/7.4.5.2/5": [
-  "Asset",
-  "LegalEntity",
-  "MonetaryValue"
- ],
- "kerml/7.4.5.2/6": [
-  "Asset",
-  "LegalEntity",
-  "MonetaryValue"
- ],
- "kerml/7.4.5.2/7": [
-  "Asset",
-  "LegalEntity",
-  "OwnershipAgreement"
- ],
- "kerml/7.4.5.2/8": [
-  "LegalAssetOwnership"
- ],
- "kerml/7.4.5.3/1": [
-  "MonetaryValue"
- ],
- "kerml/7.4.5.3/2": [
-  "Asset",
-  "LegalEntity"
- ],
- "kerml/7.4.6.2/1": [
-  "Axle",
-  "Wheel"
- ],
- "kerml/7.4.6.2/10": [
-  "HalfAxle",
-  "Hub",
-  "Mounting",
-  "Tire"
- ],
- "kerml/7.4.6.2/2": [
-  "Axle",
-  "Mounting",
-  "Wheel"
- ],
- "kerml/7.4.6.2/3": [
-  "Axle",
-  "Mounting",
-  "Wheel"
- ],
- "kerml/7.4.6.2/4": [
-  "Axle",
-  "Mounting",
-  "Wheel"
- ],
- "kerml/7.4.6.2/5": [
-  "Axle",
-  "Wheel"
- ],
- "kerml/7.4.6.2/6": [
-  "Axle",
-  "Mounting",
-  "Wheel"
- ],
- "kerml/7.4.6.2/7": [
-  "Axle",
-  "Mounting",
-  "Wheel"
- ],
- "kerml/7.4.6.2/8": [
-  "Axle",
-  "Mounting",
-  "Wheel"
- ],
- "kerml/7.4.6.2/9": [
-  "Axle",
-  "Mounting",
-  "Wheel"
- ],
- "kerml/7.4.6.3/1": [
-  "Fuel"
- ],
- "kerml/7.4.6.3/2": [
-  "Fuel"
- ],
- "kerml/7.4.6.4/1": [
-  "Focus",
-  "Shoot"
- ],
- "kerml/7.4.6.4/2": [
-  "Focus",
-  "Shoot"
- ],
- "kerml/7.4.6.4/3": [
-  "Focus",
-  "Shoot"
- ],
- "kerml/7.4.7.2/1": [
-  "Picture",
-  "Scene"
- ],
- "kerml/7.4.7.2/3": [
-  "A",
-  "B"
- ],
- "kerml/7.4.7.2/4": [
-  "Image",
-  "Picture",
-  "Scene"
- ],
- "kerml/7.4.7.2/5": [
-  "Focus",
-  "Picture",
-  "Scene",
-  "Shoot",
-  "image",
-  "picture",
-  "scene"
- ],
- "kerml/7.4.7.3/1": [
-  "Focus"
- ],
- "kerml/7.4.7.3/2": [
-  "AutoFocus",
-  "TakePicture",
-  "focus",
-  "picture",
-  "scene"
- ],
- "kerml/7.4.8.2/1": [
-  "AccelerationValue",
-  "TimeValue",
-  "VelocityValue"
- ],
- "kerml/7.4.8.2/2": [
-  "DynamicState",
-  "TimeValue",
-  "VehicleState"
- ],
- "kerml/7.4.8.2/3": [
-  "Rational",
-  "size",
-  "sum"
- ],
- "kerml/7.4.8.2/4": [
-  "Rational",
-  "size",
-  "sum"
- ],
- "kerml/7.4.8.3/1": [
-  "ComputeDynamics",
-  "VehicleState"
- ],
- "kerml/7.4.8.3/2": [
-  "VehicleDynamics",
-  "vehicleComputation"
- ],
- "kerml/7.4.8.3/3": [
-  "Dynamics",
-  "VehicleState",
-  "vehicleComputation"
- ],
- "kerml/7.4.8.4/1": [
-  "Assembly"
- ],
- "kerml/7.4.8.4/2": [
-  "FuelTank",
-  "fuelLevel",
-  "maxFuelLevel"
- ],
- "kerml/7.4.8.5/1": [
-  "isAssembled"
- ],
- "kerml/7.4.9.4/1": [
-  "Anything"
- ],
- "kerml/7.4.9.4/3": [
-  "Image",
-  "String",
-  "image1"
- ],
- "kerml/7.4.9.4/4": [
-  "Integer",
-  "String"
- ],
- "kerml/7.4.9.4/5": [
-  "Integer",
-  "UnaryFunction",
-  "apply",
-  "x"
- ],
- "kerml/7.4.9.4/6": [
-  "Integer",
-  "Number",
-  "apply",
-  "collect",
-  "values"
- ],
- "kerml/8.4.4.10.2/1": [
-  "T",
-  "f1",
-  "f1_out",
-  "f2",
-  "f2_in"
- ],
- "kerml/8.4.4.10.2/2": [
-  "T",
-  "Transfers::Transfer::item",
-  "f1",
-  "f1_out",
-  "f2",
-  "f2_in"
- ],
- "kerml/8.4.4.11/6": [
-  "T",
-  "f",
-  "f::e",
-  "result"
- ],
- "kerml/8.4.4.12.2/2": [
-  "Member"
- ],
- "kerml/8.4.4.2/1": [
-  "ScalarValue::String"
- ],
- "kerml/8.4.4.3/3": [
-  "C1_snapshots"
- ],
- "kerml/8.4.4.4/1": [
-  "Object::objects"
- ],
- "kerml/8.4.4.5.1/4": [
-  "T1",
-  "T2",
-  "e1_cross",
-  "e2_cross"
- ],
- "kerml/8.4.4.5.1/6": [
-  "T1",
-  "T2",
-  "e1_cross",
-  "e2_cross"
- ],
- "kerml/8.4.4.5.1/7": [
-  "A",
-  "B",
-  "C"
- ],
- "kerml/8.4.4.5.1/8": [
-  "A",
-  "B",
-  "C",
-  "a_b",
-  "a_c",
-  "a_cross",
-  "b_c",
-  "b_cross",
-  "c_cross"
- ],
- "kerml/8.4.4.5.1/9": [
-  "B2",
-  "T1",
-  "T2"
- ],
- "kerml/8.4.4.6.1/2": [
-  "B",
-  "B::source",
-  "B::target",
-  "f1",
-  "f2"
- ],
- "kerml/8.4.4.6.1/3": [
-  "B2",
-  "f1",
-  "f2"
- ],
- "kerml/8.4.4.6.1/4": [
-  "B2",
-  "B2::e1",
-  "B2::e1::e1_cross",
-  "B2::e2",
-  "B2::e2::e2_cross",
-  "T1",
-  "T2",
-  "e1",
-  "e1a_cross",
-  "e2_cross",
-  "e2a",
-  "f1",
-  "f2"
- ],
- "kerml/8.4.4.6.1/7": [
-  "CL1_snapshots",
-  "CL2_snapshots"
- ],
- "kerml/8.4.4.6.2/1": [
-  "f1",
-  "f2"
- ],
- "kerml/8.4.4.6.2/2": [
-  "f1",
-  "f2"
- ],
- "kerml/8.4.4.6.3/1": [
-  "f1",
-  "f2"
- ],
- "kerml/8.4.4.6.3/2": [
-  "f1",
-  "f2"
- ],
- "kerml/8.4.4.7.2/1": [
-  "B",
-  "B1",
-  "B1::x",
-  "B2::y",
-  "B::x",
-  "B::y",
-  "B::z",
-  "x1",
-  "z1"
- ],
- "kerml/8.4.4.7.2/2": [
-  "Objects::Object::ownedPerformance",
-  "Performances::Performance::enclosedPerformance",
-  "Performances::Performance::subperformance"
- ],
- "kerml/8.4.4.8.1/2": [
-  "result",
-  "resultExpr"
- ],
- "kerml/8.4.4.8.2/1": [
-  "F",
-  "F::a",
-  "F::b",
-  "F::result",
-  "G",
-  "G::result"
- ],
- "kerml/8.4.4.8.2/2": [
-  "Performances::Evaluation",
-  "result",
-  "resultExpr"
- ],
- "kerml/8.4.4.8.2/3": [
-  "P",
-  "P::x",
-  "Performance::BooleanEvaluation::result"
- ],
- "kerml/8.4.4.8.2/4": [
-  "p"
- ],
- "kerml/8.4.4.9.3/1": [
-  "f"
- ],
- "kerml/8.4.4.9.3/3": [
-  "Performances::evaluation",
-  "body"
- ],
- "kerml/8.4.4.9.6/3": [
-  "f",
-  "src"
- ],
- "kerml/8.4.4.9.6/4": [
-  "f",
-  "g",
-  "h",
-  "src",
-  "tgt"
- ],
- "kerml/8.4.4.9.7/1": [
-  "M"
- ]
+ "$comment": "SPDX-License-Identifier: Apache-2.0. The valid KerML spec snippets that name what they do not declare (ADR 0016, step 1a.12), by snippet id, resolved as one file in a project with the KerML libraries: `open`, every occurrence of a name that does not resolve, as written; `diagnostics`, the code of every validation diagnostic. Both sorted, repeats kept. Every other valid KerML snippet resolves with zero diagnostics. Generated from the engine, reviewed, and kept exact by crates/sysml-libraries/tests/snippets.rs.",
+ "kerml/7.2.3.2/1": {"open": ["Application Layer", "Data Layer", "External Interface Layer", "Service Layer", "Service Layer"], "diagnostics": []},
+ "kerml/7.2.3.2/2": {"open": ["Data Layer", "External Interface Layer", "Service Layer"], "diagnostics": []},
+ "kerml/7.2.4.2/4": {"open": ["A", "B"], "diagnostics": []},
+ "kerml/7.2.5.4/2": {"open": ["N4"], "diagnostics": []},
+ "kerml/7.2.5.4/4": {"open": ["N4::A", "N5"], "diagnostics": []},
+ "kerml/7.2.5.4/5": {"open": ["Annotations", "Approved", "NA"], "diagnostics": ["validateElementFilterMembershipConditionIsModelLevelEvaluable"]},
+ "kerml/7.3.2.2/1": {"open": ["B"], "diagnostics": []},
+ "kerml/7.3.2.2/5": {"open": ["MaterialThing", "Wheel"], "diagnostics": []},
+ "kerml/7.3.2.3/1": {"open": ["A", "B", "x"], "diagnostics": []},
+ "kerml/7.3.2.3/2": {"open": ["A", "B", "C", "C"], "diagnostics": []},
+ "kerml/7.3.2.3/3": {"open": ["A", "B"], "diagnostics": []},
+ "kerml/7.3.2.4/2": {"open": ["Conjugate1", "Conjugate2", "Original", "Original"], "diagnostics": []},
+ "kerml/7.3.2.4/3": {"open": ["Original"], "diagnostics": []},
+ "kerml/7.3.2.5/1": {"open": ["A", "B", "Mammal", "Mineral", "Person::children", "Person::parents"], "diagnostics": []},
+ "kerml/7.3.2.5/2": {"open": ["A", "B", "Mammal", "Mineral", "Person::children", "Person::parents"], "diagnostics": []},
+ "kerml/7.3.2.5/3": {"open": ["A", "Animal", "Anything", "B", "Mineral"], "diagnostics": []},
+ "kerml/7.3.2.7/2": {"open": ["Adult", "Adult", "Child"], "diagnostics": ["validateNamespaceDistinguishibility", "validateTypeOwnedUnioningNotOne"]},
+ "kerml/7.3.3.2/2": {"open": ["Fuel"], "diagnostics": []},
+ "kerml/7.3.3.3/1": {"open": ["A", "A", "B", "B"], "diagnostics": []},
+ "kerml/7.3.3.3/2": {"open": ["A", "B", "C", "C"], "diagnostics": []},
+ "kerml/7.3.3.3/3": {"open": ["A", "B"], "diagnostics": []},
+ "kerml/7.3.4.2/1": {"open": ["A", "A", "B", "B", "f", "f", "g", "g"], "diagnostics": ["validateNamespaceDistinguishibility"]},
+ "kerml/7.3.4.2/2": {"open": ["Person"], "diagnostics": []},
+ "kerml/7.3.4.2/3": {"open": ["Fuel"], "diagnostics": []},
+ "kerml/7.3.4.2/4": {"open": ["Person", "Person", "children"], "diagnostics": []},
+ "kerml/7.3.4.2/6": {"open": ["Person", "Person", "Person", "Person", "children", "parents", "parents", "siblings"], "diagnostics": []},
+ "kerml/7.3.4.2/7": {"open": ["Entry", "Fuel", "Fuel", "Fuel", "Object", "amount", "entries", "sum"], "diagnostics": ["validateFeatureIsVariable", "validateFeatureIsVariable", "validateFeatureReferenceExpressionReferentIsFeature", "validateInstantiationExpressionInstantiatedType"]},
+ "kerml/7.3.4.3/1": {"open": ["Organization", "Person", "customer", "employer"], "diagnostics": []},
+ "kerml/7.3.4.3/2": {"open": ["Organization", "Person", "customer", "employer"], "diagnostics": []},
+ "kerml/7.3.4.3/3": {"open": ["Food", "InventoryItem"], "diagnostics": []},
+ "kerml/7.3.4.4/1": {"open": ["mother", "parent", "parent", "person"], "diagnostics": []},
+ "kerml/7.3.4.4/2": {"open": ["driveWheels", "rearWheels", "rearWheels", "wheels"], "diagnostics": []},
+ "kerml/7.3.4.4/3": {"open": ["driveWheels", "wheels"], "diagnostics": []},
+ "kerml/7.3.4.4/5": {"open": ["DriveWheel", "anyWheels"], "diagnostics": []},
+ "kerml/7.3.4.4/6": {"open": ["URL"], "diagnostics": []},
+ "kerml/7.3.4.5/1": {"open": ["LegalRecord::guardian", "RegisteredAsset::identifier", "Vehicle::vin", "parent"], "diagnostics": []},
+ "kerml/7.3.4.5/2": {"open": ["RegisteredAsset::identifier", "Vehicle::vin", "Vehicle::vin", "legalIdentification"], "diagnostics": []},
+ "kerml/7.3.4.5/3": {"open": ["RegisteredAsset::identifier", "legalIdentification"], "diagnostics": []},
+ "kerml/7.3.4.5/5": {"open": ["AutomobileWheel", "Wheel"], "diagnostics": []},
+ "kerml/7.3.4.6/1": {"open": ["children", "parents", "siblings"], "diagnostics": []},
+ "kerml/7.3.4.6/2": {"open": ["children", "parents", "parents", "road", "siblings", "siblings", "vehicle", "vehicle", "wheelAssembly", "wheels"], "diagnostics": ["validateRedefinitionFeaturingTypes"]},
+ "kerml/7.3.4.7/1": {"open": ["Person::child", "Person::parent"], "diagnostics": []},
+ "kerml/7.3.4.7/2": {"open": ["Person::children", "Person::parents"], "diagnostics": []},
+ "kerml/7.3.4.7/4": {"open": ["B", "B"], "diagnostics": []},
+ "kerml/7.3.4.8/2": {"open": ["Engine"], "diagnostics": []},
+ "kerml/7.4.10.2/1": {"open": ["Computer", "Computer"], "diagnostics": ["validateFeatureEndMultiplicity", "validateFeatureEndMultiplicity"]},
+ "kerml/7.4.10.3/1": {"open": ["Fuel", "Fuel"], "diagnostics": ["validateConnectorRelatedFeatures", "validateFeatureIsVariable", "validateFeatureIsVariable", "validateSubsettingFeaturingTypes", "validateSubsettingFeaturingTypes"]},
+ "kerml/7.4.10.3/2": {"open": ["Fuel", "Fuel"], "diagnostics": ["validateRedefinitionDirectionConformance", "validateRedefinitionDirectionConformance"]},
+ "kerml/7.4.10.3/3": {"open": ["Fuel", "engine", "fuelIn", "fuelOut", "fuelTank"], "diagnostics": ["validateConnectorRelatedFeatures"]},
+ "kerml/7.4.10.3/4": {"open": ["engine", "fuelIn", "fuelOut", "fuelTank"], "diagnostics": ["validateConnectorRelatedFeatures"]},
+ "kerml/7.4.10.3/5": {"open": ["Focus", "Image", "Image", "Shoot"], "diagnostics": ["validateRedefinitionDirectionConformance", "validateRedefinitionDirectionConformance"]},
+ "kerml/7.4.11/1": {"open": ["Integer", "Natural", "Rational", "size", "sum"], "diagnostics": ["validateInstantiationExpressionInstantiatedType", "validateInstantiationExpressionInstantiatedType"]},
+ "kerml/7.4.11/2": {"open": ["Natural"], "diagnostics": ["validateFeatureChainingFeatureConformance", "validateFeatureIsVariable"]},
+ "kerml/7.4.11/3": {"open": ["Engine", "Rational", "Real", "TestRecord", "averageScore", "standardEngine"], "diagnostics": ["validateFeatureReferenceExpressionReferentIsFeature", "validateFeatureReferenceExpressionReferentIsFeature"]},
+ "kerml/7.4.11/4": {"open": ["ApplyTorque", "Command", "GenerateTorque", "Torque"], "diagnostics": []},
+ "kerml/7.4.12/1": {"open": ["Positive", "Wheel"], "diagnostics": ["validateMultiplicityRangeBoundResultTypes", "validateMultiplicityRangeBoundResultTypes"]},
+ "kerml/7.4.12/3": {"open": ["n", "wheels", "zeroOrMore"], "diagnostics": ["validateFeatureReferenceExpressionReferentIsFeature", "validateMultiplicityRangeBoundResultTypes"]},
+ "kerml/7.4.13/1": {"open": ["Boolean", "String"], "diagnostics": []},
+ "kerml/7.4.13/2": {"open": ["SecurityDesign", "SecurityRelated"], "diagnostics": ["validateMetadataFeatureMetaclassNotAbstract"]},
+ "kerml/7.4.13/3": {"open": ["ApprovalAnnotation", "Design", "approved", "approver"], "diagnostics": ["validateMetadataFeatureBody", "validateMetadataFeatureMetaclassNotAbstract"]},
+ "kerml/7.4.13/4": {"open": ["ApprovalAnnotation", "Design", "approved", "approver"], "diagnostics": ["validateMetadataFeatureBody", "validateMetadataFeatureMetaclassNotAbstract"]},
+ "kerml/7.4.13/5": {"open": ["ApprovalAnnotation", "approved", "approver"], "diagnostics": ["validateMetadataFeatureBody", "validateMetadataFeatureMetaclassNotAbstract"]},
+ "kerml/7.4.13/7": {"open": ["SemanticMetadata", "baseType"], "diagnostics": []},
+ "kerml/7.4.13/8": {"open": ["SemanticMetadata", "baseType", "userActions"], "diagnostics": []},
+ "kerml/7.4.13/9": {"open": ["SecurityRelated", "command"], "diagnostics": ["validateMetadataFeatureMetaclassNotAbstract", "validateMetadataFeatureMetaclassNotAbstract"]},
+ "kerml/7.4.14/1": {"open": ["String", "String"], "diagnostics": []},
+ "kerml/7.4.14/3": {"open": ["Annotations", "ApprovalAnnotation", "DesignModel", "approved", "level"], "diagnostics": ["validateElementFilterMembershipConditionIsModelLevelEvaluable", "validateFeatureReferenceExpressionReferentIsFeature", "validateFeatureReferenceExpressionReferentIsFeature"]},
+ "kerml/7.4.14/4": {"open": ["Annotations", "ApprovalAnnotation", "ApprovalAnnotation::approved", "DesignModel"], "diagnostics": ["validateElementFilterMembershipConditionIsModelLevelEvaluable", "validateFeatureReferenceExpressionReferentIsFeature"]},
+ "kerml/7.4.3/1": {"open": ["ConditionCode", "SituationCode", "StatusMonitor"], "diagnostics": []},
+ "kerml/7.4.3/2": {"open": ["Situation", "condition"], "diagnostics": []},
+ "kerml/7.4.5.2/1": {"open": ["Asset", "LegalEntity", "MonetaryValue"], "diagnostics": []},
+ "kerml/7.4.5.2/2": {"open": ["Asset", "LegalEntity", "MonetaryValue"], "diagnostics": []},
+ "kerml/7.4.5.2/3": {"open": ["MonetaryValue"], "diagnostics": []},
+ "kerml/7.4.5.2/4": {"open": ["Asset", "LegalEntity", "MonetaryValue", "assetsOwned", "owningEntities"], "diagnostics": ["validateCrossSubsettingCrossedFeature", "validateCrossSubsettingCrossedFeature", "validateFeatureChainingFeatureNotOne", "validateFeatureChainingFeatureNotOne"]},
+ "kerml/7.4.5.2/5": {"open": ["Asset", "LegalEntity", "MonetaryValue"], "diagnostics": []},
+ "kerml/7.4.5.2/6": {"open": ["Asset", "LegalEntity", "MonetaryValue"], "diagnostics": []},
+ "kerml/7.4.5.2/7": {"open": ["Asset", "LegalEntity", "OwnershipAgreement"], "diagnostics": ["validateFeatureEndMultiplicity", "validateFeatureEndMultiplicity", "validateFeatureEndMultiplicity"]},
+ "kerml/7.4.5.2/8": {"open": ["LegalAssetOwnership"], "diagnostics": ["validateAssociationRelatedTypes", "validateFeatureEndMultiplicity"]},
+ "kerml/7.4.5.3/1": {"open": ["MonetaryValue", "MonetaryValue"], "diagnostics": []},
+ "kerml/7.4.5.3/2": {"open": ["Asset", "LegalEntity"], "diagnostics": []},
+ "kerml/7.4.6.2/1": {"open": ["Axle", "Axle", "Wheel", "Wheel"], "diagnostics": []},
+ "kerml/7.4.6.2/10": {"open": ["HalfAxle", "Hub", "Mounting", "Tire"], "diagnostics": []},
+ "kerml/7.4.6.2/2": {"open": ["Axle", "Mounting", "Wheel"], "diagnostics": []},
+ "kerml/7.4.6.2/3": {"open": ["Axle", "Mounting", "Wheel"], "diagnostics": []},
+ "kerml/7.4.6.2/4": {"open": ["Axle", "Mounting", "Wheel"], "diagnostics": []},
+ "kerml/7.4.6.2/5": {"open": ["Axle", "Wheel"], "diagnostics": []},
+ "kerml/7.4.6.2/6": {"open": ["Axle", "Mounting", "Wheel"], "diagnostics": []},
+ "kerml/7.4.6.2/7": {"open": ["Axle", "Mounting", "Wheel", "Wheel"], "diagnostics": []},
+ "kerml/7.4.6.2/8": {"open": ["Axle", "Mounting", "Wheel"], "diagnostics": []},
+ "kerml/7.4.6.2/9": {"open": ["Axle", "Mounting", "Wheel"], "diagnostics": []},
+ "kerml/7.4.6.3/1": {"open": ["Fuel", "Fuel"], "diagnostics": ["validateFeatureIsVariable", "validateFeatureIsVariable"]},
+ "kerml/7.4.6.3/2": {"open": ["Fuel", "Fuel"], "diagnostics": ["validateFeatureIsVariable", "validateFeatureIsVariable"]},
+ "kerml/7.4.6.4/1": {"open": ["Focus", "Shoot"], "diagnostics": []},
+ "kerml/7.4.6.4/2": {"open": ["Focus", "Shoot"], "diagnostics": []},
+ "kerml/7.4.6.4/3": {"open": ["Focus", "Shoot"], "diagnostics": []},
+ "kerml/7.4.7.2/1": {"open": ["Picture", "Scene"], "diagnostics": []},
+ "kerml/7.4.7.2/3": {"open": ["A", "B"], "diagnostics": []},
+ "kerml/7.4.7.2/4": {"open": ["Image", "Image", "Picture", "Picture", "Scene", "Scene"], "diagnostics": []},
+ "kerml/7.4.7.2/5": {"open": ["Focus", "Picture", "Scene", "Shoot", "image", "image", "picture", "scene"], "diagnostics": ["validateFeatureChainingFeatureNotOne", "validateFeatureChainingFeatureNotOne"]},
+ "kerml/7.4.7.3/1": {"open": ["Focus"], "diagnostics": []},
+ "kerml/7.4.7.3/2": {"open": ["AutoFocus", "TakePicture", "focus", "picture", "scene"], "diagnostics": []},
+ "kerml/7.4.8.2/1": {"open": ["AccelerationValue", "TimeValue", "VelocityValue", "VelocityValue"], "diagnostics": []},
+ "kerml/7.4.8.2/2": {"open": ["DynamicState", "DynamicState", "TimeValue", "TimeValue", "VehicleState", "VehicleState"], "diagnostics": []},
+ "kerml/7.4.8.2/3": {"open": ["Rational", "Rational", "size", "sum"], "diagnostics": ["validateInstantiationExpressionInstantiatedType", "validateInstantiationExpressionInstantiatedType"]},
+ "kerml/7.4.8.2/4": {"open": ["Rational", "Rational", "size", "sum"], "diagnostics": ["validateInstantiationExpressionInstantiatedType", "validateInstantiationExpressionInstantiatedType"]},
+ "kerml/7.4.8.3/1": {"open": ["ComputeDynamics", "VehicleState"], "diagnostics": []},
+ "kerml/7.4.8.3/2": {"open": ["VehicleDynamics", "vehicleComputation"], "diagnostics": ["validateInstantiationExpressionInstantiatedType"]},
+ "kerml/7.4.8.3/3": {"open": ["Dynamics", "VehicleState", "vehicleComputation"], "diagnostics": ["validateInstantiationExpressionInstantiatedType"]},
+ "kerml/7.4.8.4/1": {"open": ["Assembly", "Assembly"], "diagnostics": []},
+ "kerml/7.4.8.4/2": {"open": ["FuelTank", "fuelLevel", "maxFuelLevel"], "diagnostics": []},
+ "kerml/7.4.8.5/1": {"open": ["isAssembled"], "diagnostics": []},
+ "kerml/7.4.9.4/1": {"open": ["Anything", "Anything", "Anything", "Anything"], "diagnostics": ["validateInvocationExpressionParameterRedefinition"]},
+ "kerml/7.4.9.4/3": {"open": ["Image", "Image", "String", "image1"], "diagnostics": ["validateFeatureReferenceExpressionReferentIsFeature"]},
+ "kerml/7.4.9.4/4": {"open": ["Integer", "String", "String"], "diagnostics": []},
+ "kerml/7.4.9.4/5": {"open": ["Integer", "Integer", "UnaryFunction", "apply", "x", "x"], "diagnostics": ["validateFeatureReferenceExpressionReferentIsFeature", "validateFeatureReferenceExpressionReferentIsFeature", "validateInstantiationExpressionInstantiatedType"]},
+ "kerml/7.4.9.4/6": {"open": ["Integer", "Integer", "Number", "apply", "collect", "values"], "diagnostics": ["validateFeatureReferenceExpressionReferentIsFeature", "validateInstantiationExpressionInstantiatedType", "validateInstantiationExpressionInstantiatedType"]},
+ "kerml/8.4.4.10.2/1": {"open": ["T", "f1", "f1_out", "f2", "f2_in"], "diagnostics": ["validateConnectorRelatedFeatures"]},
+ "kerml/8.4.4.10.2/2": {"open": ["T", "Transfers::Transfer::item", "f1", "f1_out", "f2", "f2_in"], "diagnostics": ["validateConnectorRelatedFeatures"]},
+ "kerml/8.4.4.11/6": {"open": ["T", "f", "f::e", "result"], "diagnostics": ["validateBindingConnectorIsBinary", "validateConnectorRelatedFeatures"]},
+ "kerml/8.4.4.12.2/2": {"open": ["Member"], "diagnostics": []},
+ "kerml/8.4.4.2/1": {"open": ["ScalarValue::String"], "diagnostics": []},
+ "kerml/8.4.4.3/3": {"open": ["C1_snapshots"], "diagnostics": []},
+ "kerml/8.4.4.4/1": {"open": ["Object::objects"], "diagnostics": []},
+ "kerml/8.4.4.5.1/4": {"open": ["T1", "T2", "e1_cross", "e2_cross"], "diagnostics": ["validateCrossSubsettingCrossedFeature", "validateCrossSubsettingCrossedFeature", "validateFeatureChainingFeatureNotOne", "validateFeatureChainingFeatureNotOne"]},
+ "kerml/8.4.4.5.1/6": {"open": ["T1", "T1", "T1", "T2", "T2", "T2", "e1_cross", "e2_cross"], "diagnostics": ["validateCrossSubsettingCrossingFeature", "validateCrossSubsettingCrossingFeature", "validateFeatureChainingFeatureNotOne", "validateFeatureChainingFeatureNotOne"]},
+ "kerml/8.4.4.5.1/7": {"open": ["A", "B", "C"], "diagnostics": []},
+ "kerml/8.4.4.5.1/8": {"open": ["A", "A", "A", "B", "B", "B", "B", "C", "C", "C", "C", "C", "a_b", "a_c", "a_cross", "b_c", "b_cross", "c_cross"], "diagnostics": ["validateCrossSubsettingCrossedFeature", "validateCrossSubsettingCrossedFeature", "validateCrossSubsettingCrossedFeature"]},
+ "kerml/8.4.4.5.1/9": {"open": ["B2", "T1", "T2"], "diagnostics": []},
+ "kerml/8.4.4.6.1/2": {"open": ["B", "B::source", "B::target", "f1", "f2"], "diagnostics": ["validateConnectorRelatedFeatures"]},
+ "kerml/8.4.4.6.1/3": {"open": ["B2", "f1", "f2"], "diagnostics": ["validateConnectorRelatedFeatures"]},
+ "kerml/8.4.4.6.1/4": {"open": ["B2", "B2::e1", "B2::e1::e1_cross", "B2::e2", "B2::e2::e2_cross", "T1", "T1", "T2", "T2", "e1", "e1a_cross", "e2_cross", "e2a", "f1", "f2"], "diagnostics": ["validateConnectorRelatedFeatures", "validateCrossSubsettingCrossedFeature", "validateCrossSubsettingCrossedFeature"]},
+ "kerml/8.4.4.6.1/7": {"open": ["CL1_snapshots", "CL2_snapshots", "CL2_snapshots"], "diagnostics": []},
+ "kerml/8.4.4.6.2/1": {"open": ["f1", "f2"], "diagnostics": ["validateBindingConnectorIsBinary", "validateConnectorRelatedFeatures"]},
+ "kerml/8.4.4.6.2/2": {"open": ["f1", "f2"], "diagnostics": ["validateConnectorRelatedFeatures"]},
+ "kerml/8.4.4.6.3/1": {"open": ["f1", "f2"], "diagnostics": ["validateConnectorRelatedFeatures"]},
+ "kerml/8.4.4.6.3/2": {"open": ["f1", "f2"], "diagnostics": ["validateConnectorRelatedFeatures"]},
+ "kerml/8.4.4.7.2/1": {"open": ["B", "B1", "B1::x", "B2::y", "B::x", "B::y", "B::z", "x1", "z1"], "diagnostics": ["validateFeatureChainingFeatureConformance", "validateFeatureReferenceExpressionReferentIsFeature", "validateFeatureReferenceExpressionReferentIsFeature", "validateFeatureValueIsInitial"]},
+ "kerml/8.4.4.7.2/2": {"open": ["Objects::Object::ownedPerformance", "Performances::Performance::enclosedPerformance", "Performances::Performance::subperformance"], "diagnostics": []},
+ "kerml/8.4.4.8.1/2": {"open": ["result", "resultExpr", "resultExpr"], "diagnostics": ["validateFeatureReferenceExpressionReferentIsFeature"]},
+ "kerml/8.4.4.8.2/1": {"open": ["F", "F::a", "F::b", "F::result", "G", "G::result"], "diagnostics": []},
+ "kerml/8.4.4.8.2/2": {"open": ["Performances::Evaluation", "result", "resultExpr", "resultExpr"], "diagnostics": ["validateFeatureReferenceExpressionReferentIsFeature"]},
+ "kerml/8.4.4.8.2/3": {"open": ["P", "P::x", "P::x", "Performance::BooleanEvaluation::result"], "diagnostics": []},
+ "kerml/8.4.4.8.2/4": {"open": ["p", "p"], "diagnostics": ["validateInstantiationExpressionInstantiatedType", "validateInstantiationExpressionInstantiatedType"]},
+ "kerml/8.4.4.9.3/1": {"open": ["f", "f", "f"], "diagnostics": ["validateBindingConnectorIsBinary", "validateConnectorRelatedFeatures"]},
+ "kerml/8.4.4.9.3/3": {"open": ["Performances::evaluation", "body"], "diagnostics": ["validateFeatureReferenceExpressionReferentIsFeature"]},
+ "kerml/8.4.4.9.6/3": {"open": ["f", "f", "f", "src"], "diagnostics": ["validateFeatureChainingFeatureNotOne", "validateFeatureReferenceExpressionReferentIsFeature", "validateRedefinitionDirectionConformance"]},
+ "kerml/8.4.4.9.6/4": {"open": ["f", "g", "h", "src", "tgt"], "diagnostics": ["validateFeatureChainingFeatureNotOne", "validateFeatureReferenceExpressionReferentIsFeature", "validateRedefinitionDirectionConformance"]},
+ "kerml/8.4.4.9.7/1": {"open": ["M"], "diagnostics": ["validateMetadataFeatureMetaclassNotAbstract"]}
 }

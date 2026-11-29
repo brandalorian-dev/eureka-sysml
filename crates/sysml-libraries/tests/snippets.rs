@@ -2,12 +2,13 @@
 //! The valid KerML spec snippets against the KerML libraries (Phase 1a exit criterion X1.2;
 //! step 1a.12, ADR 0016). Each snippet is one file in a project with the libraries, loaded from
 //! the snapshot. A snippet that declares everything it names resolves with zero diagnostics.
-//! One that names what the specification declares elsewhere, or nowhere, leaves exactly the names
-//! that `snippet_open_names.json` records open: a name the engine fails to resolve, or a recorded
-//! one it now resolves, fails the test.
+//! One that names what the specification declares elsewhere, or nowhere, gives exactly what
+//! `snippet_open_names.json` records: every occurrence of a name left open, and the code of every
+//! diagnostic. Any change, a name the engine stops or starts resolving or a diagnostic it gains or
+//! loses, fails the test.
 
 use std::collections::BTreeMap;
-use sysml_corpus::{Expectation, Language};
+use sysml_corpus::{Expectation, Language, OpenSnippet};
 use sysml_model::{ElementIx, Endpoint, FileId, Slot};
 use sysml_semantics::{lowered, resolved_names, validate, Project, SourceFile};
 #[cfg(target_arch = "wasm32")]
@@ -57,19 +58,25 @@ fn the_valid_kerml_snippets_resolve_or_leave_their_recorded_names_open() {
             })
             .collect();
         names.sort();
-        names.dedup();
+        let diagnostics = validate::diagnostics(&db, project, file);
         if names.is_empty() {
             closed += 1;
-            for d in validate::diagnostics(&db, project, file) {
+            for d in diagnostics {
                 problems.push(format!("{}: {} {}", s.source.id, d.code, d.message));
             }
         } else {
-            open.insert(s.source.id.clone(), names);
+            let mut codes: Vec<String> = diagnostics.iter().map(|d| d.code.to_string()).collect();
+            codes.sort();
+            let observed = OpenSnippet {
+                open: names,
+                diagnostics: codes,
+            };
+            open.insert(s.source.id.clone(), observed);
         }
     }
     assert!(problems.is_empty(), "{}", problems.join("\n"));
-    for (id, names) in &open {
-        assert_eq!(Some(names), recorded.get(id), "the open names of {id}");
+    for (id, observed) in &open {
+        assert_eq!(Some(observed), recorded.get(id), "what {id} gives");
     }
     for id in recorded.keys() {
         assert!(
@@ -77,7 +84,12 @@ fn the_valid_kerml_snippets_resolve_or_leave_their_recorded_names_open() {
             "{id} is recorded but leaves no name open"
         );
     }
-    // the 191 valid KerML snippets: 43 resolve with zero diagnostics, 148 leave 428 names open
-    let names: usize = open.values().map(Vec::len).sum();
-    assert_eq!((valid, closed, open.len(), names), (191, 43, 148, 428));
+    // the 191 valid KerML snippets: 43 resolve with zero diagnostics; 148 leave names open, with
+    // 507 occurrences of them and 118 diagnostics in all
+    let occurrences: usize = open.values().map(|o| o.open.len()).sum();
+    let diagnostics: usize = open.values().map(|o| o.diagnostics.len()).sum();
+    assert_eq!(
+        (valid, closed, open.len(), occurrences, diagnostics),
+        (191, 43, 148, 507, 118)
+    );
 }
