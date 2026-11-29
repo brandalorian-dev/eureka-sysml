@@ -42,17 +42,32 @@ impl std::fmt::Display for Error {
         match self {
             Error::Decode(e) => write!(f, "the library snapshot does not decode: {e}"),
             Error::Invalid(e) => write!(f, "the library snapshot is not consistent: {e}"),
-            Error::Header { expected, found } => write!(
-                f,
-                "the library snapshot is of format {} for {} (crate {}), not format {} for {} \
-                 (crate {})",
-                found.format,
-                found.release,
-                found.crate_version,
-                expected.format,
-                expected.release,
-                expected.crate_version
-            ),
+            Error::Header { expected, found } => {
+                write!(f, "the library snapshot was made otherwise:")?;
+                let fields = [
+                    (
+                        "format",
+                        found.format.to_string(),
+                        expected.format.to_string(),
+                    ),
+                    ("release", found.release.clone(), expected.release.clone()),
+                    (
+                        "archives",
+                        format!("{:?}", found.archives),
+                        format!("{:?}", expected.archives),
+                    ),
+                    (
+                        "crate",
+                        found.crate_version.clone(),
+                        expected.crate_version.clone(),
+                    ),
+                    ("files", found.files.clone(), expected.files.clone()),
+                ];
+                for (name, found, expected) in fields.iter().filter(|(_, a, b)| a != b) {
+                    write!(f, " its {name} is {found}, not {expected};")?;
+                }
+                write!(f, " load the libraries from their text")
+            }
         }
     }
 }

@@ -14,6 +14,10 @@ The counts are reproducible to 0.005% across GitHub's runners, while wall-clock 
 46% between them (evidence of step 1a.11). The baseline is taken on CI, and a PR that changes
 the count on purpose updates it, where review sees it. With `GITHUB_STEP_SUMMARY` set, the
 result is also written to the job summary.
+
+The counts depend on the compiler, so BASELINES["rustc"] names the toolchain they were taken
+with, which the CI job installs. Measured with another one, the gate fails and asks for the
+baselines to be retaken rather than compare counts of two compilers.
 """
 from __future__ import annotations
 
@@ -61,12 +65,37 @@ def measure(probe: list[str]) -> int:
     return parse_i_refs(run.stderr)
 
 
+def rustc_version() -> str:
+    """The version of the active `rustc`, for example `1.100.1`."""
+    out = subprocess.run(["rustc", "--version"], capture_output=True, text=True, check=True).stdout
+    return out.split()[1]
+
+
+def toolchain_problem(baselines: dict, version: str) -> str | None:
+    """Why counts measured with `rustc` `version` cannot be compared with the baselines, if so."""
+    pinned = baselines.get("rustc")
+    if pinned is not None and pinned != version:
+        return (
+            f"the baselines were taken with rustc {pinned}, and this is rustc {version}: "
+            "retake them with this toolchain, or install that one"
+        )
+    return None
+
+
 def main(argv: list[str]) -> int:
     if len(argv) < 4:
         print(__doc__, file=sys.stderr)
         return 2
     baselines = json.loads(Path(argv[1]).read_text())
+    budgets = [k for k, v in baselines.items() if isinstance(v, dict)]
+    if argv[2] not in budgets:
+        print(f"{argv[2]}: no such budget in {argv[1]} (it has {', '.join(budgets)})", file=sys.stderr)
+        return 2
     entry = baselines[argv[2]]
+    problem = toolchain_problem(baselines, rustc_version())
+    if problem:
+        print(f"{argv[2]}: {problem}", file=sys.stderr)
+        return 1
     measured = measure(argv[3:])
     ok, line = verdict(measured, entry.get("instructions"), entry.get("threshold", DEFAULT_THRESHOLD))
     message = f"{argv[2]}: {line}"

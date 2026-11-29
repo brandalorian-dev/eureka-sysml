@@ -54,6 +54,33 @@ class VerdictTest(unittest.TestCase):
         self.assertIn("no baseline yet", line)
 
 
+class ToolchainTest(unittest.TestCase):
+    def test_the_pinned_toolchain_passes(self):
+        self.assertIsNone(gate.toolchain_problem({"rustc": "1.100.1"}, "1.100.1"))
+
+    def test_another_toolchain_fails(self):
+        problem = gate.toolchain_problem({"rustc": "1.100.1"}, "1.101.0")
+        self.assertIn("1.100.1", problem)
+        self.assertIn("retake", problem)
+
+
+class MainTest(unittest.TestCase):
+    def test_an_unknown_budget_is_a_usage_error(self):
+        import contextlib
+        import io
+        import json
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "baselines.json"
+            path.write_text(json.dumps({"about": "", "rustc": "1.0.0", "library-load": {}}))
+            err = io.StringIO()
+            with contextlib.redirect_stderr(err):
+                code = gate.main(["gate", str(path), "library_load", "probe"])
+        self.assertEqual(code, 2)
+        self.assertIn("library-load", err.getvalue())
+
+
 class BaselinesTest(unittest.TestCase):
     def test_the_baselines_name_existing_budgets(self):
         root = Path(__file__).resolve().parent.parent.parent
@@ -61,8 +88,9 @@ class BaselinesTest(unittest.TestCase):
 
         baselines = json.loads((root / "crates/sysml-bench/baselines.json").read_text())
         budgets = (root / "crates/sysml-bench/src/lib.rs").read_text()
+        self.assertRegex(baselines["rustc"], r"^\d+\.\d+\.\d+$")
         for key, entry in baselines.items():
-            if key == "about":
+            if key in ("about", "rustc"):
                 continue
             self.assertIn(f'id: "{key}"', budgets, key)
             self.assertTrue(entry["instructions"] is None or entry["instructions"] > 0)
