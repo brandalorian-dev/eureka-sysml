@@ -99,27 +99,49 @@ pub enum Expectation {
     Invalid,
 }
 
-/// The open names of the valid KerML spec snippets that name what they do not declare, by id:
-/// each name as written (segments joined by `::`, `$::` first if global) that does not resolve
+/// What a valid KerML spec snippet that names what it does not declare gives when resolved
 /// against the KerML libraries (`snippet_open_names.json`, ADR 0016). A spec example is often
 /// complete syntax but part of a larger model, which the specification leaves unwritten.
-pub fn snippet_open_names() -> Result<BTreeMap<String, Vec<String>>, CorpusError> {
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct OpenSnippet {
+    /// Every occurrence of a name that does not resolve, as written (segments joined by `::`,
+    /// `$::` first if global), sorted, repeats kept.
+    pub open: Vec<String>,
+    /// The codes of its validation diagnostics, sorted, repeats kept.
+    pub diagnostics: Vec<String>,
+}
+
+/// The snippets of `snippet_open_names.json`, by id.
+pub fn snippet_open_names() -> Result<BTreeMap<String, OpenSnippet>, CorpusError> {
     let bad = |what: String| CorpusError(format!("snippet_open_names.json: {what}"));
     let table: Value = serde_json::from_str(include_str!("../snippet_open_names.json"))
         .map_err(|e| bad(e.to_string()))?;
-    let mut out = BTreeMap::new();
-    for (id, names) in table.as_object().into_iter().flatten() {
-        if id.starts_with('$') {
-            continue;
-        }
-        let names = names
+    let table = table
+        .as_object()
+        .ok_or_else(|| bad("not an object".to_owned()))?;
+    let strings = |id: &str, entry: &Value, field: &str| {
+        entry[field]
             .as_array()
-            .ok_or_else(|| bad(format!("{id}: not a list")))?
+            .ok_or_else(|| bad(format!("{id}: no `{field}` list")))?
             .iter()
             .map(|n| n.as_str().map(str::to_owned))
             .collect::<Option<Vec<_>>>()
-            .ok_or_else(|| bad(format!("{id}: a name that is not a string")))?;
-        out.insert(id.clone(), names);
+            .ok_or_else(|| {
+                bad(format!(
+                    "{id}: `{field}` holds something that is not a string"
+                ))
+            })
+    };
+    let mut out = BTreeMap::new();
+    for (id, entry) in table {
+        if id.starts_with('$') {
+            continue;
+        }
+        let snippet = OpenSnippet {
+            open: strings(id, entry, "open")?,
+            diagnostics: strings(id, entry, "diagnostics")?,
+        };
+        out.insert(id.clone(), snippet);
     }
     Ok(out)
 }
@@ -148,8 +170,11 @@ pub struct Snippet {
 pub fn snippet_expectations() -> Result<BTreeMap<String, (Expectation, String)>, CorpusError> {
     let table: Value = serde_json::from_str(include_str!("../snippets.json"))
         .map_err(|e| CorpusError(format!("snippets.json: {e}")))?;
+    let table = table
+        .as_object()
+        .ok_or_else(|| CorpusError("snippets.json: not an object".to_owned()))?;
     let mut out = BTreeMap::new();
-    for (id, entry) in table.as_object().into_iter().flatten() {
+    for (id, entry) in table {
         if id.starts_with('$') {
             continue;
         }

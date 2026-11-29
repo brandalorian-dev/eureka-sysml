@@ -113,3 +113,31 @@ fn every_expectation_names_a_snippet_and_gives_a_reason() {
         .count();
     assert_eq!((fragments, invalid), (20, 10));
 }
+
+#[test]
+fn every_snippet_with_open_names_is_a_valid_kerml_snippet() {
+    // snippet_open_names.json (ADR 0016) records only valid KerML snippets, each with a name it
+    // leaves open, in order
+    let all = snippets().unwrap();
+    for (id, entry) in sysml_corpus::snippet_open_names().unwrap() {
+        let s = all
+            .iter()
+            .find(|s| s.source.id == id)
+            .unwrap_or_else(|| panic!("{id} is not a snippet"));
+        assert_eq!(
+            s.source.language,
+            Language::KerML,
+            "{id} is not a KerML snippet"
+        );
+        assert_eq!(s.expect, Expectation::Valid, "{id} is not marked valid");
+        assert!(!entry.open.is_empty(), "{id} records no open name");
+        assert!(
+            entry.open.is_sorted(),
+            "{id}: the open names are not sorted"
+        );
+        assert!(
+            entry.diagnostics.is_sorted(),
+            "{id}: the diagnostics are not sorted"
+        );
+    }
+}

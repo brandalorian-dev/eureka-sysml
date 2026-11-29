@@ -29,7 +29,7 @@ Change history:
 - v1.21: step 1a.11 in progress, in three PRs as the owner chose: the library UUIDs, then the D5 and D6 evaluation, then the snapshot, the benchmark and the gate. The UUIDs of all 24,859 written KerML library elements match the oracle.
 - v1.22: D5 adopted (ADR 0024): a hand-built library image in postcard, which loads the KerML libraries ten times faster than text. D6 adopted (ADR 0025): CI gates on Cachegrind instruction counts, reproducible to 0.005% across GitHub runners where wall-clock times differ by 46%.
 - v1.23: step 1a.11 done: the `sysml-libraries` snapshot loads the KerML libraries in about 25 ms, against about 215 ms from text, and `library-load` is gated in CI by instruction count.
-- v1.24: step 1a.12 done, and Phase 1a with it (evidence in `docs/proj-mgmt/evidence/1a.12-phase-1a-close-out.md`). Every exit criterion of §5.1 holds, with the deferrals the owner approved. X1.2 is restated: a spec snippet that names what it does not declare leaves exactly its recorded names open (ADR 0016). Phase 1a took 10 calendar days against 10–14 estimated weeks, so the Phase 1b steps are re-estimated at the measured rate, as the owner chose: about 6–13 calendar days.
+- v1.24: step 1a.12 done, and Phase 1a with it (evidence in `docs/proj-mgmt/evidence/1a.12-phase-1a-close-out.md`). Every exit criterion of §5.1 holds, with the deferrals the owner approved. X1.2 is restated: a spec snippet that names what it does not declare gives exactly the open names and diagnostics recorded for it (ADR 0016). Phase 1a took 10 calendar days against 10–14 estimated weeks, so the Phase 1b steps are re-estimated at the measured rate, as the owner chose: about 6–13 calendar days.
 
 ## 1. Executive summary
 
@@ -377,8 +377,8 @@ Each step below gives its goal, the spec clauses, what it delivers, the tests to
 #### 1a.12 Phase 1a close-out and recalibration
 - **Status:** done 2026-11-29 (evidence in `docs/proj-mgmt/evidence/1a.12-phase-1a-close-out.md`).
   - **The exit criteria** (§5.1) hold. Deferred with the owner's approval: the 2 `check…` constraints without OCL, and 38 negative validation tests, to step 1b.6. The 10-library `library-load` figure comes with the SysML libraries in 1b.4 and 1b.9.
-  - **X1.2**, as the owner chose: of the 191 valid KerML snippets, 43 resolve with zero diagnostics. The other 148 name what the specification declares elsewhere, and leave exactly the 428 names that `crates/sysml-corpus/snippet_open_names.json` records open (`crates/sysml-libraries/tests/snippets.rs`, ADR 0016).
-  - **Throughput:** 26 PRs in 10 calendar days; 166 constraints in 4 days; at least 141 review findings fixed in 25 review rounds, about 7 per PR.
+  - **X1.2**, as the owner chose: of the 191 valid KerML snippets, 43 resolve with zero diagnostics. The other 148 name what the specification declares elsewhere, and give exactly what `crates/sysml-corpus/snippet_open_names.json` records: every occurrence of a name left open, 507 in all, and every diagnostic, 118 (`crates/sysml-libraries/tests/snippets.rs`, ADR 0016).
+  - **Throughput:** 26 PRs in 10 calendar days; 166 constraints within 3 days; at least 141 review findings fixed in 25 review rounds, about 7 per PR.
   - **Recalibration**, as the owner chose: Phase 1b at the measured rate (an estimated week is 0.7–1.0 calendar days), Phases 2–10 at a damped factor of 3. PROJECT_PLAN §6 v0.9 and §3.3 here are updated.
 - **Work:**
   - Check the Phase 1a exit criteria (§5.1).
@@ -551,7 +551,7 @@ All of these are checked by automated tests in CI, except X1.7.
 | # | Criterion | Evidence |
 |---|---|---|
 | X1.1 | The three KerML libraries (36 files) parse, round-trip byte for byte, and resolve with **zero diagnostics** | Corpus tests |
-| X1.2 | Every KerML spec snippet marked valid parses with zero diagnostics, and resolves with zero diagnostics or leaves exactly the open names recorded for it (ADR 0016; restated in 1a.12) | Corpus and snippet tests |
+| X1.2 | Every KerML spec snippet marked valid parses with zero diagnostics, and resolves with zero diagnostics or gives exactly the open names and diagnostics recorded for it (ADR 0016; restated in 1a.12) | Corpus and snippet tests |
 | X1.3 | All 80 KerML `check…` constraints are implemented, with a golden test per KerML 8.4.3.1 and 8.4.4.1 table row, and the libraries satisfy them | Semantics tests |
 | X1.4 | All 88 KerML `validate…` constraints are implemented, with positive and negative tests | Validation tests |
 | X1.5 | Library element UUIDs follow KerML 9.1 and match the oracle, or the unverified part is recorded (A5) | UUID tests |

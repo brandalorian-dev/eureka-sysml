@@ -11,7 +11,7 @@ Change history:
 - v0.6: owner decisions applied: a solo developer with Claude Code, free and open-source software, all diagram views and document generation in 1.0, ITAR/FedRAMP-ready self-hosting, staged releases
 - v0.7: review after the Phase 0 work (PRs #1–#5). Facts corrected against the normative files, Phase 0 status recorded, its remaining items moved to the phases that need them, and the lessons on spec-artifact defects and code review added to the risks.
 - v0.8: Phase 1 detailed in `PHASE_1_EXECUTION_PLAN.md`, with its decision methodology. Step 1a.0 done: the library UUID oracle (ADR 0009) and the dependency spike. Step 1a.1 done: every test also runs as WebAssembly, with a parity check, and `sysml-wasm` is packaged with `wasm-pack` (ADR 0010). Step 1a.2 done: D1 and D4 adopted (ADRs 0011, 0012), and `sysml-syntax` lexes the whole corpus losslessly. Step 1a.3 done: the KerML Root and Core grammar, with the Kernel parts it needs first (ADR 0014). Step 1a.4 done: the whole KerML grammar; the 36 KerML library files parse with zero diagnostics (ADR 0015). Step 1a.5 done: the spec snippets are in the corpus, extracted from the PDFs by font (ADR 0016). Step 1a.6 done: the element graph (ADR 0017) and the lowering, which reproduces the pilot implementation's abstract syntax for the whole KerML library (ADR 0018).
-- v0.9: Phase 1a done (steps 1a.7–1a.12; ADRs 0019–0025), in 10 calendar days against 10–14 estimated weeks. The estimates are recalibrated from that measurement, as the owner chose: Phase 1b at the measured rate, Phases 2–10 at a damped factor of 3, so 1.0 moves from ~20–28 to ~5–7 months. The `sysml-interchange` crate exists since step 1a.11, with the `.kpar` reader.
+- v0.9: Phase 1a done (steps 1a.7–1a.12; ADRs 0019–0025), in 10 calendar days against 10–14 estimated weeks. The estimates are recalibrated from that measurement, as the owner chose: Phase 1b at the measured rate, Phases 2–10 at a damped factor of 3, so 1.0 moves from ~20–28 to ~5.1–6.9 months. The `sysml-interchange` crate exists since step 1a.11, with the `.kpar` reader.
 
 ## 1. Goal
 
@@ -404,17 +404,18 @@ Deployment targets regulated, self-hosted environments first, including ITAR-con
 - **Phase 1b** is the same kind of work, so it is planned at the measured rate: about 6–13 calendar days.
 - **Phases 2–10** (server, web UI, diagrams, deployment) have no measurement of their kind of work, and more integration and manual testing. They are planned at a damped factor of 3: an estimated week is about 2.3 calendar days.
 - The estimates in weeks stay below, beside the recalibrated ones, and are recalibrated again after Phase 1b.
+- The release table counts from 2026-11-19: Phase 1a ended after 10 days, Phase 1b adds 6.25–13, and each later estimated week 7/3 days, in months of 30.44 days rounded to 0.1.
 
 The work is delivered as **staged open-source releases**, so each one is useful on its own. This builds a user and contributor base and reduces risk on a long solo project.
 
-| Release | Contents | Cumulative (calendar), v0.9 | Before v0.9 |
+| Release | Contents | Cumulative (calendar) since 2026-11-19, v0.9 | Before v0.9 |
 |---|---|---|---|
-| **0.1 "Language"** | Phases 0, 1a and 1b: KerML/SysML parser, semantics and validation, standard libraries, **CLI and language server** (VS Code extension), `.kpar`/JSON conversion | ~0.6–0.8 months | ~5–7 months |
-| **0.2 "Repository"** | Phase 2: a SysML v2 API & Services server conformant with API Annex A (except merge), on PostgreSQL. Usable headless by other tools. | ~1.2–1.6 months | ~7–9.5 months |
-| **0.3 "Editor"** | Phases 3 and 4: web text editor, browser tree and specification panel, collaboration and merge, full API conformance | ~2.3–2.9 months | ~10.5–14 months |
-| **0.5 "Diagrams"** | Phases 5 and 6: General and Interconnection Views, requirements and Grid View | ~3.4–4.6 months | ~14.5–19.5 months |
+| **0.1 "Language"** | Phases 0, 1a and 1b: KerML/SysML parser, semantics and validation, standard libraries, **CLI and language server** (VS Code extension), `.kpar`/JSON conversion | ~0.5–0.8 months | ~5–7 months |
+| **0.2 "Repository"** | Phase 2: a SysML v2 API & Services server conformant with API Annex A (except merge), on PostgreSQL. Usable headless by other tools. | ~1.1–1.5 months | ~7–9.5 months |
+| **0.3 "Editor"** | Phases 3 and 4: web text editor, browser tree and specification panel, collaboration and merge, full API conformance | ~2.2–2.9 months | ~10.5–14 months |
+| **0.5 "Diagrams"** | Phases 5 and 6: General and Interconnection Views, requirements and Grid View | ~3.4–4.5 months | ~14.5–19.5 months |
 | **0.8 "Behavior"** | Phases 7 and 8: Action Flow, State Transition, Sequence and Geometry Views | ~4.4–5.9 months | ~17.5–24 months |
-| **1.0** | Phases 9 and 10: document generation, interchange finalized, security hardening, deployment packaging, documentation | **~5–7 months** | ~20–28 months |
+| **1.0** | Phases 9 and 10: document generation, interchange finalized, security hardening, deployment packaging, documentation | **~5.1–6.9 months** | ~20–28 months |
 
 ### Phase 0 — Foundations (estimated 2–3 wks) — done 2026-11-20
 Delivered in PRs #1–#5 (ADRs 0004–0008):
@@ -456,7 +457,7 @@ Phases 1a and 1b are broken into ordered steps, with entry and exit criteria and
 - Spec text snippets added to the corpus (moved from Phase 0)
 - The first §7 benchmark, `library-load`, with a timing regression gate on a dedicated runner or with instruction counts (ADR 0007)
 
-**Exit:** the KerML libraries resolve with zero errors, the UUIDs follow the scheme, the WASM build passes the same tests, and the estimates are recalibrated. **Met** (execution plan §5.1 and step 1a.12), with the deferrals the owner approved: 2 `check…` constraints that KerML 1.0 leaves without OCL, 38 negative validation tests (to step 1b.6), and the 10-library `library-load` figure (Phase 1b). The spec-snippet criterion is restated: a snippet that names what it does not declare leaves exactly its recorded names open (ADR 0016).
+**Exit:** the KerML libraries resolve with zero errors, the UUIDs follow the scheme, the WASM build passes the same tests, and the estimates are recalibrated. **Met** (execution plan §5.1 and step 1a.12), with the deferrals the owner approved: 2 `check…` constraints that KerML 1.0 leaves without OCL, 38 negative validation tests (to step 1b.6), and the 10-library `library-load` figure (Phase 1b). The spec-snippet criterion is restated: a snippet that names what it does not declare gives exactly the open names and diagnostics recorded for it (ADR 0016).
 
 ### Phase 1b — SysML language, CLI and language server (8–10 wks; recalibrated ~6–13 calendar days)
 Steps 1b.1–1b.10 of the execution plan. Its bottom-up estimate is 9–13 weeks; at Phase 1a's measured rate that is about 6–13 calendar days, which is the plan.
@@ -582,7 +583,7 @@ Steps 1b.1–1b.10 of the execution plan. Its bottom-up estimate is 9–13 weeks
 | Strictly monotonic commit timestamps on a busy branch | Microsecond `timestamptz`, a per-branch serialized commit path, and nudging the clock forward when two commits collide |
 | Clients of the standard API bypass our draft, lock and validation flow | Apply locks and permissions to standard commit endpoints too. Validate on commit, and either reject the commit or record a validation report, as a per-project policy. |
 | No standard layout interchange | Layouts stored in the database, with auto-layout as the fallback |
-| **Bus factor of one.** A solo developer over a multi-month project (~5–7 months to 1.0 since v0.9, and longer if the damped estimates prove optimistic) risks burnout and stalls. | Staged releases that are each useful on their own, a public roadmap, a contributor-friendly repository (good first issues, a design-doc folder), and `CLAUDE.md` plus decision records so anyone can pick up the work |
+| **Bus factor of one.** A solo developer over a multi-month project (~5.1–6.9 months to 1.0 since v0.9, and longer if the damped estimates prove optimistic) risks burnout and stalls. | Staged releases that are each useful on their own, a public roadmap, a contributor-friendly repository (good first issues, a design-doc folder), and `CLAUDE.md` plus decision records so anyone can pick up the work |
 | **Scope versus capacity.** All views and document generation in 1.0 with one developer. | Releases 0.1–0.8 deliver value early. Review scope at each release, and defer the Geometry View or the DOCX output if the schedule slips. |
 | Plausible but wrong code from Claude Code, especially for spec semantics | Spec-first tests (corpus, API Annex A, implied-relationship tables) as the oracle, cited spec clauses in code comments, and mandatory review. In Phase 0, review caught an important defect in every reviewed PR even though the tests passed (§8). |
 | Compliance claims (FIPS, NIST mappings) that go beyond what an open-source project can certify | Ship controls and evidence, never claim authorization, and document the operator's responsibilities |
