@@ -975,7 +975,7 @@ fn a_literal_too_large_is_reported() {
 fn the_valid_kerml_snippets_lower_without_diagnostics() {
     for s in sysml_corpus::snippets().unwrap() {
         if s.source.language != sysml_corpus::Language::KerML
-            || s.source.expect != sysml_corpus::Expectation::Valid
+            || s.expect != sysml_corpus::Expectation::Valid
         {
             continue;
         }

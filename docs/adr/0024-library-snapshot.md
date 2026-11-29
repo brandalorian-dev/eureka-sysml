@@ -61,6 +61,7 @@ Adopt option 3, the image, in postcard.
   - *Amended in the implementation PR:* the header also holds a fingerprint of the encoded files (FNV-1a, 64 bits). The same libraries imaged by other code under the same crate version give other files, and so another header. The fingerprint is a key, not a checksum: loading does not recompute it.
   - A snapshot that decodes but refers to a file or an element it does not have is refused with an error, as is a graph with a repeated id or a dangling reference.
 - **Where it is made.** The snapshot is produced from the pinned archives in `docs/specs/` at build time, never committed (CLAUDE.md), by the `sysml-libraries` crate. That crate also gives the element UUIDs (KerML 9.1).
+  - *Amended in the implementation PR:* its build reads the archives with `sysml-interchange` (`kpar`, KerML 10.3), checked against `specs.lock.json`, not through the test corpus. So `sysml-corpus` stays out of a shipped crate's build, and out of its SBOM (ADR 0008).
 
 ## Consequences
 

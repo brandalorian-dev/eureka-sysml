@@ -85,7 +85,7 @@ fn every_expectation_names_a_snippet_and_gives_a_reason() {
     let all = snippets().unwrap();
     let marked: Vec<&Snippet> = all
         .iter()
-        .filter(|s| s.source.expect != Expectation::Valid)
+        .filter(|s| s.expect != Expectation::Valid)
         .collect();
     // The table in crates/sysml-corpus/snippets.json: every entry names a snippet.
     let table = sysml_corpus::snippet_expectations().unwrap();
@@ -105,11 +105,11 @@ fn every_expectation_names_a_snippet_and_gives_a_reason() {
     }
     let fragments = all
         .iter()
-        .filter(|s| s.source.expect == Expectation::Fragment)
+        .filter(|s| s.expect == Expectation::Fragment)
         .count();
     let invalid = all
         .iter()
-        .filter(|s| s.source.expect == Expectation::Invalid)
+        .filter(|s| s.expect == Expectation::Invalid)
         .count();
     assert_eq!((fragments, invalid), (20, 10));
 }

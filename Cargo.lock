@@ -833,6 +833,15 @@ dependencies = [
 name = "sysml-corpus"
 version = "0.0.1"
 dependencies = [
+ "serde_json",
+ "sysml-interchange",
+ "wasm-bindgen-test",
+]
+
+[[package]]
+name = "sysml-interchange"
+version = "0.0.1"
+dependencies = [
  "flate2",
  "serde",
  "serde_json",
@@ -850,6 +859,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sysml-corpus",
+ "sysml-interchange",
  "sysml-model",
  "sysml-semantics",
  "sysml-syntax",

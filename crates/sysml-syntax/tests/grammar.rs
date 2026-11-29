@@ -1774,7 +1774,7 @@ fn the_kerml_spec_snippets_parse_as_expected() {
             "{}",
             s.source.id
         );
-        match s.source.expect {
+        match s.expect {
             Expectation::Valid => {
                 valid += 1;
                 if let Some(d) = p.diagnostics().first() {

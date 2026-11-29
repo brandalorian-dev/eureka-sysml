@@ -1,0 +1,453 @@
+// SPDX-License-Identifier: Apache-2.0
+//! Project interchange files (`.kpar`, KerML 10.3; step 1a.11).
+//!
+//! [`Library::from_archive`] reads one: a ZIP archive of model interchange files (KerML 10.2)
+//! with a `.project.json` and a `.meta.json`, whose checksums it verifies. The OMG library
+//! archives deviate from KerML 10.3 in a few places; those are corrected by the [`ERRATA`]
+//! table and recorded in ADR 0006.
+
+use serde::Deserialize;
+use serde_json::Value;
+use std::collections::BTreeMap;
+use std::fmt;
+use std::io::Read;
+
+/// The language of a textual model file, from its extension (KerML 10.2, SysML 10.2).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum Language {
+    /// `.kerml`
+    KerML,
+    /// `.sysml`
+    SysML,
+}
+
+impl Language {
+    /// The language of a file path, or `None` if it is not a textual model file.
+    pub fn of_path(path: &str) -> Option<Language> {
+        if path.ends_with(".kerml") {
+            Some(Language::KerML)
+        } else if path.ends_with(".sysml") {
+            Some(Language::SysML)
+        } else {
+            None
+        }
+    }
+}
+
+/// A project interchange file, by its extension (KerML 10.3).
+pub fn is_library_archive(path: &str) -> bool {
+    path.ends_with(".kpar")
+}
+
+/// The largest archive entry the loader reads, in bytes. The largest standard library file is
+/// about 150 KB; the limit stops a malformed or hostile archive from exhausting memory.
+pub const MAX_ENTRY_BYTES: u64 = 16 * 1024 * 1024;
+
+/// One textual model file.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Source {
+    /// A stable, unique id. For a library file: `<project name>/<path in project>`, for example
+    /// `Kernel Semantic Library/Base.kerml`. For a model: its path under `docs/specs/`.
+    pub id: String,
+    /// The path within its project (library files) or under `docs/specs/` (models).
+    pub path: String,
+    /// The language, from the file extension.
+    pub language: Language,
+    /// The file contents (UTF-8).
+    pub text: String,
+}
+
+/// `.project.json` (KerML 10.3, Table 12; the `Project` definition in KerML-Model-Interchange.json).
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+pub struct Project {
+    /// The project name.
+    pub name: String,
+    /// An optional description.
+    #[serde(default)]
+    pub description: Option<String>,
+    /// The project version.
+    pub version: String,
+    /// An optional license.
+    #[serde(default)]
+    pub license: Option<String>,
+    /// Maintainers.
+    #[serde(default)]
+    pub maintainer: Vec<String>,
+    /// An optional website IRI.
+    #[serde(default)]
+    pub website: Option<String>,
+    /// Topics.
+    #[serde(default)]
+    pub topic: Vec<String>,
+    /// The projects this project uses.
+    #[serde(default)]
+    pub usage: Vec<Usage>,
+}
+
+/// One entry of `.project.json` `usage` (KerML 10.3, InterchangeProjectUsage).
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Usage {
+    /// The IRI of the used project.
+    pub resource: String,
+    /// The versions of the used project that may be used.
+    #[serde(default)]
+    pub version_constraint: Option<String>,
+}
+
+/// `.meta.json` (KerML 10.3, Table 13; the `Meta` definition in KerML-Model-Interchange.json).
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Meta {
+    /// Top-level element names and short names, mapped to the file that contains them.
+    pub index: BTreeMap<String, String>,
+    /// When the archive was created (ISO 8601).
+    pub created: String,
+    /// The language metamodel IRI. KerML if absent.
+    #[serde(default)]
+    pub metamodel: Option<String>,
+    /// Whether derived property values are included.
+    #[serde(default)]
+    pub includes_derived: Option<bool>,
+    /// Whether implied relationships are included.
+    #[serde(default)]
+    pub includes_implied: Option<bool>,
+    /// Checksums, keyed by file path relative to the project root. Verified on loading.
+    #[serde(default)]
+    pub checksum: BTreeMap<String, Checksums>,
+}
+
+/// The checksums for one file. KerML 10.3 Table 13 describes "a list of one or more objects",
+/// while the normative KerML-Model-Interchange.json defines a single object; both are read
+/// (ADR 0006).
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(untagged)]
+pub enum Checksums {
+    /// A single checksum, as in the normative schema.
+    One(Checksum),
+    /// A list of checksums, as in Table 13.
+    Many(Vec<Checksum>),
+}
+
+impl Checksums {
+    /// Every checksum given for the file.
+    pub fn all(&self) -> &[Checksum] {
+        match self {
+            Checksums::One(c) => std::slice::from_ref(c),
+            Checksums::Many(cs) => cs,
+        }
+    }
+}
+
+/// One `.meta.json` checksum.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+pub struct Checksum {
+    /// The checksum value.
+    pub value: String,
+    /// The algorithm, for example `SHA256`.
+    pub algorithm: String,
+}
+
+/// A standard library: one project interchange file.
+#[derive(Clone, Debug)]
+pub struct Library {
+    /// The archive's name, as the caller gave it (for the standard libraries, its path in
+    /// `specs.lock.json`).
+    pub file: String,
+    /// The pinned download URL, which is also the IRI other projects use it by.
+    pub url: String,
+    /// The parsed `.project.json`.
+    pub project: Project,
+    /// The parsed `.meta.json`.
+    pub meta: Meta,
+    /// `.project.json` as written.
+    pub project_json: Value,
+    /// `.meta.json` as written.
+    pub meta_json: Value,
+    /// The language of every model file in the archive.
+    pub language: Language,
+    /// The textual model files, sorted by path.
+    pub sources: Vec<Source>,
+    /// JSON (`.json`) and XMI (`.xmi`) model interchange files (KerML 10.2), sorted by path. They
+    /// are recorded but not loaded as sources.
+    pub interchange_files: Vec<String>,
+    /// Archive entries skipped as operating-system metadata (ADR 0006), as full archive paths.
+    pub ignored: Vec<String>,
+}
+
+impl Library {
+    /// The model file at `path`, relative to the project root.
+    pub fn source_at(&self, path: &str) -> Option<&Source> {
+        self.sources.iter().find(|s| s.path == path)
+    }
+
+    /// The model file that `.meta.json` indexes `name` to, after [`ERRATA`] corrections. `name`
+    /// may be the entry as listed or, for a misspelled entry, the element's actual name.
+    pub fn resolve_index(&self, name: &str) -> Option<&Source> {
+        if let Some(s) = self
+            .meta
+            .index
+            .get(name)
+            .and_then(|listed| self.source_at(listed))
+        {
+            return Some(s);
+        }
+        ERRATA.iter().find_map(|e| match *e {
+            Erratum::IndexPath {
+                library,
+                name: listed_name,
+                actual_name,
+                actual,
+                ..
+            } if library == self.project.name && (name == listed_name || name == actual_name) => {
+                self.source_at(actual)
+            }
+            _ => None,
+        })
+    }
+}
+
+/// A known defect in the OMG library archives, and its correction (ADR 0006).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Erratum {
+    /// A `.meta.json` index entry names a file that is not in the archive.
+    IndexPath {
+        /// The project name.
+        library: &'static str,
+        /// The index entry as listed.
+        name: &'static str,
+        /// The name the element actually has (the same as `name` unless that is also wrong).
+        actual_name: &'static str,
+        /// The file the index names.
+        listed: &'static str,
+        /// The file that contains the element.
+        actual: &'static str,
+    },
+    /// A `.project.json` usage names a resource IRI that no library has.
+    UsageResource {
+        /// The using project's name.
+        library: &'static str,
+        /// The IRI as listed.
+        listed: &'static str,
+        /// The IRI of the intended library.
+        actual: &'static str,
+    },
+}
+
+/// Known defects in the OMG 20250201 library archives. The `sysml-corpus` tests check that each
+/// one still occurs, so a corrected upstream release shows up as a test failure.
+pub const ERRATA: &[Erratum] = &[
+    Erratum::IndexPath {
+        library: "SysML Systems Library",
+        name: "AnalysisCases",
+        actual_name: "AnalysisCases",
+        listed: "AnalysisCase.sysml",
+        actual: "AnalysisCases.sysml",
+    },
+    Erratum::IndexPath {
+        library: "SysML Requirement Derivation Library",
+        // The file declares `package RequirementDerivation`; the entry misspells the name too.
+        name: "RequirementsDerivation",
+        actual_name: "RequirementDerivation",
+        listed: "RequirementsDerivation.sysml",
+        actual: "RequirementDerivation.sysml",
+    },
+    Erratum::UsageResource {
+        library: "SysML Analysis Library",
+        listed: "https://www.omg.org/spec/KerML/20250201/Quantities-and-Units-Library.kpar",
+        actual: "https://www.omg.org/spec/SysML/20250201/Quantities-and-Units-Domain-Library.kpar",
+    },
+    Erratum::UsageResource {
+        library: "SysML Geometry Library",
+        listed: "https://www.omg.org/spec/SysML/20250201/Quantities-and-Units-Library.kpar",
+        actual: "https://www.omg.org/spec/SysML/20250201/Quantities-and-Units-Domain-Library.kpar",
+    },
+];
+
+/// Operating-system metadata that archiving tools add (ADR 0006).
+fn is_os_metadata(path: &str) -> bool {
+    let file = path.rsplit('/').next().unwrap_or(path);
+    path.starts_with("__MACOSX/") || matches!(file, ".DS_Store" | "Thumbs.db" | "desktop.ini")
+}
+
+/// What an archive entry is (KerML 10.2, 10.3).
+enum Entry {
+    ProjectJson,
+    MetaJson,
+    /// A textual model file.
+    Text(Language),
+    /// A JSON or XMI model interchange file.
+    Interchange,
+}
+
+fn classify(path: &str) -> Option<Entry> {
+    match path {
+        ".project.json" => Some(Entry::ProjectJson),
+        ".meta.json" => Some(Entry::MetaJson),
+        _ if path.ends_with(".json") || path.ends_with(".xmi") => Some(Entry::Interchange),
+        _ => Language::of_path(path).map(Entry::Text),
+    }
+}
+
+impl Library {
+    /// Read a project interchange file (KerML 10.3) from its bytes. `file` names it in errors and
+    /// `url` is the IRI other projects use it by.
+    pub fn from_archive(bytes: &[u8], file: &str, url: &str) -> Result<Library, Error> {
+        let err = |msg: String| Error(format!("{file}: {msg}"));
+        let mut zip =
+            zip::ZipArchive::new(std::io::Cursor::new(bytes)).map_err(|e| err(e.to_string()))?;
+
+        let mut files: Vec<(String, Vec<u8>)> = Vec::new();
+        let mut ignored = Vec::new();
+        for i in 0..zip.len() {
+            let entry = zip.by_index(i).map_err(|e| err(e.to_string()))?;
+            // A name that is not valid UTF-8 is an error rather than being replaced lossily.
+            let name = entry.name().map_err(|e| err(e.to_string()))?.into_owned();
+            if entry.is_dir() {
+                continue;
+            }
+            if is_os_metadata(&name) {
+                ignored.push(name);
+                continue;
+            }
+            let too_big = || err(format!("{name} is larger than {MAX_ENTRY_BYTES} bytes"));
+            if entry.size() > MAX_ENTRY_BYTES {
+                return Err(too_big());
+            }
+            // The declared size may be wrong, so the read itself is limited too.
+            let mut data = Vec::new();
+            entry
+                .take(MAX_ENTRY_BYTES + 1)
+                .read_to_end(&mut data)
+                .map_err(|e| err(format!("{name}: {e}")))?;
+            if data.len() as u64 > MAX_ENTRY_BYTES {
+                return Err(too_big());
+            }
+            files.push((name, data));
+        }
+
+        // ADR 0006: KerML 10.3 puts .project.json and .meta.json at the archive's top level. The
+        // OMG archives wrap the whole project in one folder; that folder is then the project root.
+        let first = |n: &str| n.split('/').next().unwrap_or_default().to_owned();
+        let root = match files.first().map(|(n, _)| first(n)) {
+            Some(top)
+                if files
+                    .iter()
+                    .all(|(n, _)| n.contains('/') && first(n) == top) =>
+            {
+                format!("{top}/")
+            }
+            _ => String::new(),
+        };
+
+        let mut project_json = None;
+        let mut meta_json = None;
+        let mut models = Vec::new();
+        let mut interchange_files = Vec::new();
+        let mut contents: BTreeMap<String, Vec<u8>> = BTreeMap::new();
+        for (name, data) in files {
+            let path = name[root.len()..].to_owned();
+            let text = |data: &[u8]| {
+                String::from_utf8(data.to_vec())
+                    .map_err(|_| err(format!("{name} is not valid UTF-8")))
+            };
+            match classify(&path) {
+                Some(Entry::ProjectJson) => project_json = Some(text(&data)?),
+                Some(Entry::MetaJson) => meta_json = Some(text(&data)?),
+                Some(Entry::Text(language)) => models.push((path.clone(), language, text(&data)?)),
+                Some(Entry::Interchange) => interchange_files.push(path.clone()),
+                None => return Err(err(format!("unexpected archive entry {name} (KerML 10.2 allows .kerml/.sysml, .json and .xmi)"))),
+            }
+            contents.insert(path, data);
+        }
+        let parse = |what: &str, text: Option<String>| -> Result<Value, Error> {
+            let text = text.ok_or_else(|| err(format!("no {what} at the project root")))?;
+            serde_json::from_str(&text).map_err(|e| err(format!("{what}: {e}")))
+        };
+        let project_json = parse(".project.json", project_json)?;
+        let meta_json = parse(".meta.json", meta_json)?;
+        let project: Project = serde_json::from_value(project_json.clone())
+            .map_err(|e| err(format!(".project.json: {e}")))?;
+        let meta: Meta = serde_json::from_value(meta_json.clone())
+            .map_err(|e| err(format!(".meta.json: {e}")))?;
+
+        // KerML 10.3 Table 13: checksums of some or all model interchange files.
+        for (path, checksums) in &meta.checksum {
+            let data = contents.get(path).ok_or_else(|| {
+                err(format!(
+                    ".meta.json has a checksum for {path}, which is not in the archive"
+                ))
+            })?;
+            for c in checksums.all() {
+                let actual = match c.algorithm.as_str() {
+                    "SHA256" => sha256_hex(data),
+                    other => {
+                        return Err(err(format!(
+                            "{path}: checksum algorithm {other} is not supported (only SHA256)"
+                        )))
+                    }
+                };
+                if !actual.eq_ignore_ascii_case(&c.value) {
+                    return Err(err(format!(
+                        "{path} does not match its .meta.json checksum"
+                    )));
+                }
+            }
+        }
+
+        let language = models
+            .first()
+            .map(|m| m.1)
+            .ok_or_else(|| err("no textual model files".into()))?;
+        if models.iter().any(|m| m.1 != language) {
+            return Err(err(
+                "model files in more than one language (KerML 10.3)".into()
+            ));
+        }
+        let mut sources: Vec<Source> = models
+            .into_iter()
+            .map(|(path, language, text)| Source {
+                id: format!("{}/{path}", project.name),
+                path,
+                language,
+                text,
+            })
+            .collect();
+        sources.sort_by(|a, b| a.path.cmp(&b.path));
+        interchange_files.sort();
+
+        Ok(Library {
+            file: file.to_owned(),
+            url: url.to_owned(),
+            project,
+            meta,
+            project_json,
+            meta_json,
+            language,
+            sources,
+            interchange_files,
+            ignored,
+        })
+    }
+}
+
+/// An archive is malformed, or breaks a rule of KerML 10.2 or 10.3.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Error(pub String);
+
+impl fmt::Display for Error {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for Error {}
+
+/// The SHA-256 of `data`, in lowercase hexadecimal (KerML 10.3 Table 13 `SHA256`).
+pub fn sha256_hex(data: &[u8]) -> String {
+    use sha2::{Digest, Sha256};
+    Sha256::digest(data)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
