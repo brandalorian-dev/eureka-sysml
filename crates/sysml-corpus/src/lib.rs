@@ -99,6 +99,31 @@ pub enum Expectation {
     Invalid,
 }
 
+/// The open names of the valid KerML spec snippets that name what they do not declare, by id:
+/// each name as written (segments joined by `::`, `$::` first if global) that does not resolve
+/// against the KerML libraries (`snippet_open_names.json`, ADR 0016). A spec example is often
+/// complete syntax but part of a larger model, which the specification leaves unwritten.
+pub fn snippet_open_names() -> Result<BTreeMap<String, Vec<String>>, CorpusError> {
+    let bad = |what: String| CorpusError(format!("snippet_open_names.json: {what}"));
+    let table: Value = serde_json::from_str(include_str!("../snippet_open_names.json"))
+        .map_err(|e| bad(e.to_string()))?;
+    let mut out = BTreeMap::new();
+    for (id, names) in table.as_object().into_iter().flatten() {
+        if id.starts_with('$') {
+            continue;
+        }
+        let names = names
+            .as_array()
+            .ok_or_else(|| bad(format!("{id}: not a list")))?
+            .iter()
+            .map(|n| n.as_str().map(str::to_owned))
+            .collect::<Option<Vec<_>>>()
+            .ok_or_else(|| bad(format!("{id}: a name that is not a string")))?;
+        out.insert(id.clone(), names);
+    }
+    Ok(out)
+}
+
 /// A textual example from a specification (step 1a.5, ADR 0016), extracted from the PDF by
 /// `scripts/extract_spec_snippets.py` into `docs/specs/snippets/`.
 #[derive(Clone, Debug, PartialEq, Eq)]

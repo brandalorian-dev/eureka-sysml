@@ -1,6 +1,6 @@
 # Eureka SysML: Phase 1 execution plan
 
-Status: Draft v1.23 · 2026-11-24 · Covers PROJECT_PLAN v0.7 §6, Phases 1a and 1b (Release 0.1 "Language")
+Status: Draft v1.24 · 2026-11-29 · Covers PROJECT_PLAN v0.7 §6, Phases 1a and 1b (Release 0.1 "Language")
 
 This plan breaks Phase 1 into ordered steps, each small enough for one or a few pull requests. PROJECT_PLAN.md remains the source of truth for scope, architecture and budgets. Where this plan finds something the project plan does not settle, it is listed under [decisions](#24-decisions-and-their-recommended-defaults), and settled by the [decision methodology](#25-decision-methodology): each recommended default is evaluated during the step that first depends on it.
 
@@ -29,12 +29,13 @@ Change history:
 - v1.21: step 1a.11 in progress, in three PRs as the owner chose: the library UUIDs, then the D5 and D6 evaluation, then the snapshot, the benchmark and the gate. The UUIDs of all 24,859 written KerML library elements match the oracle.
 - v1.22: D5 adopted (ADR 0024): a hand-built library image in postcard, which loads the KerML libraries ten times faster than text. D6 adopted (ADR 0025): CI gates on Cachegrind instruction counts, reproducible to 0.005% across GitHub runners where wall-clock times differ by 46%.
 - v1.23: step 1a.11 done: the `sysml-libraries` snapshot loads the KerML libraries in about 25 ms, against about 215 ms from text, and `library-load` is gated in CI by instruction count.
+- v1.24: step 1a.12 done, and Phase 1a with it (evidence in `docs/proj-mgmt/evidence/1a.12-phase-1a-close-out.md`). Every exit criterion of §5.1 holds, with the deferrals the owner approved. X1.2 is restated: a spec snippet that names what it does not declare leaves exactly its recorded names open (ADR 0016). Phase 1a took 10 calendar days against 10–14 estimated weeks, so the Phase 1b steps are re-estimated at the measured rate, as the owner chose: about 6–13 calendar days.
 
 ## 1. Executive summary
 
 Phase 1 builds the language engine: everything needed to read, check and write KerML and SysML models, without a server or a web UI. It ends with **Release 0.1 "Language"**: a command-line tool (`eureka`), a language server (`eureka-lsp`) with a VS Code extension, and `.kpar`/JSON conversion. It is the project's critical path, because every later phase builds on these crates.
 
-**Phase 1a, KerML core (estimated 10–14 weeks).**
+**Phase 1a, KerML core (estimated 10–14 weeks; done in 10 calendar days, 2026-11-20 to 11-29).**
 - An error-tolerant, lossless KerML parser (KerML 8.2).
 - The arena element graph and the mapping from syntax to the abstract syntax (KerML 8.3).
 - Name resolution, imports and visibility.
@@ -43,7 +44,7 @@ Phase 1 builds the language engine: everything needed to read, check and write K
 - Loading the three circular KerML libraries with zero errors and normative v5 UUIDs (KerML 9.1), and a pre-resolved snapshot.
 - From the first step, the same tests also run on the WebAssembly build.
 
-**Phase 1b, SysML language, CLI and language server (estimated 8–10 weeks).**
+**Phase 1b, SysML language, CLI and language server (estimated 8–10 weeks; recalibrated to about 6–13 calendar days, §3.3).**
 - The SysML textual notation (SysML 8.2.2) on top of the KerML engine, covering 93 more metaclasses.
 - 128 more implied-relationship constraints and 92 more validation constraints.
 - The Systems Library and the six domain libraries.
@@ -59,7 +60,7 @@ Phase 1 builds the language engine: everything needed to read, check and write K
 - **Test first, from the spec.** Every step starts from tests derived from the spec: the 95-source corpus, the KerML 8.4.3/8.4.4 tables, the reference UUIDs, the synthetic models.
 - **Decisions on evidence.** Nine design and release decisions have recommended defaults (§2.4). Each default is evaluated in the step that first depends on it, against stated criteria and at least one alternative, and recorded in an ADR (§2.5).
 - **One PR per item.** Every PR passes CI, including the WASM run and the minimum Rust version, and gets `/code-review` before merging.
-- **Recalibration.** The estimates are recalibrated at the end of Phase 1a, before Phase 1b is committed to. This plan's bottom-up estimate for Phase 1b already exceeds the project plan's (see §3.3).
+- **Recalibration.** The estimates were recalibrated at the end of Phase 1a (step 1a.12): one estimated week took 0.7–1.0 calendar days. They are recalibrated again at the end of Phase 1b.
 
 ### 1.1 Scale of the work
 
@@ -354,7 +355,7 @@ Each step below gives its goal, the spec clauses, what it delivers, the tests to
 - **Effort:** 0.75–1
 
 #### 1a.11 Library UUIDs, the snapshot and the first budget
-- **Status:** done 2026-11-24, in three PRs as the owner chose on 2026-11-23: the UUIDs, then the D5 and D6 evaluation, then the snapshot, the benchmark and the gate.
+- **Status:** done 2026-11-29, in three PRs as the owner chose on 2026-11-23: the UUIDs, then the D5 and D6 evaluation, then the snapshot, the benchmark and the gate.
   - **D5 and D6** (ADRs 0024 and 0025; evidence in `docs/proj-mgmt/evidence/1a.11-library-snapshot-and-timing-gates.md`): the snapshot is a hand-built image in postcard, and CI gates on instruction counts.
   - **The snapshot:** `sysml-libraries` writes it at build time from the pinned archives: 5.0 MB for the 36 KerML library files, text included. Its build reads the archives with the new `sysml-interchange` crate, where the `.kpar` reader of `sysml-corpus` moved, so the test corpus stays out of a shipped crate's SBOM. Loaded, the libraries resolve every name, build every overlay and give every element the same id as from text, byte for byte (`tests/snapshot.rs`). `library-load` (`benches/libraries.rs`, recorded in `BUDGETS`) takes about 25 ms on the development machine, against about 215 ms from text. The 10 libraries are measured in Phase 1b, when the SysML ones can be loaded.
   - **The gate:** the `budgets` CI job runs `examples/library_load_probe.rs` under Cachegrind, compares its count with `crates/sysml-bench/baselines.json`, and reports the wall-clock time against the budget.
@@ -374,13 +375,18 @@ Each step below gives its goal, the spec clauses, what it delivers, the tests to
 - **Effort:** 0.75–1
 
 #### 1a.12 Phase 1a close-out and recalibration
+- **Status:** done 2026-11-29 (evidence in `docs/proj-mgmt/evidence/1a.12-phase-1a-close-out.md`).
+  - **The exit criteria** (§5.1) hold. Deferred with the owner's approval: the 2 `check…` constraints without OCL, and 38 negative validation tests, to step 1b.6. The 10-library `library-load` figure comes with the SysML libraries in 1b.4 and 1b.9.
+  - **X1.2**, as the owner chose: of the 191 valid KerML snippets, 43 resolve with zero diagnostics. The other 148 name what the specification declares elsewhere, and leave exactly the 428 names that `crates/sysml-corpus/snippet_open_names.json` records open (`crates/sysml-libraries/tests/snippets.rs`, ADR 0016).
+  - **Throughput:** 26 PRs in 10 calendar days; 166 constraints in 4 days; at least 141 review findings fixed in 25 review rounds, about 7 per PR.
+  - **Recalibration**, as the owner chose: Phase 1b at the measured rate (an estimated week is 0.7–1.0 calendar days), Phases 2–10 at a damped factor of 3. PROJECT_PLAN §6 v0.9 and §3.3 here are updated.
 - **Work:**
   - Check the Phase 1a exit criteria (§5.1).
   - Measure throughput: PRs, constraints implemented per week, and review findings per PR.
   - Update the PROJECT_PLAN §6 estimates, and this plan's Phase 1b estimates.
 - **Effort:** included in the steps above
 
-**Phase 1a bottom-up total: about 10–14 weeks**, which matches the project plan.
+**Phase 1a bottom-up total: about 10–14 weeks**, which matches the project plan. **Measured: 10 calendar days** (1a.12).
 
 ### 3.3 Phase 1b: SysML language, CLI and language server
 
@@ -399,6 +405,7 @@ Each step below gives its goal, the spec clauses, what it delivers, the tests to
   - **All 58 SysML library files, SimpleVehicleModel, the SysML snippets and the 1k/50k synthetic models parse with zero errors and round-trip byte for byte.**
 - **Done when:** these pass natively and on WASM.
 - **Effort:** 2–2.5
+- **Recalibrated (1a.12):** 1.5–2.5 calendar days
 
 #### 1b.2 SysML abstract syntax mapping
 - **Goal:** lower SysML trees to the 93 SysML metaclasses.
@@ -406,6 +413,7 @@ Each step below gives its goal, the spec clauses, what it delivers, the tests to
 - **Tests first:** the elements expected for each production, and per-metaclass element counts for the SysML libraries and SimpleVehicleModel, as reviewed snapshots.
 - **Done when:** every SysML source in the corpus lowers to elements without errors.
 - **Effort:** 1–1.5
+- **Recalibrated (1a.12):** 0.5–1.5 calendar days
 
 #### 1b.3 SysML semantics and validation
 - **Goal:** the SysML implicit specializations and the other implied relationships, and SysML validation.
@@ -415,6 +423,7 @@ Each step below gives its goal, the spec clauses, what it delivers, the tests to
   - **The Systems Library and the six domain libraries resolve with zero diagnostics.**
 - **Done when:** all 128 + 92 constraints are implemented and tested.
 - **Effort:** 1.5–2
+- **Recalibrated (1a.12):** 1–2 calendar days
 
 #### 1b.4 SysML libraries, SimpleVehicleModel and the synthetic models
 - **Goal:** the full corpus is clean, and the synthetic models are confirmed.
@@ -426,6 +435,7 @@ Each step below gives its goal, the spec clauses, what it delivers, the tests to
 - **Tests first:** SysML library UUIDs against the oracle, zero diagnostics across the whole corpus, and the synthetic element counts within a stated tolerance.
 - **Done when:** the whole corpus has zero diagnostics.
 - **Effort:** 0.5–1
+- **Recalibrated (1a.12):** 0.5–1 calendar days
 
 #### 1b.5 Serializer and formatter
 - **Goal:** text from the model that keeps comments and formatting, and a deterministic formatter.
@@ -437,6 +447,7 @@ Each step below gives its goal, the spec clauses, what it delivers, the tests to
   - Comments and documentation are never lost.
 - **Done when:** these pass for the whole corpus and the synthetic models.
 - **Effort:** 1–1.5
+- **Recalibrated (1a.12):** 0.5–1.5 calendar days
 
 #### 1b.6 JSON and `.kpar` interchange
 - **Goal:** Model Interchange conformance (SysML 2, item 4).
@@ -452,6 +463,7 @@ Each step below gives its goal, the spec clauses, what it delivers, the tests to
   - The errata of ADR 0006 are applied on import and never written on export.
 - **Done when:** these pass for the whole corpus.
 - **Effort:** 0.75–1
+- **Recalibrated (1a.12):** 0.5–1 calendar days
 
 #### 1b.7 `eureka` CLI
 - **Goal:** the command-line tool of Release 0.1.
@@ -461,6 +473,7 @@ Each step below gives its goal, the spec clauses, what it delivers, the tests to
 - **Tests first:** command-line tests on corpus files, covering the exit codes, machine-readable diagnostics, and convert round trips.
 - **Done when:** all four commands work on the corpus.
 - **Effort:** 0.5
+- **Recalibrated (1a.12):** 0.5 calendar days
 
 #### 1b.8 `eureka-lsp` and the VS Code extension
 - **Goal:** language features in an editor.
@@ -471,12 +484,14 @@ Each step below gives its goal, the spec clauses, what it delivers, the tests to
 - **Tests first:** LSP protocol tests for each feature on corpus files, and the `language-features` benchmark (< 50 ms local).
 - **Done when:** the features work in VS Code on SimpleVehicleModel and the libraries, and `language-features` is measured.
 - **Effort:** 1–1.5
+- **Recalibrated (1a.12):** 0.5–1.5 calendar days
 
 #### 1b.9 Performance budgets on the 1M-element model
 - **Goal:** meet the Phase 1b budgets of PROJECT_PLAN §7.
 - **Delivers:** the `re-resolve` benchmark (< 1 s after a commit of fewer than 100 changed elements) and the `find-references` benchmark (< 2 s over 1M elements), both on the 1M synthetic model, with gates (D6).
 - **Done when:** both budgets are met and recorded in `BUDGETS`. If they are not met, the plan is revised before Release 0.1, not after.
 - **Effort:** 0.5–1. This step is mostly measurement and tuning, so it can overlap with 1b.5–1b.8.
+- **Recalibrated (1a.12):** 0.5–1 calendar days
 
 #### 1b.10 Release 0.1 "Language"
 - **Evaluates:** D9, an owner decision (§2.5): proposed at the start of the step, so the release workflow is built for the approved choice.
@@ -487,8 +502,11 @@ Each step below gives its goal, the spec clauses, what it delivers, the tests to
   - release notes stating which SysML conformance points (SysML Clause 2) 0.1 claims: Textual Notation, Abstract Syntax (through the API and CLI), Model Interchange, and Semantic conformance for the libraries
 - **Done when:** the exit criteria in §5.2 hold and the release is published.
 - **Effort:** 0.25–0.5
+- **Recalibrated (1a.12):** 0.25–0.5 calendar days
 
-**Phase 1b bottom-up total: about 9–13 weeks, against the project plan's 8–10.** The difference comes mainly from the SysML grammar and semantics (1b.1–1b.3), and from the formatter. The recalibration at the end of Phase 1a (1a.12) decides which estimate to plan by.
+**Phase 1b bottom-up total: about 9–13 weeks, against the project plan's 8–10.** The difference comes mainly from the SysML grammar and semantics (1b.1–1b.3), and from the formatter.
+
+**Recalibrated (1a.12): about 6–13 calendar days**, at Phase 1a's measured rate of 0.7–1.0 calendar days per estimated week; each step's *Recalibrated* figure is in days. Two steps carry more risk than the rate shows: 1b.9 tunes against budgets on a 1M-element model, which Phase 1a measured only for the libraries, and 1b.10 waits on the owner for D9 and the publishing accounts, which is not work and is not in the rate.
 
 ### 3.4 Sequence and parallel work
 
@@ -533,7 +551,7 @@ All of these are checked by automated tests in CI, except X1.7.
 | # | Criterion | Evidence |
 |---|---|---|
 | X1.1 | The three KerML libraries (36 files) parse, round-trip byte for byte, and resolve with **zero diagnostics** | Corpus tests |
-| X1.2 | Every KerML spec snippet marked valid parses and resolves with zero diagnostics | Corpus tests |
+| X1.2 | Every KerML spec snippet marked valid parses with zero diagnostics, and resolves with zero diagnostics or leaves exactly the open names recorded for it (ADR 0016; restated in 1a.12) | Corpus and snippet tests |
 | X1.3 | All 80 KerML `check…` constraints are implemented, with a golden test per KerML 8.4.3.1 and 8.4.4.1 table row, and the libraries satisfy them | Semantics tests |
 | X1.4 | All 88 KerML `validate…` constraints are implemented, with positive and negative tests | Validation tests |
 | X1.5 | Library element UUIDs follow KerML 9.1 and match the oracle, or the unverified part is recorded (A5) | UUID tests |

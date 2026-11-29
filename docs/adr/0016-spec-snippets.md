@@ -33,6 +33,13 @@ The specifications may not be committed (ADR 0004), so neither may the snippets.
 
 A KerML snippet marked valid must parse with zero diagnostics. A snippet marked invalid must have at least one, so a stale entry fails the test once the parser starts to accept it. The table is the place to record a judgment, and each entry is reviewed against the PDF.
 
+**Open names** (amended in step 1a.12). A valid snippet is complete syntax, but often part of a larger model that the specification leaves unwritten: `type C specializes Anything disjoint from A, B;` declares neither `A` nor `B`, and `Anything` is visible only through an import. So "valid" cannot mean that every name resolves. `crates/sysml-corpus/snippet_open_names.json` records, for each valid KerML snippet that names what it does not declare, every name as written that does not resolve when the snippet is one file of a project with the KerML libraries. It holds ids and identifiers only, like the reasons of `snippets.json`.
+- Every other valid KerML snippet must resolve with zero diagnostics (`crates/sysml-libraries/tests/snippets.rs`, Phase 1a exit criterion X1.2).
+- A recorded snippet must leave exactly its recorded names open. A name the engine stops resolving, or a recorded name it starts resolving, fails the test, so the record cannot hide an engine bug or go stale.
+- The diagnostics of a recorded snippet are not checked: they follow from its open names. In step 1a.12 every diagnostic of a valid snippet came from one with open names.
+- The record is generated from the engine and reviewed. The cases where a name is declared in its snippet but still open were checked against KerML 8.2.3.5.2. They are names reached through an open type (a feature chain through a feature whose type is open), and the cross features of 8.4.4.5.1, whose `crosses` chains start at a member of the end feature itself. A `crosses` clause is a Specialization, whose names resolve in the namespace that owns the end feature, so that member is not visible there.
+- In step 1a.12: 191 valid KerML snippets, of which 43 resolve with zero diagnostics and 148 leave 428 names open. The SysML snippets get the same treatment in Phase 1b.
+
 ## Alternatives
 
 - **`pdftotext` and the parser as the filter**, keeping whatever parses. This was rejected: it cannot tell a parser bug from prose, and a snippet that should parse but does not would silently disappear.
