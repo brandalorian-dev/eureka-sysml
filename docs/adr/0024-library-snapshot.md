@@ -54,7 +54,12 @@ Adopt option 3, the image, in postcard.
   - its overlay.
   Each reference to an element of another file is a `(file position, index)` pair, mapped to the loading database's files.
 - **Use.** A `SourceFile` can carry a loaded image. `lowered`, `resolve_end` and `overlay` answer from it. Everything else is the same query code as for text, so the two cannot disagree on anything the image does not hold.
+  - The image stands for the text it was made from. If the file's text is edited, the file is parsed and resolved from its text like any other.
+  - Spans are written with the build's file ids, and are moved to the loading database's files.
+  - A library file with lowering diagnostics has no image, since the image does not hold them.
 - **Format and key.** postcard, behind a header with a format version, the metamodel IRI, the library release (the pinned archives of `specs.lock.json`) and the crate version. A header that does not match is not loaded; the libraries are then loaded from text, which is slower but correct.
+  - *Amended in the implementation PR:* the header also holds a fingerprint of the encoded files (FNV-1a, 64 bits). The same libraries imaged by other code under the same crate version give other files, and so another header. The fingerprint is a key, not a checksum: loading does not recompute it.
+  - A snapshot that decodes but refers to a file or an element it does not have is refused with an error, as is a graph with a repeated id or a dangling reference.
 - **Where it is made.** The snapshot is produced from the pinned archives in `docs/specs/` at build time, never committed (CLAUDE.md), by the `sysml-libraries` crate. That crate also gives the element UUIDs (KerML 9.1).
 
 ## Consequences

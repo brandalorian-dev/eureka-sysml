@@ -70,9 +70,16 @@ fn each_benchmark_of_a_budget_exists() {
             .find(|(f, _)| *f == file)
             .unwrap_or_else(|| panic!("{}: no benches/{file}.rs in BENCHES", b.id))
             .1;
+        // the attribute is the last line before the function that is not a doc comment
+        let lines: Vec<&str> = source.lines().map(str::trim).collect();
+        let at = lines
+            .iter()
+            .position(|l| l.starts_with(&format!("fn {function}(")))
+            .unwrap_or_else(|| panic!("{}: no `fn {function}` in benches/{file}.rs", b.id));
+        let attribute = lines[..at].iter().rev().find(|l| !l.starts_with("///"));
         assert!(
-            source.contains("#[divan::bench") && source.contains(&format!("fn {function}(")),
-            "{}: no bench `{function}` in benches/{file}.rs",
+            attribute.is_some_and(|l| l.starts_with("#[divan::bench")),
+            "{}: `{function}` in benches/{file}.rs is not a `divan` bench",
             b.id
         );
     }

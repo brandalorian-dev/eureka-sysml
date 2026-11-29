@@ -7,7 +7,7 @@
 #[path = "src/format.rs"]
 mod format;
 
-use format::{Header, Snapshot, SnapshotFile, FORMAT};
+use format::{fingerprint, Header, Snapshot, SnapshotFile, FORMAT};
 use sysml_model::FileId;
 use sysml_semantics::{Database, Project, SourceFile};
 use sysml_syntax::Language;
@@ -19,6 +19,17 @@ fn main() {
     let corpus = sysml_corpus::Corpus::load().unwrap_or_else(|e| {
         panic!("the library snapshot needs the spec files: run `python scripts/fetch_specs.py fetch` ({e})")
     });
+    // the archives the corpus reads, which `rerun-if-changed` above would otherwise leave out
+    let specs = sysml_corpus::specs_dir();
+    for entry in std::fs::read_dir(specs.join("KerML/normative"))
+        .into_iter()
+        .flatten()
+    {
+        let path = entry.expect("the spec folder lists").path();
+        if path.extension().is_some_and(|e| e == "kpar") {
+            println!("cargo:rerun-if-changed={}", path.display());
+        }
+    }
     let sources: Vec<_> = corpus
         .sources()
         .filter(|s| s.language == sysml_corpus::Language::KerML)
@@ -41,26 +52,28 @@ fn main() {
     let project = Project::new(&db, files);
     let images = sysml_semantics::image::build(&db, project);
 
+    let files: Vec<SnapshotFile> = sources
+        .iter()
+        .zip(images)
+        .map(|(s, image)| SnapshotFile {
+            path: s.id.clone(),
+            language: "kerml".to_owned(),
+            text: s.text.clone(),
+            image,
+        })
+        .collect();
+    let encoded = postcard::to_stdvec(&files).expect("the files encode");
     let snapshot = Snapshot {
-        header: header(),
-        files: sources
-            .iter()
-            .zip(images)
-            .map(|(s, image)| SnapshotFile {
-                path: s.id.clone(),
-                language: "kerml".to_owned(),
-                text: s.text.clone(),
-                image,
-            })
-            .collect(),
+        header: header(fingerprint(&encoded)),
+        files,
     };
     let bytes = postcard::to_stdvec(&snapshot).expect("the snapshot encodes");
     let out = std::path::PathBuf::from(std::env::var_os("OUT_DIR").unwrap());
     std::fs::write(out.join("libraries.snapshot"), bytes).unwrap();
 }
 
-/// The header: the KerML archives as `specs.lock.json` pins them.
-fn header() -> Header {
+/// The header: the KerML archives as `specs.lock.json` pins them, and the files' fingerprint.
+fn header(files: String) -> Header {
     let lock: serde_json::Value = serde_json::from_str(sysml_corpus::LOCK).unwrap();
     let mut archives = Vec::new();
     let mut release = String::new();
@@ -81,5 +94,6 @@ fn header() -> Header {
         release,
         archives,
         crate_version: env!("CARGO_PKG_VERSION").to_owned(),
+        files,
     }
 }

@@ -47,6 +47,11 @@ fn the_snapshot_holds_the_kerml_libraries_from_the_pinned_archives() {
     assert!(h.archives.iter().all(|a| a.1.len() == 64));
     assert_eq!(h.crate_version, env!("CARGO_PKG_VERSION"));
     assert_eq!(snapshot.files.len(), 36);
+    // the key of what the code made of them
+    assert_eq!(
+        h.files,
+        sysml_libraries::fingerprint(&postcard::to_stdvec(&snapshot.files).unwrap())
+    );
 }
 
 #[test]
@@ -176,8 +181,77 @@ fn a_snapshot_of_another_header_or_none_is_not_loaded() {
         sysml_libraries::load(&mut db, &bytes, FileId(0)),
         Err(sysml_libraries::Error::Header { .. })
     ));
+    // the same crate version, but files that other code made
+    let mut snapshot = sysml_libraries::decode(sysml_libraries::SNAPSHOT).unwrap();
+    snapshot.header.files = "0000000000000000".to_owned();
+    let bytes = postcard::to_stdvec(&snapshot).unwrap();
+    assert!(matches!(
+        sysml_libraries::load(&mut db, &bytes, FileId(0)),
+        Err(sysml_libraries::Error::Header { .. })
+    ));
     assert!(matches!(
         sysml_libraries::load(&mut db, &sysml_libraries::SNAPSHOT[..100], FileId(0)),
         Err(sysml_libraries::Error::Decode(_))
     ));
+}
+
+#[test]
+fn a_snapshot_that_refers_to_what_it_does_not_have_is_not_loaded() {
+    // a reference to a file, or to an element, beyond the snapshot's is an error, not a panic
+    let bad = |f: &dyn Fn(&mut sysml_semantics::image::EntryImage)| {
+        let mut snapshot = sysml_libraries::decode(sysml_libraries::SNAPSHOT).unwrap();
+        let entry = snapshot
+            .files
+            .iter_mut()
+            .flat_map(|f| f.image.ends.iter_mut())
+            .find_map(|e| e.3.as_mut())
+            .unwrap();
+        f(entry);
+        let bytes = postcard::to_stdvec(&snapshot).unwrap();
+        let mut db = Database::default();
+        sysml_libraries::load(&mut db, &bytes, FileId(0)).err()
+    };
+    assert!(matches!(
+        bad(&|e| e.membership.0 = 36),
+        Some(sysml_libraries::Error::Invalid(_))
+    ));
+    assert!(matches!(
+        bad(&|e| e.membership.1 = u32::MAX),
+        Some(sysml_libraries::Error::Invalid(_))
+    ));
+}
+
+#[test]
+fn loaded_after_other_files_the_libraries_have_their_own_spans() {
+    // the build numbers the files from 0; loaded from `first`, their spans are in their files
+    let mut db = Database::default();
+    let libraries = sysml_libraries::load_builtin(&mut db, FileId(50));
+    let mut spans = 0;
+    for (i, f) in libraries.files.iter().enumerate() {
+        assert_eq!(*f.file_id(&db), FileId(50 + i as u32));
+        let g = &sysml_semantics::lowered(&db, *f).graph;
+        for e in g.elements() {
+            if let Some(span) = g.span(e) {
+                assert_eq!(span.file, FileId(50 + i as u32), "{}", f.path(&db));
+                spans += 1;
+            }
+        }
+    }
+    assert!(spans > 0);
+}
+
+#[test]
+fn an_edited_library_file_is_read_from_its_text() {
+    // the image stands for the text it was made from only (ADR 0024)
+    use salsa::Setter;
+    let mut db = Database::default();
+    let libraries = sysml_libraries::load_builtin(&mut db, FileId(0));
+    let file = libraries.files[0];
+    let before = sysml_semantics::lowered(&db, file).graph.len();
+    assert!(before > 1);
+    file.set_text(&mut db)
+        .to("standard library package Edited { classifier C; }".to_owned());
+    let l = sysml_semantics::lowered(&db, file);
+    assert_ne!(l.graph.len(), before);
+    assert!(derived::library(&db, libraries.project, "Edited::C").is_some());
 }

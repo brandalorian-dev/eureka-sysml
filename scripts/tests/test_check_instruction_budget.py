@@ -40,6 +40,14 @@ class VerdictTest(unittest.TestCase):
         self.assertFalse(ok)
         self.assertIn("more than the 2% allowed", line)
 
+    def test_a_fractional_threshold_is_shown_as_it_is(self):
+        ok, line = gate.verdict(1_003_000, 1_000_000, 0.005)
+        self.assertTrue(ok)
+        self.assertIn("within 0.5%", line)
+        ok, line = gate.verdict(1_006_000, 1_000_000, 0.005)
+        self.assertFalse(ok)
+        self.assertIn("more than the 0.5% allowed", line)
+
     def test_no_baseline_is_reported_and_not_gated(self):
         ok, line = gate.verdict(5, None, 0.02)
         self.assertTrue(ok)

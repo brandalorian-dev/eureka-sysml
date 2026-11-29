@@ -11,7 +11,7 @@
 
 mod format;
 
-pub use format::{Header, Snapshot, SnapshotFile, FORMAT};
+pub use format::{fingerprint, Header, Snapshot, SnapshotFile, FORMAT};
 use salsa::Setter;
 use sysml_model::FileId;
 use sysml_semantics::{Database, Project, SourceFile};
@@ -33,12 +33,15 @@ pub enum Error {
         /// The snapshot's.
         found: Box<Header>,
     },
+    /// It decodes, but refers to a file or an element it does not have.
+    Invalid(String),
 }
 
 impl std::fmt::Display for Error {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Error::Decode(e) => write!(f, "the library snapshot does not decode: {e}"),
+            Error::Invalid(e) => write!(f, "the library snapshot is not consistent: {e}"),
             Error::Header { expected, found } => write!(
                 f,
                 "the library snapshot is of format {} for {} (crate {}), not format {} for {} \
@@ -125,10 +128,8 @@ pub fn load(db: &mut Database, bytes: &[u8], first: FileId) -> Result<Libraries,
             SourceFile::new(&*db, FileId(first.0 + i as u32), path, language, text)
         })
         .collect();
-    for (file, image) in files
-        .iter()
-        .zip(sysml_semantics::image::load(images, &files))
-    {
+    let images = sysml_semantics::image::load(&*db, images, &files).map_err(Error::Invalid)?;
+    for (file, image) in files.iter().zip(images) {
         file.set_image(db).to(Some(image));
     }
     let project = Project::new(&*db, files.clone());

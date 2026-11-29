@@ -35,16 +35,24 @@ pub struct FileImage {
 /// A membership entry, as the snapshot holds it.
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct EntryImage {
-    name: Option<String>,
-    short_name: Option<String>,
-    membership: At,
-    owned_element: Option<At>,
-    visibility: Visibility,
-    hidden: bool,
+    /// The member name.
+    pub name: Option<String>,
+    /// The member short name.
+    pub short_name: Option<String>,
+    /// The membership.
+    pub membership: At,
+    /// The member element, if the membership owns it.
+    pub owned_element: Option<At>,
+    /// The membership's visibility.
+    pub visibility: Visibility,
+    /// Whether a nearer name hides it.
+    pub hidden: bool,
 }
 
 /// An image loaded into a database, with its references mapped to the database's files.
 pub struct Loaded {
+    /// The text the image was made from: the image stands for the file only while it has it.
+    text: String,
     pub(crate) lowered: Arc<Lowered>,
     ends: HashMap<(u32, bool, u32), Option<Entry>>,
     pub(crate) overlay: Overlay,
@@ -60,6 +68,16 @@ impl Loaded {
     }
 }
 
+/// The file's image, if it has one and its text is still the one the image was made from; an
+/// edited library file is parsed and resolved from its text like any other (ADR 0024).
+#[salsa::tracked(returns(ref), no_eq)]
+pub(crate) fn current(db: &dyn salsa::Database, file: SourceFile) -> Option<Arc<Loaded>> {
+    file.image(db)
+        .as_ref()
+        .filter(|i| i.text == *file.text(db))
+        .cloned()
+}
+
 impl std::fmt::Debug for Loaded {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str("Loaded")
@@ -68,6 +86,11 @@ impl std::fmt::Debug for Loaded {
 
 /// The image of each file of a project, in the project's order, from its queries. Every file a
 /// reference leads to must be one of the project's.
+///
+/// # Panics
+///
+/// If a file has lowering diagnostics: the image does not hold them, so a file loaded from it
+/// would not report them (ADR 0024). The standard libraries have none.
 pub fn build(db: &dyn salsa::Database, project: Project) -> Vec<FileImage> {
     let files = project.files(db).clone();
     let position: HashMap<SourceFile, u32> = files
@@ -107,6 +130,11 @@ pub fn build(db: &dyn salsa::Database, project: Project) -> Vec<FileImage> {
                 }
             }
             let l = crate::resolve::lowered(db, *f);
+            assert!(
+                l.diagnostics.is_empty(),
+                "{}: a file with lowering diagnostics has no image",
+                f.path(db)
+            );
             FileImage {
                 lowered: Lowered {
                     graph: l.graph.clone(),
@@ -120,15 +148,43 @@ pub fn build(db: &dyn salsa::Database, project: Project) -> Vec<FileImage> {
         .collect()
 }
 
-/// The images of a snapshot, loaded for `files`, the database's files at the images' positions.
-pub fn load(images: Vec<FileImage>, files: &[SourceFile]) -> Vec<Arc<Loaded>> {
+/// The images of a snapshot, loaded for `files`, the database's files at the images' positions,
+/// with their texts. Each graph's spans are put in its file, and each reference is checked: a
+/// snapshot that refers to a file or an element it does not have is refused.
+pub fn load(
+    db: &dyn salsa::Database,
+    images: Vec<FileImage>,
+    files: &[SourceFile],
+) -> Result<Vec<Arc<Loaded>>, String> {
+    if images.len() != files.len() {
+        return Err(format!("{} images for {} files", images.len(), files.len()));
+    }
+    // the elements of each file, implied ones included
+    let sizes: Vec<usize> = images
+        .iter()
+        .map(|i| i.lowered.graph.len() + i.overlay.len())
+        .collect();
+    let check = |(f, i): At| match sizes.get(f as usize) {
+        Some(n) if (i as usize) < *n => Ok(()),
+        _ => Err(format!(
+            "a reference to element {i} of file {f}, which is not there"
+        )),
+    };
+    for image in &images {
+        let ats = image.ends.iter().flat_map(|(_, _, _, e)| {
+            e.iter()
+                .flat_map(|e| std::iter::once(e.membership).chain(e.owned_element))
+        });
+        ats.chain(image.overlay.references()).try_for_each(check)?;
+    }
     let global = |(f, i): At| Global {
         file: files[f as usize],
         index: i,
     };
-    images
+    Ok(images
         .into_iter()
-        .map(|i| {
+        .zip(files)
+        .map(|(i, file)| {
             let ends = i
                 .ends
                 .into_iter()
@@ -144,11 +200,17 @@ pub fn load(images: Vec<FileImage>, files: &[SourceFile]) -> Vec<Arc<Loaded>> {
                     ((r, s, p), entry)
                 })
                 .collect();
+            let id = *file.file_id(db);
+            let mut lowered = i.lowered;
+            lowered.graph.set_file(id);
+            let mut overlay = i.overlay;
+            overlay.set_file(id);
             Arc::new(Loaded {
-                lowered: Arc::new(i.lowered),
+                text: file.text(db).clone(),
+                lowered: Arc::new(lowered),
                 ends,
-                overlay: Overlay::from_image(i.overlay, &global),
+                overlay: Overlay::from_image(overlay, &global),
             })
         })
-        .collect()
+        .collect())
 }

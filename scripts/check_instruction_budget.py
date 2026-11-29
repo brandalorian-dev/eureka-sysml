@@ -42,9 +42,10 @@ def verdict(measured: int, baseline: int | None, threshold: float) -> tuple[bool
         return True, f"{measured:,} instructions; no baseline yet, so not gated"
     change = measured / baseline - 1
     line = f"{measured:,} instructions, {change:+.3%} against the baseline of {baseline:,}"
+    allowed = f"{threshold * 100:g}%"
     if change > threshold:
-        return False, f"{line}: more than the {threshold:.0%} allowed"
-    return True, f"{line}: within {threshold:.0%}"
+        return False, f"{line}: more than the {allowed} allowed"
+    return True, f"{line}: within {allowed}"
 
 
 def measure(probe: list[str]) -> int:

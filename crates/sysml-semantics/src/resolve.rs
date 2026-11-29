@@ -30,7 +30,8 @@ pub struct SourceFile {
     #[returns(ref)]
     pub text: String,
     /// The pre-resolved image of a library file, if it was loaded from the library snapshot
-    /// (ADR 0024): then `lowered`, `resolve_end` and `overlay` answer from it.
+    /// (ADR 0024): then `lowered`, `resolve_end` and `overlay` answer from it, as long as the
+    /// text is the one it was made from.
     #[default]
     #[returns(ref)]
     pub image: Option<Arc<crate::image::Loaded>>,
@@ -83,7 +84,7 @@ pub fn parsed(db: &dyn salsa::Database, file: SourceFile) -> Parse {
 #[salsa::tracked(returns(ref), no_eq)]
 pub fn lowered(db: &dyn salsa::Database, file: SourceFile) -> Arc<Lowered> {
     // A file of the library snapshot is not parsed (ADR 0024).
-    if let Some(image) = file.image(db) {
+    if let Some(image) = crate::image::current(db, file) {
         return image.lowered.clone();
     }
     let mut n = 0u128;
@@ -1271,7 +1272,7 @@ pub fn resolve_end(
         return None;
     }
     // A file of the library snapshot has its names resolved already (ADR 0024).
-    if let Some(image) = rel.file.image(db) {
+    if let Some(image) = crate::image::current(db, rel.file) {
         return image.end(rel.index, slot, position);
     }
     let l = structure(db, rel.file);
