@@ -30,8 +30,9 @@ pub struct SourceFile {
     #[returns(ref)]
     pub text: String,
     /// The pre-resolved image of a library file, if it was loaded from the library snapshot
-    /// (ADR 0024): then `lowered`, `resolve_end` and `overlay` answer from it, as long as the
-    /// text is the one it was made from.
+    /// (ADR 0024): then `lowered` answers from it while the text is the one it was made from,
+    /// and `resolve_end` and `overlay` while every file of the snapshot is, in a project that
+    /// holds them all.
     #[default]
     #[returns(ref)]
     pub image: Option<Arc<crate::image::Loaded>>,
@@ -1272,7 +1273,7 @@ pub fn resolve_end(
         return None;
     }
     // A file of the library snapshot has its names resolved already (ADR 0024).
-    if let Some(image) = crate::image::current(db, rel.file) {
+    if let Some(image) = crate::image::resolving(db, project, rel.file) {
         return image.end(rel.index, slot, position);
     }
     let l = structure(db, rel.file);

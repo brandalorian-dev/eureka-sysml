@@ -95,6 +95,35 @@ impl OverlayImage {
         ends.chain(self.defaults.iter().map(|(_, v)| v)).copied()
     }
 
+    /// Whether the overlay follows a fragment of `fragment` elements and refers, within its
+    /// file, only to elements that are there: the fragment's, then its own.
+    pub fn check(&self, fragment: usize) -> Result<(), String> {
+        if self.base as usize != fragment {
+            return Err(format!(
+                "an overlay after {} elements, on a fragment of {fragment}",
+                self.base
+            ));
+        }
+        let (base, all) = (self.base, self.base as usize + self.graph.len());
+        let local = self.graph.len() as u32;
+        let ok = self
+            .owned
+            .iter()
+            .all(|(k, v)| *k < base && v.iter().all(|i| (*i as usize) < all))
+            && self.owner.iter().all(|(k, v)| *k < local && *v < base)
+            && self.ends.iter().all(|(k, ..)| *k < local)
+            && self
+                .constructed
+                .iter()
+                .all(|(k, v)| *k < base && (*v as usize) < all)
+            && self.defaults.iter().all(|(k, _)| *k < base);
+        if ok {
+            Ok(())
+        } else {
+            Err("an overlay refers to an element of its file that is not there".to_owned())
+        }
+    }
+
     /// Put the spans of the implied elements in `file`.
     pub fn set_file(&mut self, file: sysml_model::FileId) {
         self.graph.set_file(file);
@@ -180,7 +209,7 @@ impl Overlay {
 #[salsa::tracked(returns(ref), cycle_initial = no_overlay, cycle_fn = settle_overlay)]
 pub fn overlay(db: &dyn salsa::Database, project: Project, file: SourceFile) -> Overlay {
     // A file of the library snapshot has its overlay already (ADR 0024).
-    if let Some(image) = crate::image::current(db, file) {
+    if let Some(image) = crate::image::resolving(db, project, file) {
         return image.overlay.clone();
     }
     let s = structure(db, file);

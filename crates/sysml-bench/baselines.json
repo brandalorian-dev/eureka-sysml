@@ -1,8 +1,9 @@
 {
-  "about": "Instruction-count baselines of the CI timing gate (ADR 0025): per budget, the instruction count of its probe under Cachegrind on GitHub's ubuntu-24.04 runners, and the fraction by which a PR may exceed it. Measured on CI only; a PR that changes a count on purpose updates it here. null: not gated yet.",
+  "about": "Instruction-count baselines of the CI timing gate (ADR 0025): per budget, the instruction count of its probe under Cachegrind on GitHub's ubuntu-24.04 runners, and the fraction by which a PR may exceed it. Measured on CI only, with the Rust toolchain `rustc`, which the budgets job installs; a PR that changes a count on purpose, or the toolchain, updates the counts here. null: not gated yet.",
+  "rustc": "1.100.1",
   "library-load": {
     "probe": "examples/library_load_probe.rs",
-    "instructions": null,
+    "instructions": 299637252,
     "threshold": 0.02
   }
 }

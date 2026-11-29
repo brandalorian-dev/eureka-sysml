@@ -181,14 +181,20 @@ fn a_snapshot_of_another_header_or_none_is_not_loaded() {
         sysml_libraries::load(&mut db, &bytes, FileId(0)),
         Err(sysml_libraries::Error::Header { .. })
     ));
-    // the same crate version, but files that other code made
+    // the same crate version, but files that other code made; the message names what differs
     let mut snapshot = sysml_libraries::decode(sysml_libraries::SNAPSHOT).unwrap();
     snapshot.header.files = "0000000000000000".to_owned();
     let bytes = postcard::to_stdvec(&snapshot).unwrap();
-    assert!(matches!(
-        sysml_libraries::load(&mut db, &bytes, FileId(0)),
-        Err(sysml_libraries::Error::Header { .. })
-    ));
+    let e = sysml_libraries::load(&mut db, &bytes, FileId(0))
+        .err()
+        .unwrap();
+    assert!(matches!(e, sysml_libraries::Error::Header { .. }));
+    let message = e.to_string();
+    assert!(
+        message.contains("its files is 0000000000000000, not "),
+        "{message}"
+    );
+    assert!(!message.contains("its crate"), "{message}");
     assert!(matches!(
         sysml_libraries::load(&mut db, &sysml_libraries::SNAPSHOT[..100], FileId(0)),
         Err(sysml_libraries::Error::Decode(_))
@@ -254,4 +260,79 @@ fn an_edited_library_file_is_read_from_its_text() {
     let l = sysml_semantics::lowered(&db, file);
     assert_ne!(l.graph.len(), before);
     assert!(derived::library(&db, libraries.project, "Edited::C").is_some());
+}
+
+#[test]
+fn a_snapshot_whose_overlay_does_not_fit_its_fragment_is_not_loaded() {
+    // the overlay of one file put on another's fragment, and a name end of no relationship
+    let invalid = |edit: &dyn Fn(&mut sysml_libraries::Snapshot)| {
+        let mut snapshot = sysml_libraries::decode(sysml_libraries::SNAPSHOT).unwrap();
+        edit(&mut snapshot);
+        let bytes = postcard::to_stdvec(&snapshot).unwrap();
+        let mut db = Database::default();
+        matches!(
+            sysml_libraries::load(&mut db, &bytes, FileId(0)),
+            Err(sysml_libraries::Error::Invalid(_))
+        )
+    };
+    assert!(invalid(&|s| {
+        let (a, b) = s.files.split_at_mut(1);
+        std::mem::swap(&mut a[0].image.overlay, &mut b[0].image.overlay);
+    }));
+    assert!(invalid(&|s| s.files[0].image.ends[0].0 = u32::MAX));
+}
+
+/// What every name of `files` resolves to, as (file position, index), in `project`.
+fn resolutions(db: &Database, project: Project, files: &[SourceFile]) -> Vec<Option<(usize, u32)>> {
+    files
+        .iter()
+        .flat_map(|f| resolved_names(db, project, *f).iter())
+        .map(|n| {
+            n.target.map(|g| {
+                (
+                    files
+                        .iter()
+                        .position(|f| *f == g.file)
+                        .unwrap_or(usize::MAX),
+                    g.index,
+                )
+            })
+        })
+        .collect()
+}
+
+#[test]
+fn once_a_library_file_is_edited_the_others_are_resolved_again() {
+    // their images refer into the edited file by index (ADR 0024)
+    use salsa::Setter;
+    let edited = "standard library package Base { classifier Anything; }".to_owned();
+    let mut text_db = Database::default();
+    let (text_project, text_files) = from_text(&text_db);
+    let base = text_files
+        .iter()
+        .position(|f| f.path(&text_db).ends_with("/Base.kerml"))
+        .unwrap();
+    text_files[base].set_text(&mut text_db).to(edited.clone());
+    let mut db = Database::default();
+    let libraries = sysml_libraries::load_builtin(&mut db, FileId(0));
+    libraries.files[base].set_text(&mut db).to(edited);
+    assert_eq!(
+        resolutions(&db, libraries.project, &libraries.files),
+        resolutions(&text_db, text_project, &text_files)
+    );
+}
+
+#[test]
+fn in_a_project_without_all_the_libraries_they_are_resolved_from_text() {
+    // the images resolved names among all the snapshot's files (ADR 0024)
+    let text_db = Database::default();
+    let (_, text_files) = from_text(&text_db);
+    let mut db = Database::default();
+    let libraries = sysml_libraries::load_builtin(&mut db, FileId(0));
+    let ours = Project::new(&db, libraries.files[1..].to_vec());
+    let theirs = Project::new(&text_db, text_files[1..].to_vec());
+    assert_eq!(
+        resolutions(&db, ours, &libraries.files[1..]),
+        resolutions(&text_db, theirs, &text_files[1..])
+    );
 }

@@ -53,6 +53,8 @@ pub struct EntryImage {
 pub struct Loaded {
     /// The text the image was made from: the image stands for the file only while it has it.
     text: String,
+    /// The files of the snapshot, which its references lead to.
+    files: Arc<[SourceFile]>,
     pub(crate) lowered: Arc<Lowered>,
     ends: HashMap<(u32, bool, u32), Option<Entry>>,
     pub(crate) overlay: Overlay,
@@ -69,13 +71,33 @@ impl Loaded {
 }
 
 /// The file's image, if it has one and its text is still the one the image was made from; an
-/// edited library file is parsed and resolved from its text like any other (ADR 0024).
+/// edited library file is parsed and lowered from its text like any other (ADR 0024). Lowering
+/// reads one file only, so this is what [`lowered`](crate::lowered) needs.
 #[salsa::tracked(returns(ref), no_eq)]
 pub(crate) fn current(db: &dyn salsa::Database, file: SourceFile) -> Option<Arc<Loaded>> {
     file.image(db)
         .as_ref()
         .filter(|i| i.text == *file.text(db))
         .cloned()
+}
+
+/// The file's image, if it may answer for resolution and the overlay in `project`: every file of
+/// its snapshot still has its own text, since its references lead into them, and `project` holds
+/// them all, since the image resolved names among them (ADR 0024). Otherwise the file is resolved
+/// from its text, as in any project.
+#[salsa::tracked(returns(ref), no_eq)]
+pub(crate) fn resolving(
+    db: &dyn salsa::Database,
+    project: Project,
+    file: SourceFile,
+) -> Option<Arc<Loaded>> {
+    let image = current(db, file).as_ref()?;
+    let members: std::collections::HashSet<&SourceFile> = project.files(db).iter().collect();
+    image
+        .files
+        .iter()
+        .all(|f| members.contains(f) && current(db, *f).is_some())
+        .then(|| image.clone())
 }
 
 impl std::fmt::Debug for Loaded {
@@ -159,6 +181,18 @@ pub fn load(
     if images.len() != files.len() {
         return Err(format!("{} images for {} files", images.len(), files.len()));
     }
+    // each overlay follows its fragment, and refers within its file to what is there
+    for (n, i) in images.iter().enumerate() {
+        i.overlay
+            .check(i.lowered.graph.len())
+            .map_err(|e| format!("file {n}: {e}"))?;
+        let rels = i.lowered.graph.len();
+        if let Some((r, ..)) = i.ends.iter().find(|(r, ..)| *r as usize >= rels) {
+            return Err(format!(
+                "file {n}: a name end of relationship {r}, which is not there"
+            ));
+        }
+    }
     // the elements of each file, implied ones included
     let sizes: Vec<usize> = images
         .iter()
@@ -181,6 +215,7 @@ pub fn load(
         file: files[f as usize],
         index: i,
     };
+    let snapshot: Arc<[SourceFile]> = files.into();
     Ok(images
         .into_iter()
         .zip(files)
@@ -207,6 +242,7 @@ pub fn load(
             overlay.set_file(id);
             Arc::new(Loaded {
                 text: file.text(db).clone(),
+                files: snapshot.clone(),
                 lowered: Arc::new(lowered),
                 ends,
                 overlay: Overlay::from_image(overlay, &global),

@@ -180,7 +180,19 @@ jobs:
           sudo apt-get install -y -q --no-install-recommends poppler-utils valgrind
           python scripts/extract_spec_snippets.py
 
-      - uses: dtolnay/rust-toolchain@stable
+      # The counts depend on the compiler, so the job builds with the toolchain the baselines
+      # were taken with (ADR 0025), not with whatever `stable` is today. RUSTUP_TOOLCHAIN
+      # overrides the `stable` channel of rust-toolchain.toml.
+      - name: Read the toolchain of the baselines
+        id: baselines
+        run: echo "rustc=$(jq -r .rustc crates/sysml-bench/baselines.json)" >> "$GITHUB_OUTPUT"
+
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ steps.baselines.outputs.rustc }}
+
+      - name: Use that toolchain
+        run: echo "RUSTUP_TOOLCHAIN=${{ steps.baselines.outputs.rustc }}" >> "$GITHUB_ENV"
 
       - uses: Swatinem/rust-cache@v2
         with:

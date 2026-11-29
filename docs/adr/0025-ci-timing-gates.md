@@ -50,3 +50,4 @@ Adopt option 1.
 - The gate guards against regressions, not the budget itself. The budget is still met by milliseconds measured on real machines, and a CI count can only say that nothing got slower.
 - Valgrind does not run WebAssembly, so the browser figure stays a measurement, under Node, not a gate.
 - If GitHub's runners change toolchain or libraries, the counts may shift together. The baseline is then retaken in its own PR, with the evidence.
+- *Amended in the implementation PR:* the counts also depend on the Rust compiler. `baselines.json` names the toolchain they were taken with (`rustc`), and the budgets job installs exactly that one rather than the current `stable`. Measured with another toolchain, the gate fails and asks for the baselines to be retaken. Moving the gate to a new Rust release is then one PR that changes `rustc` and the counts together.
