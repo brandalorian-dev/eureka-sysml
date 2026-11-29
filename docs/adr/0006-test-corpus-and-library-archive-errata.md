@@ -21,7 +21,7 @@ PROJECT_PLAN §8 makes a conformance corpus the acceptance gate. The `sysml-corp
 
 **Checksums.** `.meta.json` checksums are verified when present. KerML 10.3 Table 13 describes a list of checksum objects per file, while the normative `KerML-Model-Interchange.json` defines a single object; both forms are read. Only `SHA256` is supported, and any other algorithm is an error rather than being skipped. The OMG archives have no checksums.
 
-**Errata.** These defects are corrected by the `ERRATA` table in `sysml-corpus`:
+**Errata.** These defects are corrected by the `ERRATA` table, in `sysml-interchange` since step 1a.11 (re-exported by `sysml-corpus`):
 
 | Library | Defect | Correction |
 |---|---|---|
@@ -42,4 +42,4 @@ The tests assert that the set of defects found equals the errata table. When OMG
 
 - Until the parser exists (Phase 1a), the corpus tests check completeness and the KerML 10.3 archive rules. The check that each index name occurs in its file is a textual approximation, to be replaced by real top-level name resolution.
 - The harness reads files with `std::fs`, so it runs natively. Running the corpus against the WASM build (PROJECT_PLAN §8) needs the sources passed in, or embedded, and is left to Phase 1a.
-- `sysml-corpus` is test infrastructure (`publish = false`). The `.kpar` reading here is minimal; the product's reader belongs in `sysml-interchange`.
+- `sysml-corpus` is test infrastructure (`publish = false`). The `.kpar` reading here is minimal; the product's reader belongs in `sysml-interchange`. *Since step 1a.11:* the reader, with these rules and errata, is `sysml_interchange::kpar`, because the `sysml-libraries` build reads the archives with it (ADR 0024). `sysml-corpus` keeps the lock checks, the snippets and the expectations.

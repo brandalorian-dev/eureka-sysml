@@ -21,6 +21,7 @@ flate2 = { version = "1", default-features = false, features = ["rust_backend"] 
 sha2 = "0.11"
 sysml-api-types = { path = "crates/sysml-api-types", version = "0.0.1" }
 sysml-corpus = { path = "crates/sysml-corpus", version = "0.0.1" }
+sysml-interchange = { path = "crates/sysml-interchange", version = "0.0.1" }
 sysml-synth = { path = "crates/sysml-synth", version = "0.0.1" }
 divan = "0.1"
 wasm-bindgen = "0.2"

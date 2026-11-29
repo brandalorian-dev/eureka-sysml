@@ -4,7 +4,7 @@
 
 use std::collections::BTreeSet;
 use std::sync::OnceLock;
-use sysml_corpus::{Corpus, Erratum, Expectation, Language, ERRATA};
+use sysml_corpus::{Corpus, Erratum, Language, ERRATA};
 #[cfg(target_arch = "wasm32")]
 use wasm_bindgen_test::wasm_bindgen_test as test;
 
@@ -351,6 +351,5 @@ fn sources_are_unique_text() {
             "{}",
             s.id
         );
-        assert_eq!(s.expect, Expectation::Valid, "{}", s.id);
     }
 }

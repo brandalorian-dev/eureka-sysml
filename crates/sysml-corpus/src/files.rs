@@ -1,40 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Which lock entries are corpus files, and their language.
+//! Which lock entries are corpus files.
 //!
 //! Shared by the loader (`Corpus::from_lock`) and by `build.rs`, which embeds the corpus files
 //! into wasm32 builds (ADR 0010). One definition, so the two cannot disagree about which files the
 //! corpus reads.
 
-/// The language of a textual model file, from its extension (KerML 10.2, SysML 10.2).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub enum Language {
-    /// `.kerml`
-    KerML,
-    /// `.sysml`
-    SysML,
-}
-
-impl Language {
-    /// The language of a file path, or `None` if it is not a textual model file.
-    pub fn of_path(path: &str) -> Option<Language> {
-        if path.ends_with(".kerml") {
-            Some(Language::KerML)
-        } else if path.ends_with(".sysml") {
-            Some(Language::SysML)
-        } else {
-            None
-        }
-    }
-}
-
-/// A standard library: a project interchange file (KerML 10.3).
-pub fn is_library_archive(path: &str) -> bool {
-    path.ends_with(".kpar")
-}
-
-/// A file the corpus loads: a library archive or a textual model.
+/// A file the corpus loads: a library archive or a textual model. The same rules as
+/// `sysml_interchange::kpar`'s `is_library_archive` and `Language::of_path`, written out here for
+/// `build.rs`, which does not depend on it; a test keeps the two equal.
 pub fn is_corpus_file(path: &str) -> bool {
-    is_library_archive(path) || Language::of_path(path).is_some()
+    path.ends_with(".kpar") || path.ends_with(".kerml") || path.ends_with(".sysml")
 }
 
 /// The folder of the XMI serialization of the KerML libraries (the oracle of ADR 0009 and of the
@@ -71,9 +46,16 @@ mod tests {
     }
 
     #[test]
-    fn languages() {
-        assert_eq!(Language::of_path("a.kerml"), Some(Language::KerML));
-        assert_eq!(Language::of_path("a.sysml"), Some(Language::SysML));
-        assert_eq!(Language::of_path("a.sysmlx"), None);
+    fn corpus_files_are_what_the_reader_reads() {
+        use sysml_interchange::kpar::{is_library_archive, Language};
+        for path in [
+            "a.kpar", "a.kerml", "a.sysml", "a.sysmlx", "a.kermlx", "a.json", "kpar",
+        ] {
+            assert_eq!(
+                is_corpus_file(path),
+                is_library_archive(path) || Language::of_path(path).is_some(),
+                "{path}"
+            );
+        }
     }
 }
