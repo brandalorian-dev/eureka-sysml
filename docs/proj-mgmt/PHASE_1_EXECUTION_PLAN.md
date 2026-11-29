@@ -1,6 +1,6 @@
 # Eureka SysML: Phase 1 execution plan
 
-Status: Draft v1.22 · 2026-11-24 · Covers PROJECT_PLAN v0.7 §6, Phases 1a and 1b (Release 0.1 "Language")
+Status: Draft v1.23 · 2026-11-24 · Covers PROJECT_PLAN v0.7 §6, Phases 1a and 1b (Release 0.1 "Language")
 
 This plan breaks Phase 1 into ordered steps, each small enough for one or a few pull requests. PROJECT_PLAN.md remains the source of truth for scope, architecture and budgets. Where this plan finds something the project plan does not settle, it is listed under [decisions](#24-decisions-and-their-recommended-defaults), and settled by the [decision methodology](#25-decision-methodology): each recommended default is evaluated during the step that first depends on it.
 
@@ -28,6 +28,7 @@ Change history:
 - v1.20: step 1a.10 done: all 88 validation constraints, and the KerML libraries produce zero diagnostics. The negative tests of 38 constraints that no text can violate move to step 1b.6.
 - v1.21: step 1a.11 in progress, in three PRs as the owner chose: the library UUIDs, then the D5 and D6 evaluation, then the snapshot, the benchmark and the gate. The UUIDs of all 24,859 written KerML library elements match the oracle.
 - v1.22: D5 adopted (ADR 0024): a hand-built library image in postcard, which loads the KerML libraries ten times faster than text. D6 adopted (ADR 0025): CI gates on Cachegrind instruction counts, reproducible to 0.005% across GitHub runners where wall-clock times differ by 46%.
+- v1.23: step 1a.11 done: the `sysml-libraries` snapshot loads the KerML libraries in about 25 ms, against about 215 ms from text, and `library-load` is gated in CI by instruction count.
 
 ## 1. Executive summary
 
@@ -353,8 +354,10 @@ Each step below gives its goal, the spec clauses, what it delivers, the tests to
 - **Effort:** 0.75–1
 
 #### 1a.11 Library UUIDs, the snapshot and the first budget
-- **Status:** in progress, in three PRs as the owner chose on 2026-11-23: the UUIDs, then the D5 and D6 evaluation, then the snapshot, the benchmark and the gate.
+- **Status:** done 2026-11-24, in three PRs as the owner chose on 2026-11-23: the UUIDs, then the D5 and D6 evaluation, then the snapshot, the benchmark and the gate.
   - **D5 and D6** (ADRs 0024 and 0025; evidence in `docs/proj-mgmt/evidence/1a.11-library-snapshot-and-timing-gates.md`): the snapshot is a hand-built image in postcard, and CI gates on instruction counts.
+  - **The snapshot:** `sysml-libraries` writes it at build time from the pinned archives: 5.0 MB for the 36 KerML library files, text included. Loaded, the libraries resolve every name, build every overlay and give every element the same id as from text, byte for byte (`tests/snapshot.rs`). `library-load` (`benches/libraries.rs`, recorded in `BUDGETS`) takes about 25 ms on the development machine, against about 215 ms from text. The 10 libraries are measured in Phase 1b, when the SysML ones can be loaded.
+  - **The gate:** the `budgets` CI job runs `examples/library_load_probe.rs` under Cachegrind, compares its count with `crates/sysml-bench/baselines.json`, and reports the wall-clock time against the budget.
   - **UUIDs:** `identity::element_id` gives the KerML 9.1 id of every element of a top-level standard library package, with the KerML or SysML URL prefix by the file's language. All 24,859 written elements of the KerML libraries have the pilot's ids (`tests/derived_oracle.rs`). Their 52,327 implied elements, as many as the overlays hold since step 1a.10, get theirs from `path()` too (ADR 0022), and every id in the libraries is distinct. ADR 0009 records the readings of 9.1. The top-level package ids are also tested against values computed apart from the engine.
 - **Goal:** normative library identity, and fast library loading.
 - **Evaluates:** D5 (snapshot format) and D6 (CI timing gates). *Adopted (ADRs 0024, 0025).*

@@ -50,11 +50,41 @@ fn budget_ids_are_unique() {
     assert_eq!(ids.len(), BUDGETS.len());
 }
 
+/// The benchmark files, by name.
+const BENCHES: &[(&str, &str)] = &[("libraries", include_str!("../benches/libraries.rs"))];
+
 #[test]
 fn no_budget_is_measurable_in_phase_0() {
-    // Every §7 budget needs a later component (parser, store, web client). Phase 0 benchmarks
-    // only the building blocks; this test changes when the first budget gets its benchmark.
-    assert!(BUDGETS
+    // Every §7 budget needs a later component (parser, store, web client).
+    assert!(BUDGETS.iter().all(|b| b.measurable_from > Phase::P0));
+}
+
+#[test]
+fn each_benchmark_of_a_budget_exists() {
+    // `file::function`, a `divan` bench in `benches/file.rs`
+    for b in BUDGETS {
+        let Some(bench) = b.benchmark else { continue };
+        let (file, function) = bench.split_once("::").unwrap();
+        let source = BENCHES
+            .iter()
+            .find(|(f, _)| *f == file)
+            .unwrap_or_else(|| panic!("{}: no benches/{file}.rs in BENCHES", b.id))
+            .1;
+        assert!(
+            source.contains("#[divan::bench") && source.contains(&format!("fn {function}(")),
+            "{}: no bench `{function}` in benches/{file}.rs",
+            b.id
+        );
+    }
+}
+
+#[test]
+fn library_load_is_the_first_budget_measured() {
+    // step 1a.11: the other budgets get their benchmarks with the components they need
+    let measured: Vec<&str> = BUDGETS
         .iter()
-        .all(|b| b.measurable_from > Phase::P0 && b.benchmark.is_none()));
+        .filter(|b| b.benchmark.is_some())
+        .map(|b| b.id)
+        .collect();
+    assert_eq!(measured, ["library-load"]);
 }

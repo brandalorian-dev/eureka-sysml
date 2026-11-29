@@ -21,6 +21,7 @@ sysml-corpus.workspace = true
 sysml-synth.workspace = true
 sysml-syntax.workspace = true
 sysml-semantics.workspace = true
+sysml-libraries.workspace = true
 sysml-model.workspace = true
 uuid.workspace = true
 salsa.workspace = true
@@ -43,4 +44,8 @@ harness = false
 
 [[bench]]
 name = "semantics"
+harness = false
+
+[[bench]]
+name = "libraries"
 harness = false

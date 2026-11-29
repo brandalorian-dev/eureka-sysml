@@ -61,7 +61,7 @@ fn main() {
     // ---- enumerations ----
     for (name, lits) in &enums {
         writeln!(out, "/// SysML/KerML enumeration `{name}`.").unwrap();
-        out.push_str("#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]\n");
+        out.push_str("#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]\n");
         writeln!(out, "pub enum {name} {{").unwrap();
         for l in lits {
             writeln!(out, "    /// `{l}`\n    {},", pascal(l)).unwrap();
@@ -86,9 +86,19 @@ fn main() {
         out.push_str("            _ => None,\n        }\n    }\n}\n\n");
     }
 
+    // ---- every enumeration literal, for deserializing `Value::Enumeration` ----
+    out.push_str("/// Every literal of every enumeration, as the JSON serialization writes it.\n");
+    out.push_str("pub const ENUMERATION_LITERALS: &[&str] = &[");
+    for (_, lits) in &enums {
+        for l in lits {
+            write!(out, "\"{l}\", ").unwrap();
+        }
+    }
+    out.push_str("];\n\n");
+
     // ---- metaclasses ----
     out.push_str("/// Every metaclass of the SysML v2 abstract syntax, including the KerML metaclasses it reuses.\n");
-    out.push_str("#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]\npub enum Metaclass {\n");
+    out.push_str("#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]\npub enum Metaclass {\n");
     for m in &metaclasses {
         writeln!(out, "    /// `{m}`\n    {m},").unwrap();
     }
@@ -461,7 +471,7 @@ fn stored_attributes(specs_dir: &std::path::Path, metaclasses: &[&str], out: &mu
     // ---- Attr ----
     out.push_str("\n/// A stored attribute of the KerML abstract syntax that is not a reference (ADR 0017), by its\n/// name in the metamodel.\n");
     out.push_str(
-        "#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]\npub enum Attr {\n",
+        "#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]\npub enum Attr {\n",
     );
     for n in &attr_names {
         writeln!(out, "    /// `{n}`\n    {},", pascal(n)).unwrap();

@@ -8,9 +8,11 @@
 //! - `cargo bench -p sysml-bench` measures them.
 //! - `cargo test --workspace --bench '*'` runs each once, as CI does, so they keep working.
 //!
-//! In Phase 0 no budget can be measured yet: each needs the parser, the store or the web client.
-//! `benches/phase0.rs` measures the building blocks the budgets will rest on: synthetic model
-//! generation at the §7 sizes, corpus loading, and API payload handling at scale.
+//! In Phase 0 no budget could be measured: each needs the parser, the store or the web client.
+//! `benches/phase0.rs` measures the building blocks the budgets rest on: synthetic model
+//! generation at the §7 sizes, corpus loading, and API payload handling at scale. From step 1a.11
+//! `library-load` is measured (`benches/libraries.rs`), and gated in CI by instruction count
+//! (ADR 0025).
 
 /// A phase of PROJECT_PLAN §6.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -54,7 +56,7 @@ pub const BUDGETS: &[Budget] = &[
         budget: "< 300 ms server, < 1 s browser",
         measurable_from: Phase::P1a,
         needs: "the pre-resolved library snapshot (Phase 1a)",
-        benchmark: None,
+        benchmark: Some("libraries::library_load"),
     },
     Budget {
         id: "branch-cold-load",

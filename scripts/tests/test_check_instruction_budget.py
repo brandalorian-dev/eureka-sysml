@@ -1,0 +1,64 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Tests for scripts/check_instruction_budget.py: the instruction-count gate (ADR 0025).
+
+Run with: python -m unittest discover -s scripts/tests
+"""
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import check_instruction_budget as gate  # noqa: E402
+
+CACHEGRIND = """==4101== Cachegrind, a high-precision tracing profiler
+==4101== Command: target/release/examples/library_load_probe
+==4101==
+==4101== I refs:        3,373,904,985
+"""
+
+
+class ParseTest(unittest.TestCase):
+    def test_reads_the_count(self):
+        self.assertEqual(gate.parse_i_refs(CACHEGRIND), 3_373_904_985)
+
+    def test_fails_without_a_count(self):
+        with self.assertRaises(ValueError):
+            gate.parse_i_refs("==1== Command: x\n")
+
+
+class VerdictTest(unittest.TestCase):
+    def test_within_the_threshold_passes(self):
+        ok, line = gate.verdict(101_000, 100_000, 0.02)
+        self.assertTrue(ok)
+        self.assertIn("+1.000%", line)
+
+    def test_a_faster_run_passes(self):
+        self.assertTrue(gate.verdict(90_000, 100_000, 0.02)[0])
+
+    def test_beyond_the_threshold_fails(self):
+        ok, line = gate.verdict(102_001, 100_000, 0.02)
+        self.assertFalse(ok)
+        self.assertIn("more than the 2% allowed", line)
+
+    def test_no_baseline_is_reported_and_not_gated(self):
+        ok, line = gate.verdict(5, None, 0.02)
+        self.assertTrue(ok)
+        self.assertIn("no baseline yet", line)
+
+
+class BaselinesTest(unittest.TestCase):
+    def test_the_baselines_name_existing_budgets(self):
+        root = Path(__file__).resolve().parent.parent.parent
+        import json
+
+        baselines = json.loads((root / "crates/sysml-bench/baselines.json").read_text())
+        budgets = (root / "crates/sysml-bench/src/lib.rs").read_text()
+        for key, entry in baselines.items():
+            if key == "about":
+                continue
+            self.assertIn(f'id: "{key}"', budgets, key)
+            self.assertTrue(entry["instructions"] is None or entry["instructions"] > 0)
+
+
+if __name__ == "__main__":
+    unittest.main()

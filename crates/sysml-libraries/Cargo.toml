@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: Apache-2.0
+[package]
+name = "sysml-libraries"
+description = "The standard libraries, pre-resolved into a snapshot at build time (PROJECT_PLAN §4.2, ADR 0024)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+serde.workspace = true
+postcard.workspace = true
+salsa.workspace = true
+sysml-model.workspace = true
+sysml-syntax.workspace = true
+sysml-semantics.workspace = true
+
+[build-dependencies]
+serde.workspace = true
+serde_json.workspace = true
+postcard.workspace = true
+sysml-corpus.workspace = true
+sysml-model.workspace = true
+sysml-syntax.workspace = true
+sysml-semantics.workspace = true
+
+[dev-dependencies]
+sysml-corpus.workspace = true
+postcard.workspace = true
+
+[target.'cfg(target_arch = "wasm32")'.dev-dependencies]
+# Runs the tests as WebAssembly under Node (step 1a.1).
+wasm-bindgen-test.workspace = true

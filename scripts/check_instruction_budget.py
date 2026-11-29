@@ -1,0 +1,81 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""Gate a benchmark's instruction count against its baseline (ADR 0025; step 1a.11).
+
+Usage: python scripts/check_instruction_budget.py BASELINES ID PROBE [ARGS...]
+
+Runs PROBE once under Valgrind's Cachegrind (`--tool=cachegrind --cache-sim=no`), reads the
+`I refs` it reports, and compares the count with `BASELINES[ID]["instructions"]`. It fails when
+the count exceeds the baseline by more than `BASELINES[ID]["threshold"]` (a fraction, 0.02 by
+default). A baseline of `null` is measured and reported but not gated, which is how a new
+probe's first baseline is taken on CI.
+
+The counts are reproducible to 0.005% across GitHub's runners, while wall-clock times differ by
+46% between them (evidence of step 1a.11). The baseline is taken on CI, and a PR that changes
+the count on purpose updates it, where review sees it. With `GITHUB_STEP_SUMMARY` set, the
+result is also written to the job summary.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+I_REFS = re.compile(r"I\s+refs:\s+([\d,]+)")
+DEFAULT_THRESHOLD = 0.02
+
+
+def parse_i_refs(output: str) -> int:
+    """The instruction count in Cachegrind's report."""
+    m = I_REFS.search(output)
+    if not m:
+        raise ValueError("no `I refs` in Cachegrind's output")
+    return int(m.group(1).replace(",", ""))
+
+
+def verdict(measured: int, baseline: int | None, threshold: float) -> tuple[bool, str]:
+    """Whether the count passes, and a sentence saying so."""
+    if baseline is None:
+        return True, f"{measured:,} instructions; no baseline yet, so not gated"
+    change = measured / baseline - 1
+    line = f"{measured:,} instructions, {change:+.3%} against the baseline of {baseline:,}"
+    if change > threshold:
+        return False, f"{line}: more than the {threshold:.0%} allowed"
+    return True, f"{line}: within {threshold:.0%}"
+
+
+def measure(probe: list[str]) -> int:
+    """Run the probe under Cachegrind and return its instruction count."""
+    run = subprocess.run(
+        ["valgrind", "--tool=cachegrind", "--cache-sim=no", "--cachegrind-out-file=/dev/null", *probe],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if run.returncode != 0:
+        raise RuntimeError(f"the probe failed ({run.returncode}):\n{run.stderr}")
+    return parse_i_refs(run.stderr)
+
+
+def main(argv: list[str]) -> int:
+    if len(argv) < 4:
+        print(__doc__, file=sys.stderr)
+        return 2
+    baselines = json.loads(Path(argv[1]).read_text())
+    entry = baselines[argv[2]]
+    measured = measure(argv[3:])
+    ok, line = verdict(measured, entry.get("instructions"), entry.get("threshold", DEFAULT_THRESHOLD))
+    message = f"{argv[2]}: {line}"
+    print(message)
+    summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary:
+        with open(summary, "a", encoding="utf-8") as f:
+            f.write(f"- {'✅' if ok else '❌'} {message}\n")
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

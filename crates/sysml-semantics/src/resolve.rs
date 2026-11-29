@@ -29,6 +29,11 @@ pub struct SourceFile {
     /// Its text.
     #[returns(ref)]
     pub text: String,
+    /// The pre-resolved image of a library file, if it was loaded from the library snapshot
+    /// (ADR 0024): then `lowered`, `resolve_end` and `overlay` answer from it.
+    #[default]
+    #[returns(ref)]
+    pub image: Option<Arc<crate::image::Loaded>>,
 }
 
 /// The files that resolve against one another: one global namespace (KerML 8.2.3.5.2). The three
@@ -77,6 +82,10 @@ pub fn parsed(db: &dyn salsa::Database, file: SourceFile) -> Parse {
 /// no equality, so this query does not backdate; the projections below do.
 #[salsa::tracked(returns(ref), no_eq)]
 pub fn lowered(db: &dyn salsa::Database, file: SourceFile) -> Arc<Lowered> {
+    // A file of the library snapshot is not parsed (ADR 0024).
+    if let Some(image) = file.image(db) {
+        return image.lowered.clone();
+    }
     let mut n = 0u128;
     Arc::new(lower(
         *file.file_id(db),
@@ -124,7 +133,7 @@ pub fn structure(db: &dyn salsa::Database, file: SourceFile) -> Structure {
 }
 
 /// A membership's visibility (KerML 8.3.2.4.5 VisibilityKind).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum Visibility {
     /// `public`
     Public,
@@ -1260,6 +1269,10 @@ pub fn resolve_end(
     // The ends of an implied relationship are elements, not names (ADR 0022).
     if !in_fragment(db, rel.file, rel.index) {
         return None;
+    }
+    // A file of the library snapshot has its names resolved already (ADR 0024).
+    if let Some(image) = rel.file.image(db) {
+        return image.end(rel.index, slot, position);
     }
     let l = structure(db, rel.file);
     let g = &l.graph();
