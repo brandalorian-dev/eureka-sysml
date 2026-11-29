@@ -78,6 +78,29 @@ pub struct OverlayImage {
     defaults: Vec<(u32, At)>,
 }
 
+impl OverlayImage {
+    /// The number of implied elements.
+    pub fn len(&self) -> usize {
+        self.graph.len()
+    }
+
+    /// Whether there are none.
+    pub fn is_empty(&self) -> bool {
+        self.graph.is_empty()
+    }
+
+    /// Every reference to an element of a file.
+    pub fn references(&self) -> impl Iterator<Item = At> + '_ {
+        let ends = self.ends.iter().flat_map(|(_, s, t)| s.iter().chain(t));
+        ends.chain(self.defaults.iter().map(|(_, v)| v)).copied()
+    }
+
+    /// Put the spans of the implied elements in `file`.
+    pub fn set_file(&mut self, file: sysml_model::FileId) {
+        self.graph.set_file(file);
+    }
+}
+
 impl Overlay {
     /// The overlay as the snapshot holds it, with `at` giving each `Global`'s position. The maps
     /// are written in key order, so the same overlay gives the same bytes.
@@ -157,7 +180,7 @@ impl Overlay {
 #[salsa::tracked(returns(ref), cycle_initial = no_overlay, cycle_fn = settle_overlay)]
 pub fn overlay(db: &dyn salsa::Database, project: Project, file: SourceFile) -> Overlay {
     // A file of the library snapshot has its overlay already (ADR 0024).
-    if let Some(image) = file.image(db) {
+    if let Some(image) = crate::image::current(db, file) {
         return image.overlay.clone();
     }
     let s = structure(db, file);

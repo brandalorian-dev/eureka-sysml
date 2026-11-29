@@ -221,11 +221,34 @@ impl<'de> serde::Deserialize<'de> for Graph {
         if elements.len() != ids.len() {
             return Err(serde::de::Error::custom("a graph has one id per element"));
         }
-        let by_id = ids
-            .iter()
-            .enumerate()
-            .map(|(i, id)| (*id, ElementIx(i as u32)))
-            .collect();
+        // what `add` and the builder guarantee (ADR 0017): one element per id, and every
+        // reference to an element or a name in range
+        let mut by_id = HashMap::with_capacity(ids.len());
+        for (i, id) in ids.iter().enumerate() {
+            if by_id.insert(*id, ElementIx(i as u32)).is_some() {
+                return Err(serde::de::Error::custom(GraphError::DuplicateId(*id)));
+            }
+        }
+        let (n, m) = (elements.len() as u32, names.len() as u32);
+        let in_range = |e: &Element| {
+            let ix = |x: &ElementIx| x.0 < n;
+            let end = |x: &Endpoint| match x {
+                Endpoint::Element(x) => ix(x),
+                Endpoint::Name(x) => x.0 < m,
+            };
+            e.owning_relationship.iter().all(ix)
+                && e.owned_relationships.iter().all(ix)
+                && e.implied_relationships.iter().all(ix)
+                && e.owning_related_element.iter().all(ix)
+                && e.owned_related_elements.iter().all(ix)
+                && e.source.iter().all(end)
+                && e.target.iter().all(end)
+        };
+        if !elements.iter().all(in_range) {
+            return Err(serde::de::Error::custom(
+                "a graph refers to an element or a name it does not have",
+            ));
+        }
         Ok(Graph {
             elements,
             ids,
@@ -336,6 +359,18 @@ impl Graph {
     /// Set where an element is written.
     pub fn set_span(&mut self, ix: ElementIx, span: Span) {
         self.e_mut(ix).span = Some(span);
+    }
+
+    /// Put every span, of the elements and of the names, in `file`: for a graph loaded into a
+    /// database that numbers its files otherwise (the library snapshot, ADR 0024).
+    pub fn set_file(&mut self, file: FileId) {
+        let spans = self.elements.iter_mut().map(|e| &mut e.span);
+        for span in spans
+            .chain(self.names.iter_mut().map(|q| &mut q.span))
+            .flatten()
+        {
+            span.file = file;
+        }
     }
 
     // ---- ownership (KerML 8.3.2.1) ----
@@ -643,6 +678,44 @@ mod tests {
         assert!(a.same_structure(&b));
         b.set(c, Attr::DeclaredName, Value::String("D".into()));
         assert!(!a.same_structure(&b));
+    }
+
+    #[test]
+    fn a_graph_reads_back_as_it_was_written() {
+        let (g, _) = sample();
+        let json = serde_json::to_value(&g).unwrap();
+        let back: Graph = serde_json::from_value(json.clone()).unwrap();
+        assert!(g.same_structure(&back));
+        assert_eq!(back.by_id(id(5)), g.by_id(id(5)));
+        assert_eq!(serde_json::to_value(&back).unwrap(), json);
+    }
+
+    #[test]
+    fn a_graph_with_a_repeated_id_or_a_dangling_reference_does_not_read() {
+        // ADR 0017: one element per id, as `add` keeps it, and every reference in range
+        let (g, _) = sample();
+        let json = serde_json::to_value(&g).unwrap();
+        let mut repeated = json.clone();
+        repeated["ids"][1] = repeated["ids"][0].clone();
+        let e = serde_json::from_value::<Graph>(repeated).unwrap_err();
+        assert!(e.to_string().contains("two elements have the id"), "{e}");
+        let mut dangling = json;
+        dangling["elements"][0]["owned_relationships"][0] = 99.into();
+        let e = serde_json::from_value::<Graph>(dangling).unwrap_err();
+        assert!(e.to_string().contains("does not have"), "{e}");
+    }
+
+    #[test]
+    fn set_file_moves_every_span() {
+        let (mut g, [_, _, c, ..]) = sample();
+        let span = |file| Span {
+            file: FileId(file),
+            start: 4,
+            end: 9,
+        };
+        g.set_span(c, span(0));
+        g.set_file(FileId(7));
+        assert_eq!(g.span(c), Some(span(7)));
     }
 
     #[test]
