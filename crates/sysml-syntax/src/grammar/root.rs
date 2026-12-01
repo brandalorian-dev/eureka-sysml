@@ -64,39 +64,39 @@ pub(super) fn members(p: &mut Parser, context: Context) {
     }
 }
 
-/// The tokens after a feature's name that make it a feature declaration rather than the start of
-/// an expression (KerML 8.2.4.3.1, 8.2.5.10).
-fn continues_feature(kind: K) -> bool {
-    matches!(
-        kind,
-        K::Colon
-            | K::TypedKw
-            | K::ColonGt
-            | K::SubsetsKw
-            | K::ColonColonGt
-            | K::ReferencesKw
-            | K::FatArrow
-            | K::CrossesKw
-            | K::ColonGtGt
-            | K::RedefinesKw
-            | K::Tilde
-            | K::ConjugatesKw
-            | K::OrderedKw
-            | K::NonuniqueKw
-            | K::LBracket
-            | K::ChainsKw
-            | K::InverseKw
-            | K::FeaturedKw
-            | K::DisjointKw
-            | K::UnionsKw
-            | K::IntersectsKw
-            | K::DifferencesKw
-            | K::Eq
-            | K::ColonEq
-            | K::DefaultKw
-            | K::Semicolon
-            | K::LBrace
-    )
+/// Whether the `n`-th token ahead, after a feature's name, makes it a feature declaration rather
+/// than the start of an expression (KerML 8.2.4.3.1, 8.2.5.10). The typing keyword is the
+/// language's: `typed by` in KerML, `defined by` in SysML (SysML 8.2.2.1.2).
+fn continues_feature(p: &Parser, n: usize) -> bool {
+    core::at_typed_by(p, n)
+        || matches!(
+            p.peek(n),
+            K::ColonGt
+                | K::SubsetsKw
+                | K::ColonColonGt
+                | K::ReferencesKw
+                | K::FatArrow
+                | K::CrossesKw
+                | K::ColonGtGt
+                | K::RedefinesKw
+                | K::Tilde
+                | K::ConjugatesKw
+                | K::OrderedKw
+                | K::NonuniqueKw
+                | K::LBracket
+                | K::ChainsKw
+                | K::InverseKw
+                | K::FeaturedKw
+                | K::DisjointKw
+                | K::UnionsKw
+                | K::IntersectsKw
+                | K::DifferencesKw
+                | K::Eq
+                | K::ColonEq
+                | K::DefaultKw
+                | K::Semicolon
+                | K::LBrace
+        )
 }
 
 /// Whether a feature declaration goes on at the `n`-th token ahead, after the start of a feature
@@ -105,7 +105,7 @@ fn continues_feature(kind: K) -> bool {
 /// `x[1] : T` are features, `x[1]` at the end of the body and `x[1] + 2` are expressions.
 fn feature_follows(p: &Parser, n: usize) -> bool {
     if p.peek(n) != K::LBracket {
-        return continues_feature(p.peek(n));
+        return continues_feature(p, n);
     }
     let mut depth = 0u32;
     let mut i = n;
@@ -116,7 +116,7 @@ fn feature_follows(p: &Parser, n: usize) -> bool {
                 depth -= 1;
                 if depth == 0 {
                     let after = p.peek(i + 1);
-                    return continues_feature(after) && after != K::LBracket;
+                    return continues_feature(p, i + 1) && after != K::LBracket;
                 }
             }
             // Unclosed: a broken multiplicity, best recovered as a feature.

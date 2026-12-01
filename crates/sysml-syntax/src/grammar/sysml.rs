@@ -190,7 +190,8 @@ pub(super) fn at_member_start(p: &Parser) -> bool {
 pub(super) fn member(p: &mut Parser, context: Context) {
     use Production as P;
     // SourceSuccessionMember (8.2.2.9.3): `then` before an occurrence usage member.
-    if p.at(K::ThenKw) {
+    let then = p.at(K::ThenKw);
+    if then {
         let s = p.start();
         if context != Context::Type {
             p.error(
@@ -238,6 +239,24 @@ pub(super) fn member(p: &mut Parser, context: Context) {
     let (n, prefixed) = deciding(p);
     let k = p.peek(n);
     let production = production(p, n, prefixed);
+    if then {
+        if production.is_none() {
+            p.error(
+                "syntax::expected-member",
+                "expected an occurrence usage after `then`",
+                Some("SysML 8.2.2.9.3"),
+            );
+            recover(p, m);
+            return;
+        }
+        if !follows_then(p, n, production) {
+            p.error(
+                "syntax::misplaced-member",
+                "only an occurrence usage can follow `then`",
+                Some("SysML 8.2.2.9.3"),
+            );
+        }
+    }
     match (context, production) {
         // The body of a relationship has only annotations (8.2.2.2).
         (
@@ -320,6 +339,21 @@ pub(super) fn member(p: &mut Parser, context: Context) {
             );
             recover(p, m);
         }
+    }
+}
+
+/// Whether the member whose deciding token is the `n`-th ahead is an OccurrenceUsageElement, which
+/// a SourceSuccessionMember precedes (SysML 8.2.2.9.3): an occurrence usage by its keyword, or an
+/// IndividualUsage or PortionUsage (8.2.2.9.2) by its prefix.
+fn follows_then(p: &Parser, n: usize, production: Option<Production>) -> bool {
+    match production {
+        Some(Production::Usage) => {
+            usage_kind(p.peek(n)).is_some_and(|(k, _)| is_occurrence_usage(k))
+        }
+        Some(Production::Declaration) => {
+            (0..n).any(|i| matches!(p.peek(i), K::IndividualKw | K::SnapshotKw | K::TimesliceKw))
+        }
+        _ => false,
     }
 }
 
@@ -444,6 +478,8 @@ fn usage(p: &mut Parser, m: Marker) {
         // EndUsagePrefix (8.2.2.6.2): `'end' OwnedCrossFeatureMember?`.
         p.bump();
         end_cross_feature(p);
+        // `( EndUsagePrefix | RefPrefix ) 'ref' Usage` (8.2.2.6.3): `end x ref y`.
+        prefixes.reference = p.eat(K::RefKw);
     } else {
         prefixes.reference = basic_usage_prefix(p);
     }
@@ -505,16 +541,25 @@ fn basic_usage_prefix(p: &mut Parser) -> bool {
 }
 
 /// OwnedCrossFeatureMember (SysML 8.2.2.6.2), after `end`: an OwnedCrossFeature, `BasicUsagePrefix
-/// UsageDeclaration`, if a usage keyword or prefix metadata follows it. Otherwise what was read is
-/// the end usage's own declaration, and is left to it.
+/// UsageDeclaration`, if a usage keyword, prefix metadata or `ref` follows it. Otherwise what was
+/// read is the end usage's own declaration, and is left to it. Prefixes with no declaration after
+/// them are no cross feature, and are left to be reported as misplaced.
 fn end_cross_feature(p: &mut Parser) {
-    if usage_kind(p.current()).is_some()
-        || p.at(K::Hash)
-        || p.at(K::IndividualKw)
-        || p.at(K::SnapshotKw)
-        || p.at(K::TimesliceKw)
-        || !(at_usage_declaration(p, 0) || p.at_any(PREFIX))
-    {
+    let mut n = 0;
+    while matches!(
+        p.peek(n),
+        K::InKw
+            | K::OutKw
+            | K::InoutKw
+            | K::DerivedKw
+            | K::AbstractKw
+            | K::VariationKw
+            | K::ConstantKw
+            | K::RefKw
+    ) {
+        n += 1;
+    }
+    if !at_usage_declaration(p, n) {
         return;
     }
     let cross = p.start();
