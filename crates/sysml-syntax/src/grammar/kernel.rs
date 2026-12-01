@@ -3,7 +3,7 @@
 //! metadata and metadata features, multiplicities, feature values, element filters, the
 //! classifier-like definitions, and the kernel features (steps, expressions, connectors, flows).
 
-use super::core::{eat_typed_by, feature_declaration, feature_specialization_part};
+use super::core::{at_typed_by, eat_typed_by, feature_declaration, feature_specialization_part};
 use super::expressions::{expression, literal};
 use super::names::{body, identification, owned, qualified_name, qualified_name_or_chain};
 use super::root::{annotation, misplaced_prefixes};
@@ -87,12 +87,13 @@ pub(super) fn prefix_metadata_list(p: &mut Parser) -> bool {
 /// MetadataFeature (KerML 8.2.5.12): `PrefixMetadataMember* ( '@' | 'metadata' )
 /// MetadataFeatureDeclaration ( 'about' Annotation ( ',' Annotation )* )? MetadataBody`, where
 /// MetadataFeatureDeclaration is `( Identification ( ':' | 'typed' 'by' ) )? OwnedFeatureTyping`.
+/// In SysML, a MetadataUsage of the same shape (SysML 8.2.2.27), whose `typed by` is
+/// `defined by` (ADR 0026).
 pub(super) fn metadata_feature(p: &mut Parser, m: Marker) {
     prefix_metadata_list(p);
     misplaced_prefixes(p, "KerML 8.2.5.12");
     p.bump(); // `@` or `metadata`
-    let declared =
-        p.at(K::Lt) || (is_name(p.current()) && (p.nth_at(1, K::Colon) || p.nth_at(1, K::TypedKw)));
+    let declared = p.at(K::Lt) || (is_name(p.current()) && at_typed_by(p, 1));
     if declared {
         identification(p);
         eat_typed_by(p);
@@ -105,7 +106,12 @@ pub(super) fn metadata_feature(p: &mut Parser, m: Marker) {
         }
     }
     body(p, Context::Metadata, "KerML 8.2.5.12");
-    m.complete(p, K::MetadataFeature);
+    let kind = if p.sysml() {
+        K::MetadataUsage
+    } else {
+        K::MetadataFeature
+    };
+    m.complete(p, kind);
 }
 
 /// MetadataBodyFeature (KerML 8.2.5.12): `'feature'? ( ':>>' | 'redefines' )? OwnedRedefinition

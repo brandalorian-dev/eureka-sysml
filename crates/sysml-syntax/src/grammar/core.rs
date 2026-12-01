@@ -28,16 +28,45 @@ fn expect_either(p: &mut Parser, symbol: K, keyword: K, clause: &'static str) ->
     false
 }
 
-/// TYPED_BY (KerML 8.2.2.7): `':' | 'typed' 'by'`.
+/// TYPED_BY (KerML 8.2.2.7): `':' | 'typed' 'by'`; in SysML, DEFINED_BY (SysML 8.2.2.1.2):
+/// `':' | 'defined' 'by'`.
 pub(super) fn eat_typed_by(p: &mut Parser) -> bool {
     if p.eat(K::Colon) {
         return true;
     }
-    if p.eat(K::TypedKw) {
-        p.expect(K::ByKw, "syntax::expected-token", "KerML 8.2.2.7");
+    let (keyword, clause) = if p.sysml() {
+        (K::DefinedKw, "SysML 8.2.2.1.2")
+    } else {
+        (K::TypedKw, "KerML 8.2.2.7")
+    };
+    if p.eat(keyword) {
+        p.expect(K::ByKw, "syntax::expected-token", clause);
         return true;
     }
     false
+}
+
+/// Whether TYPED_BY, or in SysML DEFINED_BY, starts at the `n`-th token.
+pub(super) fn at_typed_by(p: &Parser, n: usize) -> bool {
+    match p.peek(n) {
+        K::Colon => true,
+        K::TypedKw => !p.sysml(),
+        K::DefinedKw => p.sysml(),
+        _ => false,
+    }
+}
+
+/// A FeatureTyping (SysML 8.2.2.6.5): an OwnedFeatureTyping or, in SysML, a ConjugatedPortTyping
+/// `'~' [QualifiedName]` (SysML 8.2.2.12).
+fn feature_typing(p: &mut Parser, clause: &'static str) {
+    if p.sysml() && p.at(K::Tilde) {
+        let m = p.start();
+        p.bump();
+        qualified_name(p, "SysML 8.2.2.12");
+        m.complete(p, K::ConjugatedPortTyping);
+    } else {
+        owned(p, K::OwnedFeatureTyping, true, clause);
+    }
 }
 
 /// TypePrefix (KerML 8.2.4.1.1): `'abstract'? PrefixMetadataMember*`.
@@ -329,10 +358,14 @@ pub(super) fn feature_specialization_part(p: &mut Parser) -> bool {
     let mut multiplicity = false;
     loop {
         match p.current() {
-            // Typings: `TYPED_BY OwnedFeatureTyping ( ',' OwnedFeatureTyping )*`.
-            K::Colon | K::TypedKw => {
+            // Typings: `TYPED_BY OwnedFeatureTyping ( ',' OwnedFeatureTyping )*`, and in SysML
+            // `DEFINED_BY FeatureTyping ( ',' FeatureTyping )*` (SysML 8.2.2.6.5).
+            _ if at_typed_by(p, 0) => {
                 eat_typed_by(p);
-                owned_list(p, K::OwnedFeatureTyping, true, "KerML 8.2.4.3.2");
+                feature_typing(p, "KerML 8.2.4.3.2");
+                while p.eat(K::Comma) {
+                    feature_typing(p, "KerML 8.2.4.3.2");
+                }
             }
             // Subsettings: `SUBSETS OwnedSubsetting ( ',' OwnedSubsetting )*`.
             K::ColonGt | K::SubsetsKw => {

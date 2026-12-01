@@ -1,0 +1,569 @@
+// SPDX-License-Identifier: Apache-2.0
+//! The SysML textual notation (SysML 8.2.2): the members of SysML bodies, on the names, bodies,
+//! expressions and framework of the KerML grammar, which SysML shares (SysML 8.2.2.1).
+//!
+//! A member is decided by the keyword after its prefixes ([`deciding`]): `part def` starts a part
+//! definition, `part` a part usage, `def` alone an extended definition, a name or a
+//! specialization a usage without a keyword. The prefixes are then parsed in the grammar's order;
+//! any left over are reported. Readings of the grammar are in ADR 0026.
+
+use super::core::{at_typed_by, feature_specialization_part};
+use super::kernel::{feature_value, metadata_feature, prefix_metadata_list};
+use super::names::{body, identification, owned, owned_list};
+use super::root::{
+    alias_member, comment, dependency, documentation, import, recover, textual_representation,
+};
+use super::{is_name, kernel, Context, VISIBILITY};
+use crate::kinds::SyntaxKind as K;
+use crate::parser::{Marker, Parser};
+
+/// The prefix keywords of SysML definitions and usages, which can come before the keyword that
+/// decides what a member is: RefPrefix and BasicUsagePrefix (SysML 8.2.2.6.2), EndUsagePrefix,
+/// BasicDefinitionPrefix (8.2.2.6.1), and the occurrence prefixes (8.2.2.9).
+pub(super) const PREFIX: &[K] = &[
+    K::InKw,
+    K::OutKw,
+    K::InoutKw,
+    K::DerivedKw,
+    K::AbstractKw,
+    K::VariationKw,
+    K::ConstantKw,
+    K::RefKw,
+    K::EndKw,
+    K::IndividualKw,
+    K::SnapshotKw,
+    K::TimesliceKw,
+];
+
+/// The keywords of the definitions with a `def` after them, and their node kinds and clauses.
+fn definition_kind(keyword: K) -> Option<(K, &'static str)> {
+    Some(match keyword {
+        K::AttributeKw => (K::AttributeDefinition, "SysML 8.2.2.7"),
+        K::EnumKw => (K::EnumerationDefinition, "SysML 8.2.2.8"),
+        K::OccurrenceKw => (K::OccurrenceDefinition, "SysML 8.2.2.9.1"),
+        K::ItemKw => (K::ItemDefinition, "SysML 8.2.2.10"),
+        K::PartKw => (K::PartDefinition, "SysML 8.2.2.11"),
+        K::PortKw => (K::PortDefinition, "SysML 8.2.2.12"),
+        K::MetadataKw => (K::MetadataDefinition, "SysML 8.2.2.27"),
+        _ => return None,
+    })
+}
+
+/// The keywords of the usages, and their node kinds and clauses.
+fn usage_kind(keyword: K) -> Option<(K, &'static str)> {
+    Some(match keyword {
+        K::AttributeKw => (K::AttributeUsage, "SysML 8.2.2.7"),
+        K::EnumKw => (K::EnumerationUsage, "SysML 8.2.2.8"),
+        K::OccurrenceKw => (K::OccurrenceUsage, "SysML 8.2.2.9.2"),
+        K::EventKw => (K::EventOccurrenceUsage, "SysML 8.2.2.9.2"),
+        K::ItemKw => (K::ItemUsage, "SysML 8.2.2.10"),
+        K::PartKw => (K::PartUsage, "SysML 8.2.2.11"),
+        K::PortKw => (K::PortUsage, "SysML 8.2.2.12"),
+        _ => return None,
+    })
+}
+
+/// The keyword kinds that occurrence usages have: OccurrenceUsagePrefix applies to them
+/// (SysML 8.2.2.9.2).
+fn is_occurrence_usage(kind: K) -> bool {
+    matches!(
+        kind,
+        K::OccurrenceUsage | K::EventOccurrenceUsage | K::ItemUsage | K::PartUsage | K::PortUsage
+    )
+}
+
+/// Whether a UsageDeclaration (SysML 8.2.2.6.2) can start with `kind`: an Identification or a
+/// FeatureSpecializationPart (8.2.2.6.5).
+fn at_usage_declaration(p: &Parser, n: usize) -> bool {
+    let kind = p.peek(n);
+    is_name(kind)
+        || at_typed_by(p, n)
+        || matches!(
+            kind,
+            K::Lt
+                | K::ColonGt
+                | K::SubsetsKw
+                | K::ColonColonGt
+                | K::ReferencesKw
+                | K::FatArrow
+                | K::CrossesKw
+                | K::ColonGtGt
+                | K::RedefinesKw
+                | K::LBracket
+                | K::OrderedKw
+                | K::NonuniqueKw
+        )
+}
+
+/// What a member is, from the token that decides it.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Production {
+    Package,
+    Dependency,
+    Comment,
+    Documentation,
+    TextualRepresentation,
+    Alias,
+    Import,
+    Filter,
+    /// A definition: a keyword and `def`, or `def` alone.
+    Definition,
+    /// `@` or `metadata`.
+    MetadataUsage,
+    /// A usage with a keyword.
+    Usage,
+    /// A usage that starts with its declaration: a name, a specialization, a multiplicity.
+    Declaration,
+}
+
+/// The position of the token that decides the member at the current token, past its visibility,
+/// `variant`, its prefix keywords and its prefix metadata, and whether there were prefixes.
+fn deciding(p: &Parser) -> (usize, bool) {
+    let mut n = usize::from(p.at_any(VISIBILITY));
+    if p.peek(n) == K::VariantKw {
+        n += 1;
+    }
+    let mut prefixed = false;
+    loop {
+        let k = p.peek(n);
+        if PREFIX.contains(&k) {
+            n += 1;
+        } else if k == K::Hash {
+            n += 1;
+            if p.peek(n) == K::Dollar {
+                n += 2;
+            }
+            if is_name(p.peek(n)) {
+                n += 1;
+            }
+            while matches!(p.peek(n), K::ColonColon | K::Dot) && is_name(p.peek(n + 1)) {
+                n += 2;
+            }
+        } else {
+            return (n, prefixed);
+        }
+        prefixed = true;
+    }
+}
+
+/// The production that the deciding token, the `n`-th ahead, starts.
+fn production(p: &Parser, n: usize, prefixed: bool) -> Option<Production> {
+    use Production as P;
+    let (k, next) = (p.peek(n), p.peek(n + 1));
+    Some(match k {
+        K::PackageKw | K::StandardKw | K::LibraryKw => P::Package,
+        K::DependencyKw => P::Dependency,
+        K::CommentKw | K::LocaleKw | K::RegularComment => P::Comment,
+        K::DocKw => P::Documentation,
+        K::RepKw | K::LanguageKw => P::TextualRepresentation,
+        K::AliasKw => P::Alias,
+        K::ImportKw => P::Import,
+        K::FilterKw => P::Filter,
+        K::DefKw => P::Definition,
+        _ if definition_kind(k).is_some() && next == K::DefKw => P::Definition,
+        K::MetadataKw | K::At => P::MetadataUsage,
+        _ if usage_kind(k).is_some() => P::Usage,
+        _ if at_usage_declaration(p, n) => P::Declaration,
+        // `ref;` or `in x { }`: prefixes and the completion of a usage without a declaration.
+        K::Semicolon | K::LBrace | K::Eq | K::ColonEq | K::DefaultKw if prefixed => P::Declaration,
+        _ => return None,
+    })
+}
+
+/// Whether a member can start at the current token: where recovery stops. A usage that starts
+/// with its declaration is not a stop, since its tokens are as likely to be the rest of a broken
+/// member.
+pub(super) fn at_member_start(p: &Parser) -> bool {
+    let k = p.current();
+    VISIBILITY.contains(&k)
+        || PREFIX.contains(&k)
+        || matches!(k, K::Hash | K::ThenKw | K::VariantKw)
+        || !matches!(
+            production(p, 0, false),
+            None | Some(Production::Declaration)
+        )
+}
+
+/// A member of a SysML body: PackageBodyElement (SysML 8.2.2.5.1), DefinitionBodyItem (8.2.2.6.1),
+/// an enumeration body element (8.2.2.8), a metadata body element (8.2.2.27) or the annotation of
+/// a relationship body (8.2.2.2). Consumes a token unless it is at the `}` that closes the body.
+pub(super) fn member(p: &mut Parser, context: Context) {
+    use Production as P;
+    // SourceSuccessionMember (8.2.2.9.3): `then` before an occurrence usage member.
+    if p.at(K::ThenKw) {
+        let s = p.start();
+        if context != Context::Type {
+            p.error(
+                "syntax::misplaced-member",
+                "only a definition or usage body can have `then`",
+                Some("SysML 8.2.2.9.3"),
+            );
+        }
+        p.bump();
+        s.complete(p, K::SourceSuccession);
+        if p.at(K::RBrace) || p.at_eof() {
+            p.error(
+                "syntax::expected-member",
+                "expected an occurrence usage after `then`",
+                Some("SysML 8.2.2.9.3"),
+            );
+            return;
+        }
+    }
+    let m = p.start();
+    // MemberPrefix (8.2.2.5.1).
+    let visible = p.at_any(VISIBILITY);
+    if visible {
+        if context == Context::Relationship {
+            p.error(
+                "syntax::misplaced-visibility",
+                "an element in a relationship body has no visibility",
+                Some("SysML 8.2.2.2"),
+            );
+        }
+        p.bump();
+    }
+    // VariantUsageMember (8.2.2.6.1): `MemberPrefix 'variant' VariantUsageElement`.
+    let variant = p.at(K::VariantKw);
+    if variant {
+        if context != Context::Type {
+            p.error(
+                "syntax::misplaced-member",
+                "only a definition or usage body can have a variant",
+                Some("SysML 8.2.2.6.1"),
+            );
+        }
+        p.bump();
+    }
+    let (n, prefixed) = deciding(p);
+    let k = p.peek(n);
+    let production = production(p, n, prefixed);
+    match (context, production) {
+        // The body of a relationship has only annotations (8.2.2.2).
+        (
+            Context::Relationship,
+            Some(P::Comment | P::Documentation | P::TextualRepresentation | P::MetadataUsage),
+        ) => {}
+        (Context::Relationship, _) => {
+            p.error(
+                "syntax::misplaced-member",
+                "a relationship body has only comments, documentation, textual representations \
+                 and metadata",
+                Some("SysML 8.2.2.2"),
+            );
+            recover(p, m);
+            return;
+        }
+        // An enumeration body has annotations and enumerated values (8.2.2.8).
+        (
+            Context::Enumeration,
+            Some(P::Comment | P::Documentation | P::TextualRepresentation | P::MetadataUsage),
+        ) => {}
+        (Context::Enumeration, Some(P::Declaration)) | (Context::Enumeration, Some(P::Usage))
+            if k == K::EnumKw || production == Some(P::Declaration) =>
+        {
+            enumerated_value(p, m);
+            return;
+        }
+        (Context::Enumeration, _) => {
+            p.error(
+                "syntax::misplaced-member",
+                "an enumeration body has only enumerated values and annotations",
+                Some("SysML 8.2.2.8"),
+            );
+            recover(p, m);
+            return;
+        }
+        // A feature of a metadata body redefines one of the metadata's (8.2.2.27).
+        (Context::Metadata, Some(P::Declaration)) => {
+            metadata_body_usage(p, m);
+            return;
+        }
+        (Context::Metadata, Some(P::Usage)) => {
+            p.error(
+                "syntax::misplaced-member",
+                "a metadata body has only definitions and the features it redefines",
+                Some("SysML 8.2.2.27"),
+            );
+        }
+        _ => {}
+    }
+    if variant && !matches!(production, Some(P::Usage | P::Declaration)) {
+        p.error(
+            "syntax::misplaced-member",
+            "a variant is a usage",
+            Some("SysML 8.2.2.6.1"),
+        );
+    }
+    match production {
+        Some(P::Package) => kernel::package(p, m),
+        Some(P::Dependency) => dependency(p, m),
+        Some(P::Comment) => comment(p, m),
+        Some(P::Documentation) => documentation(p, m),
+        Some(P::TextualRepresentation) => textual_representation(p, m),
+        Some(P::Alias) => alias_member(p, m),
+        Some(P::Import) => import(p, m, visible),
+        // A root namespace has package members (8.2.2.5.1), filters included.
+        Some(P::Filter) if context == Context::Namespace => {
+            kernel::element_filter(p, m, Context::Package)
+        }
+        Some(P::Filter) => kernel::element_filter(p, m, context),
+        Some(P::Definition) => definition(p, m),
+        Some(P::MetadataUsage) => metadata_feature(p, m),
+        Some(P::Declaration) if variant && !prefixed && !p.at(K::Lt) => variant_reference(p, m),
+        Some(P::Usage | P::Declaration) => usage(p, m),
+        None => {
+            p.error(
+                "syntax::expected-member",
+                "expected a package member",
+                Some("SysML 8.2.2.5.1"),
+            );
+            recover(p, m);
+        }
+    }
+}
+
+/// Report what is left of the prefixes, which the element does not allow here or in this order.
+fn misplaced(p: &mut Parser, clause: &'static str) {
+    super::root::misplaced_prefixes(p, clause);
+}
+
+/// A definition (SysML 8.2.2.6.1, 8.2.2.7–8.2.2.12, 8.2.2.27):
+///
+/// ```text
+/// DefinitionPrefix keyword 'def' Definition
+/// OccurrenceDefinitionPrefix ( 'occurrence' | 'item' | 'part' ) 'def' Definition
+/// BasicDefinitionPrefix? 'individual' DefinitionExtensionKeyword* 'def' Definition
+/// DefinitionExtensionKeyword* 'enum' 'def' DefinitionDeclaration EnumerationBody
+/// 'abstract'? DefinitionExtensionKeyword* 'metadata' 'def' Definition
+/// BasicDefinitionPrefix? DefinitionExtensionKeyword+ 'def' Definition
+/// ```
+///
+/// where DefinitionPrefix is `( 'abstract' | 'variation' )? PrefixMetadataMember*`, and
+/// OccurrenceDefinitionPrefix also allows `'individual'` before the prefix metadata.
+fn definition(p: &mut Parser, m: Marker) {
+    let basic = p.at(K::AbstractKw) || p.at(K::VariationKw);
+    let variation = p.at(K::VariationKw);
+    if basic {
+        p.bump();
+    }
+    let individual = p.eat(K::IndividualKw);
+    let extended = prefix_metadata_list(p);
+    misplaced(p, "SysML 8.2.2.6.1");
+    let (kind, clause) = match definition_kind(p.current()) {
+        Some(found) if p.nth_at(1, K::DefKw) => {
+            p.bump();
+            found
+        }
+        _ if individual => (K::OccurrenceDefinition, "SysML 8.2.2.9.1"),
+        _ => {
+            if !extended {
+                p.error(
+                    "syntax::expected-token",
+                    "expected a definition keyword before `def`",
+                    Some("SysML 8.2.2.27"),
+                );
+            }
+            (K::Definition, "SysML 8.2.2.27")
+        }
+    };
+    // The prefixes each definition allows.
+    let allowed_individual = matches!(
+        kind,
+        K::OccurrenceDefinition | K::ItemDefinition | K::PartDefinition
+    );
+    if individual && !allowed_individual {
+        p.error(
+            "syntax::misplaced-prefix",
+            "only an occurrence, item or part definition can be `individual`",
+            Some(clause),
+        );
+    }
+    if basic && kind == K::EnumerationDefinition {
+        p.error(
+            "syntax::misplaced-prefix",
+            "an enumeration definition cannot be `abstract` or `variation`",
+            Some(clause),
+        );
+    }
+    if variation && kind == K::MetadataDefinition {
+        p.error(
+            "syntax::misplaced-prefix",
+            "a metadata definition cannot be `variation`",
+            Some(clause),
+        );
+    }
+    p.expect(K::DefKw, "syntax::expected-token", clause);
+    // DefinitionDeclaration (8.2.2.6.1): `Identification SubclassificationPart?`.
+    identification(p);
+    if p.at(K::ColonGt) || p.at(K::SpecializesKw) {
+        // SubclassificationPart (8.2.2.6.5).
+        p.bump();
+        owned_list(p, K::OwnedSubclassification, false, "SysML 8.2.2.6.5");
+    }
+    let context = if kind == K::EnumerationDefinition {
+        Context::Enumeration
+    } else {
+        Context::Type
+    };
+    body(p, context, clause);
+    m.complete(p, kind);
+}
+
+/// The kind of a usage without a keyword, from its prefixes.
+#[derive(Default)]
+struct Prefixes {
+    /// `ref`.
+    reference: bool,
+    /// `individual`.
+    individual: bool,
+    /// `snapshot` or `timeslice`.
+    portion: bool,
+    /// Prefix metadata.
+    extended: bool,
+}
+
+/// A usage (SysML 8.2.2.6.2–8.2.2.12, 8.2.2.27): its prefixes, its keyword if any, and
+/// `Usage = UsageDeclaration UsageCompletion`:
+///
+/// ```text
+/// UsagePrefix 'attribute' Usage            UsagePrefix 'enum' Usage
+/// OccurrenceUsagePrefix keyword Usage      ( EndUsagePrefix | RefPrefix ) 'ref' Usage
+/// RefPrefix Usage                          UnextendedUsagePrefix UsageExtensionKeyword+ Usage
+/// BasicUsagePrefix 'individual' UsageExtensionKeyword* Usage
+/// BasicUsagePrefix 'individual'? PortionKind UsageExtensionKeyword* Usage
+/// OccurrenceUsagePrefix 'event' ( OwnedReferenceSubsetting FeatureSpecializationPart?
+///                               | 'occurrence' UsageDeclaration? ) UsageCompletion
+/// ```
+///
+/// An `end` is allowed before an occurrence usage and a usage without a keyword too, as the
+/// standard libraries write them (ADR 0026).
+fn usage(p: &mut Parser, m: Marker) {
+    let mut prefixes = Prefixes::default();
+    if p.at(K::EndKw) {
+        // EndUsagePrefix (8.2.2.6.2): `'end' OwnedCrossFeatureMember?`.
+        p.bump();
+        end_cross_feature(p);
+    } else {
+        prefixes.reference = basic_usage_prefix(p);
+    }
+    // The occurrence prefixes (8.2.2.9.2): `'individual'? PortionKind?`.
+    prefixes.individual = p.eat(K::IndividualKw);
+    if p.at(K::SnapshotKw) || p.at(K::TimesliceKw) {
+        p.bump();
+        prefixes.portion = true;
+    }
+    prefixes.extended = prefix_metadata_list(p);
+    misplaced(p, "SysML 8.2.2.6.2");
+    let keyword = usage_kind(p.current());
+    let (kind, clause) = match keyword {
+        Some(found) => {
+            p.bump();
+            found
+        }
+        None if prefixes.reference => (K::ReferenceUsage, "SysML 8.2.2.6.3"),
+        // IndividualUsage and PortionUsage (8.2.2.9.2).
+        None if prefixes.individual || prefixes.portion => (K::OccurrenceUsage, "SysML 8.2.2.9.2"),
+        None if prefixes.extended => (K::Usage, "SysML 8.2.2.27"),
+        None => (K::ReferenceUsage, "SysML 8.2.2.6.3"),
+    };
+    if keyword.is_some() && (prefixes.individual || prefixes.portion) && !is_occurrence_usage(kind)
+    {
+        p.error(
+            "syntax::misplaced-prefix",
+            "only an occurrence usage can be `individual`, `snapshot` or `timeslice`",
+            Some(clause),
+        );
+    }
+    if kind == K::EventOccurrenceUsage {
+        if p.eat(K::OccurrenceKw) {
+            usage_declaration(p);
+        } else {
+            owned(p, K::OwnedReferenceSubsetting, true, clause);
+            feature_specialization_part(p);
+        }
+    } else {
+        usage_declaration(p);
+    }
+    feature_value(p);
+    body(p, Context::Type, clause);
+    m.complete(p, kind);
+}
+
+/// BasicUsagePrefix (SysML 8.2.2.6.2): `RefPrefix 'ref'?`, where RefPrefix is `FeatureDirection?
+/// 'derived'? ( 'abstract' | 'variation' )? 'constant'?`. Returns whether there was a `ref`.
+fn basic_usage_prefix(p: &mut Parser) -> bool {
+    if p.at(K::InKw) || p.at(K::OutKw) || p.at(K::InoutKw) {
+        p.bump();
+    }
+    p.eat(K::DerivedKw);
+    if p.at(K::AbstractKw) || p.at(K::VariationKw) {
+        p.bump();
+    }
+    p.eat(K::ConstantKw);
+    p.eat(K::RefKw)
+}
+
+/// OwnedCrossFeatureMember (SysML 8.2.2.6.2), after `end`: an OwnedCrossFeature, `BasicUsagePrefix
+/// UsageDeclaration`, if a usage keyword or prefix metadata follows it. Otherwise what was read is
+/// the end usage's own declaration, and is left to it.
+fn end_cross_feature(p: &mut Parser) {
+    if usage_kind(p.current()).is_some()
+        || p.at(K::Hash)
+        || p.at(K::IndividualKw)
+        || p.at(K::SnapshotKw)
+        || p.at(K::TimesliceKw)
+        || !(at_usage_declaration(p, 0) || p.at_any(PREFIX))
+    {
+        return;
+    }
+    let cross = p.start();
+    basic_usage_prefix(p);
+    usage_declaration(p);
+    if usage_kind(p.current()).is_some() || p.at(K::Hash) || p.at(K::RefKw) {
+        cross.complete(p, K::CrossFeature);
+    } else {
+        cross.abandon(p);
+    }
+}
+
+/// UsageDeclaration (SysML 8.2.2.6.2): `Identification FeatureSpecializationPart?`.
+fn usage_declaration(p: &mut Parser) {
+    identification(p);
+    feature_specialization_part(p);
+}
+
+/// VariantReference (SysML 8.2.2.6.3): `OwnedReferenceSubsetting FeatureSpecialization*
+/// UsageBody`, after `variant`: a variant that is an existing usage.
+fn variant_reference(p: &mut Parser, m: Marker) {
+    owned(p, K::OwnedReferenceSubsetting, true, "SysML 8.2.2.6.3");
+    feature_specialization_part(p);
+    body(p, Context::Type, "SysML 8.2.2.6.3");
+    m.complete(p, K::ReferenceUsage);
+}
+
+/// EnumerationUsageMember (SysML 8.2.2.8): `MemberPrefix EnumeratedValue`, where EnumeratedValue
+/// is `'enum'? Usage`.
+fn enumerated_value(p: &mut Parser, m: Marker) {
+    misplaced(p, "SysML 8.2.2.8");
+    p.eat(K::EnumKw);
+    usage_declaration(p);
+    feature_value(p);
+    body(p, Context::Type, "SysML 8.2.2.8");
+    m.complete(p, K::EnumerationUsage);
+}
+
+/// MetadataBodyUsage (SysML 8.2.2.27): `'ref'? ( ':>>' | 'redefines' )? OwnedRedefinition
+/// FeatureSpecializationPart? ValuePart? MetadataBody`.
+fn metadata_body_usage(p: &mut Parser, m: Marker) {
+    p.eat(K::RefKw);
+    misplaced(p, "SysML 8.2.2.27");
+    if p.at(K::ColonGtGt) || p.at(K::RedefinesKw) {
+        p.bump();
+    }
+    owned(p, K::OwnedRedefinition, true, "SysML 8.2.2.27");
+    feature_specialization_part(p);
+    feature_value(p);
+    body(p, Context::Metadata, "SysML 8.2.2.27");
+    m.complete(p, K::ReferenceUsage);
+}

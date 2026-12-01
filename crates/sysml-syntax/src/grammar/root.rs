@@ -3,7 +3,7 @@
 
 use super::expressions::{at_expression, expression, qualified_name_len};
 use super::names::{body, identification, qualified_name};
-use super::{at_qualified_name, core, is_name, kernel, Context, PREFIX, VISIBILITY};
+use super::{at_qualified_name, core, is_name, kernel, sysml, Context, PREFIX, VISIBILITY};
 use crate::kinds::SyntaxKind as K;
 use crate::parser::{Marker, Parser};
 
@@ -256,6 +256,10 @@ fn production(deciding: K, prefixed: bool) -> Option<Production> {
 /// unless it is at the `}` that closes the body.
 fn member(p: &mut Parser, context: Context) {
     use Production as P;
+    if p.sysml() {
+        sysml::member(p, context);
+        return;
+    }
     let m = p.start();
     // MemberPrefix (8.2.3.4.1).
     let visible = p.at_any(VISIBILITY);
@@ -338,6 +342,9 @@ fn member(p: &mut Parser, context: Context) {
 /// with its feature declaration (a name, `:`, `[` …) is not a stop, since those tokens are as
 /// likely to be the rest of a broken member.
 pub(super) fn at_member_start(p: &Parser) -> bool {
+    if p.sysml() {
+        return sysml::at_member_start(p);
+    }
     let k = p.current();
     VISIBILITY.contains(&k)
         || PREFIX.contains(&k)
@@ -376,7 +383,8 @@ pub(super) fn recover(p: &mut Parser, m: Marker) {
 /// Prefix keywords or prefix metadata that the element at hand does not allow, or not in this
 /// order: one error, and the tokens in an `Error` node.
 pub(super) fn misplaced_prefixes(p: &mut Parser, clause: &'static str) {
-    if !(p.at_any(PREFIX) || p.at(K::Hash) || p.at_any(VISIBILITY)) {
+    let prefixes = if p.sysml() { sysml::PREFIX } else { PREFIX };
+    if !(p.at_any(prefixes) || p.at(K::Hash) || p.at_any(VISIBILITY)) {
         return;
     }
     let text = p.current().text().unwrap_or("");
@@ -386,7 +394,7 @@ pub(super) fn misplaced_prefixes(p: &mut Parser, clause: &'static str) {
         Some(clause),
     );
     let m = p.start();
-    while p.at_any(PREFIX) || p.at(K::Hash) || p.at_any(VISIBILITY) {
+    while p.at_any(prefixes) || p.at(K::Hash) || p.at_any(VISIBILITY) {
         if p.at(K::Hash) {
             kernel::prefix_metadata(p);
         } else {
@@ -409,7 +417,7 @@ fn namespace(p: &mut Parser, m: Marker) {
 
 /// Dependency (KerML 8.2.3.2): `PrefixMetadataAnnotation* 'dependency' ( Identification? 'from' )?
 /// client ( ',' client )* 'to' supplier ( ',' supplier )* RelationshipBody`.
-fn dependency(p: &mut Parser, m: Marker) {
+pub(super) fn dependency(p: &mut Parser, m: Marker) {
     kernel::prefix_metadata_list(p);
     misplaced_prefixes(p, "KerML 8.2.3.2");
     p.bump(); // `dependency`
@@ -444,7 +452,7 @@ fn comment_body(p: &mut Parser, locale: bool, clause: &'static str) {
 
 /// Comment (KerML 8.2.3.3.2): `( 'comment' Identification ( 'about' Annotation
 /// ( ',' Annotation )* )? )? ( 'locale' STRING_VALUE )? REGULAR_COMMENT`.
-fn comment(p: &mut Parser, m: Marker) {
+pub(super) fn comment(p: &mut Parser, m: Marker) {
     misplaced_prefixes(p, "KerML 8.2.3.3.2");
     if p.eat(K::CommentKw) {
         identification(p);
@@ -472,7 +480,7 @@ pub(super) fn annotation(p: &mut Parser) {
 
 /// Documentation (KerML 8.2.3.3.2):
 /// `'doc' Identification ( 'locale' STRING_VALUE )? REGULAR_COMMENT`.
-fn documentation(p: &mut Parser, m: Marker) {
+pub(super) fn documentation(p: &mut Parser, m: Marker) {
     misplaced_prefixes(p, "KerML 8.2.3.3.2");
     p.bump(); // `doc`
     identification(p);
@@ -482,7 +490,7 @@ fn documentation(p: &mut Parser, m: Marker) {
 
 /// TextualRepresentation (KerML 8.2.3.3.3):
 /// `( 'rep' Identification )? 'language' STRING_VALUE REGULAR_COMMENT`.
-fn textual_representation(p: &mut Parser, m: Marker) {
+pub(super) fn textual_representation(p: &mut Parser, m: Marker) {
     misplaced_prefixes(p, "KerML 8.2.3.3.3");
     if p.eat(K::RepKw) {
         identification(p);
@@ -495,7 +503,7 @@ fn textual_representation(p: &mut Parser, m: Marker) {
 
 /// AliasMember (KerML 8.2.3.4.1): `MemberPrefix 'alias' ( '<' NAME '>' )? NAME?
 /// 'for' [QualifiedName] RelationshipBody`.
-fn alias_member(p: &mut Parser, m: Marker) {
+pub(super) fn alias_member(p: &mut Parser, m: Marker) {
     misplaced_prefixes(p, "KerML 8.2.3.4.1");
     p.bump(); // `alias`
     identification(p);
@@ -512,7 +520,7 @@ fn alias_member(p: &mut Parser, m: Marker) {
 ///
 /// The visibility is required by the grammar, although an example in KerML 7.2.5 omits it
 /// (ADR 0014): without one the import is reported, and still parsed.
-fn import(p: &mut Parser, m: Marker, visible: bool) {
+pub(super) fn import(p: &mut Parser, m: Marker, visible: bool) {
     misplaced_prefixes(p, "KerML 8.2.3.4.2");
     if !visible {
         p.error(
