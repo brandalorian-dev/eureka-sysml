@@ -7,7 +7,7 @@ mod common;
 
 use common::{check_sysml, codes_in};
 use expect_test::expect;
-use sysml_syntax::Language;
+use sysml_syntax::{parse, Language};
 #[cfg(target_arch = "wasm32")]
 use wasm_bindgen_test::wasm_bindgen_test as test;
 
@@ -422,6 +422,58 @@ fn an_end_usage_and_its_cross_feature() {
 // SysML 8.2.2.6.3: reference usages.
 
 #[test]
+fn an_end_reference_usage_with_a_cross_feature() {
+    // ReferenceUsage (8.2.2.6.3): `( EndUsagePrefix | RefPrefix ) 'ref' Usage`.
+    check_sysml(
+        "end x ref y : T;",
+        expect![[r#"
+        ReferenceUsage
+          "end"
+          CrossFeature
+            Identification "x"
+          "ref"
+          Identification "y"
+          ":"
+          OwnedFeatureTyping
+            QualifiedName "T"
+          Body ";"
+    "#]],
+    );
+    assert!(codes("part def C { end x ref y : T; end ref z; }").is_empty());
+}
+
+#[test]
+fn a_body_expression_member_is_defined_by_its_type() {
+    // In SysML, `defined by` continues a feature declaration in a body expression as `:` does
+    // (8.2.2.1.2), so the result expression is the last `x`.
+    check_sysml(
+        "attribute a = { x defined by Real; x };",
+        expect![[r#"
+        AttributeUsage
+          "attribute"
+          Identification "a"
+          FeatureValue
+            "="
+            BodyExpression
+              Body
+                "{"
+                ReferenceUsage
+                  Identification "x"
+                  "defined"
+                  "by"
+                  OwnedFeatureTyping
+                    QualifiedName "Real"
+                  Body ";"
+                ResultExpressionMember
+                  FeatureReferenceExpression
+                    QualifiedName "x"
+                "}"
+          Body ";"
+    "#]],
+    );
+}
+
+#[test]
 fn reference_usages() {
     // ReferenceUsage, DefaultReferenceUsage (no keyword), and a VariantReference after `variant`.
     check_sysml(
@@ -807,6 +859,26 @@ fn a_source_succession_comes_before_an_occurrence_usage() {
     "#]],
     );
     assert_eq!(codes("then part b;"), ["syntax::misplaced-member"]);
+    // Only an OccurrenceUsageElement follows `then`: an occurrence usage, or an IndividualUsage
+    // or PortionUsage by its prefix.
+    assert!(codes("part def P { then individual a; then snapshot b; }").is_empty());
+    for text in [
+        "part p { then attribute a; }",
+        "part def P { then doc /* x */ }",
+        "part def P { then x : T; }",
+    ] {
+        assert_eq!(codes(text), ["syntax::misplaced-member"], "{text}");
+    }
+    // A `then` with no member after it says what it expects, at `}` and before anything else.
+    for text in ["part def P { then }", "part def P { then; }"] {
+        assert_eq!(codes(text), ["syntax::expected-member"], "{text}");
+        let parsed = parse(Language::SysML, text);
+        assert_eq!(
+            parsed.diagnostics()[0].message,
+            "expected an occurrence usage after `then`",
+            "{text}"
+        );
+    }
 }
 
 // SysML 8.2.2.10–8.2.2.12: items, parts and ports.
@@ -998,6 +1070,12 @@ fn an_unknown_member_is_recovered_at_the_next() {
 #[test]
 fn misplaced_prefixes_are_reported() {
     assert_eq!(codes("ref in part p;"), ["syntax::misplaced-prefix"]);
+    // EndUsagePrefix is `end` and a cross feature (8.2.2.6.2): prefixes with no declaration after
+    // them are not one.
+    assert_eq!(
+        codes("part def P { end abstract part q; }"),
+        ["syntax::misplaced-prefix"]
+    );
     assert_eq!(
         codes("variation metadata def M;"),
         ["syntax::misplaced-prefix"]
