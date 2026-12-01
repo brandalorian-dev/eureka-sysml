@@ -49,6 +49,9 @@ pub(crate) struct Parser {
     pos: usize,
     events: Vec<Event>,
     fuel: std::cell::Cell<u32>,
+    /// Whether the text is SysML: the members are SysML's (SysML 8.2.2), on KerML's names,
+    /// expressions and framework.
+    sysml: bool,
 }
 
 impl Parser {
@@ -78,7 +81,18 @@ impl Parser {
             pos: 0,
             events: Vec::new(),
             fuel: std::cell::Cell::new(FUEL),
+            sysml: false,
         }
+    }
+
+    /// Parse the SysML textual notation (SysML 8.2.2) rather than KerML's.
+    pub(crate) fn set_sysml(&mut self) {
+        self.sysml = true;
+    }
+
+    /// Whether the text is SysML.
+    pub(crate) fn sysml(&self) -> bool {
+        self.sysml
     }
 
     /// The kind of the `n`-th significant token ahead, or `Eof`. A production that looks ahead

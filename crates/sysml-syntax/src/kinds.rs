@@ -519,6 +519,50 @@ syntax_kinds! {
         NamedArgument,
         /// `{ … }` (KerML 8.2.5.8.3).
         BodyExpression,
+
+        // SysML (SysML 8.2.2): definitions and usages, named after their metaclasses.
+        /// `attribute def` (SysML 8.2.2.7).
+        AttributeDefinition,
+        /// `attribute` (SysML 8.2.2.7).
+        AttributeUsage,
+        /// `enum def` (SysML 8.2.2.8).
+        EnumerationDefinition,
+        /// `enum`, or an enumerated value in an enumeration body (SysML 8.2.2.8).
+        EnumerationUsage,
+        /// `occurrence def`, and `individual def` (SysML 8.2.2.9.1).
+        OccurrenceDefinition,
+        /// `occurrence`, and an individual or portion usage (SysML 8.2.2.9.2).
+        OccurrenceUsage,
+        /// `event` (SysML 8.2.2.9.2).
+        EventOccurrenceUsage,
+        /// `then` before an occurrence usage: a succession from the usage before it (SysML
+        /// 8.2.2.9.3).
+        SourceSuccession,
+        /// `item def` (SysML 8.2.2.10).
+        ItemDefinition,
+        /// `item` (SysML 8.2.2.10).
+        ItemUsage,
+        /// `part def` (SysML 8.2.2.11).
+        PartDefinition,
+        /// `part` (SysML 8.2.2.11).
+        PartUsage,
+        /// `port def` (SysML 8.2.2.12).
+        PortDefinition,
+        /// `port` (SysML 8.2.2.12).
+        PortUsage,
+        /// `~P` in a typing: the conjugate of a port definition (SysML 8.2.2.12).
+        ConjugatedPortTyping,
+        /// `ref`, a usage with no keyword, a variant reference, or a feature of a metadata body
+        /// (SysML 8.2.2.6.3, 8.2.2.27).
+        ReferenceUsage,
+        /// `metadata def` (SysML 8.2.2.27).
+        MetadataDefinition,
+        /// `@` or `metadata` (SysML 8.2.2.27).
+        MetadataUsage,
+        /// `#M def`: a definition with only an extension keyword (SysML 8.2.2.27).
+        Definition,
+        /// `#M x`: a usage with only an extension keyword (SysML 8.2.2.27).
+        Usage,
     }
 }
 

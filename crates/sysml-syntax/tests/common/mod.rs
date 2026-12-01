@@ -38,7 +38,16 @@ pub fn dump(node: &SyntaxNode, indent: usize, out: &mut String) {
 
 /// Parse `text` as KerML, check that the tree is lossless, and compare it with the snapshot.
 pub fn check(text: &str, expect: Expect) {
-    let p = parse(Language::KerML, text);
+    check_language(Language::KerML, text, expect);
+}
+
+/// Parse `text` as SysML, check that the tree is lossless, and compare it with the snapshot.
+pub fn check_sysml(text: &str, expect: Expect) {
+    check_language(Language::SysML, text, expect);
+}
+
+fn check_language(language: Language, text: &str, expect: Expect) {
+    let p = parse(language, text);
     assert_eq!(p.syntax().text().to_string(), text, "lossless");
     let mut out = String::new();
     for child in p.syntax().children() {
@@ -55,7 +64,12 @@ pub fn check(text: &str, expect: Expect) {
 
 /// The diagnostic codes of `text`.
 pub fn codes(text: &str) -> Vec<&'static str> {
-    parse(Language::KerML, text)
+    codes_in(Language::KerML, text)
+}
+
+/// The diagnostic codes of `text` in `language`.
+pub fn codes_in(language: Language, text: &str) -> Vec<&'static str> {
+    parse(language, text)
         .diagnostics()
         .iter()
         .map(|d| d.code)

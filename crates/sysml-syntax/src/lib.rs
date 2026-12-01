@@ -47,6 +47,9 @@ impl Parse {
 pub fn parse(language: Language, text: &str) -> Parse {
     let lexed = lex(language, text);
     let mut p = parser::Parser::new(text, &lexed.tokens);
+    if language == Language::SysML {
+        p.set_sysml();
+    }
     grammar::root_namespace(&mut p);
     let (green, diagnostics) = parser::build(text, &lexed.tokens, p.finish(), lexed.diagnostics);
     Parse { green, diagnostics }

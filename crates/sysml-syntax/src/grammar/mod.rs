@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The grammar: one function per production of KerML 8.2.3–8.2.5, named after it.
+//! The grammar: one function per production of KerML 8.2.3–8.2.5 and SysML 8.2.2, named after it.
 //!
 //! - [`names`]: identifications, qualified names, feature chains and bodies
 //! - [`root`]: the Root layer (KerML 8.2.3) and the namespace members
 //! - [`core`]: the Core layer (KerML 8.2.4)
 //! - [`kernel`]: the Kernel layer (KerML 8.2.5) apart from expressions
 //! - [`expressions`]: the expressions (KerML 8.2.5.8)
+//! - [`sysml`]: the members of SysML bodies (SysML 8.2.2), on the four above
 //!
 //! The tree has a node for each element and each owned relationship of the abstract syntax; a
 //! membership's visibility and an element's prefix keywords are tokens of the element's node.
@@ -15,6 +16,7 @@ mod expressions;
 mod kernel;
 mod names;
 mod root;
+mod sysml;
 
 pub(crate) use root::root_namespace;
 
@@ -71,6 +73,8 @@ enum Context {
     /// A function body (KerML 8.2.5.7.1) or a body expression (8.2.5.8.3): a type body that also
     /// allows `return` features and ends with an optional result expression.
     Function,
-    /// A metadata body (KerML 8.2.5.12), whose features redefine.
+    /// A metadata body (KerML 8.2.5.12, SysML 8.2.2.27), whose features redefine.
     Metadata,
+    /// An enumeration body (SysML 8.2.2.8): annotations and enumerated values.
+    Enumeration,
 }
