@@ -62,6 +62,30 @@ StateBodyItem (8.2.2.18.1) has BehaviorUsageMembers but no ActionNodeMember, so 
 
 **Reading:** state bodies have the action nodes that action bodies have. Other bodies (part and other definition bodies) do not, and an action node there is reported. In a state body, `if` and `accept` also begin a TargetTransitionUsage (8.2.2.18.3); as in reading 4, what follows the guard or the AcceptParameterPart decides: an effect or `then` (or a guard, after `accept`) makes the transition, anything else the IfNode or AcceptNode.
 
+### 8. `satisfy` without `assert`, and `not satisfy`
+
+SatisfyRequirementUsage (8.2.2.21.2) is printed `OccurrenceUsagePrefix 'assert' ( isNegated ?= 'not' ) 'satisfy' …`: `assert` and `not` both required. Clause 7.21.4 writes `satisfy requirement braking : BrakingRequirement by vehicle1 { … }`, `satisfy vehicleMaximumMass by vehicle1;` and `not satisfy vehicleMaximumMass by vehicle2;`, and so do SimpleVehicleModel and the Systems Library (`Views.sysml`).
+
+**Reading:** `'assert'? 'not'? 'satisfy'`. A `not` before `satisfy` at the start of a member of a calculation or case body is the satisfy requirement usage's, not a result expression.
+
+### 9. A case body has return parameters
+
+CaseBodyItem (8.2.2.22) is `ActionBodyItem | SubjectMember | ActorMember | ObjectiveMember`, without CalculationBodyItem's ReturnParameterMember. A case is a calculation (the Systems Library's `Case` specializes `Calculation`), and the libraries and SimpleVehicleModel declare return parameters in cases: `return verdict : VerdictKind :>> result;` (`VerificationCases.sysml`), `return part selectedVehicle :> vehicle_b;` in an analysis case.
+
+**Reading:** a case body, of every kind of case, has the ReturnParameterMembers of a calculation body.
+
+### 10. A framed concern has the body of a concern
+
+FramedConcernUsage (8.2.2.21.1) ends with CalculationBody in both forms. A ConcernUsage (8.2.2.21.3) otherwise has a RequirementBody, which has the stakeholders and subject that a concern is about; a CalculationBody would not allow `frame concern vs : VehicleSafety { stakeholder se : SafetyEngineer; }`.
+
+**Reading:** a framed concern, referenced or declared, has a RequirementBody.
+
+### 11. `if` at the end of a calculation or case body
+
+A calculation or case body ends with an optional ResultExpressionMember (8.2.2.19, 8.2.2.22), which can be a conditional expression, `if c ? a else b`; the same body has IfNodes, `if c { … }` (8.2.2.17.7).
+
+**Reading:** an `if` starts a result expression when a `?` comes, outside brackets, before any `{`, `;` or `}`; otherwise it starts an IfNode, or a guarded succession as reading 4 says.
+
 ## Also confirmed, without an ambiguity
 
 - **The KerML keywords that SysML does not reserve are names.** `feature`, `class`, `typed` and the like are lexed as names in SysML text (8.2.2.1.2), so `feature : class;` is a usage named `feature`.
@@ -72,5 +96,5 @@ StateBodyItem (8.2.2.18.1) has BehaviorUsageMembers but no ActionNodeMember, so 
 
 ## Consequences
 
-- `crates/sysml-syntax` implements these readings in `grammar/sysml.rs`, citing this ADR. The tests `an_end_usage_and_its_cross_feature` and `a_metadata_usage_is_defined_by_its_definition` pin them; `binding_connectors`, `successions` and `an_interface_body_has_no_usage_without_a_keyword_or_end` (`tests/sysml_connections.rs`) pin the confirmations; `tests/sysml_actions_states.rs` pins readings 3–7.
+- `crates/sysml-syntax` implements these readings in `grammar/sysml.rs`, citing this ADR. The tests `an_end_usage_and_its_cross_feature` and `a_metadata_usage_is_defined_by_its_definition` pin them; `binding_connectors`, `successions` and `an_interface_body_has_no_usage_without_a_keyword_or_end` (`tests/sysml_connections.rs`) pin the confirmations; `tests/sysml_actions_states.rs` pins readings 3–7, and `tests/sysml_requirements_views.rs` readings 8–11.
 - If the OMG corrects either production, the corresponding test changes and this ADR is amended.

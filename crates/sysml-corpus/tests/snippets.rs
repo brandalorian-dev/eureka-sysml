@@ -111,7 +111,8 @@ fn every_expectation_names_a_snippet_and_gives_a_reason() {
         .iter()
         .filter(|s| s.expect == Expectation::Invalid)
         .count();
-    assert_eq!((fragments, invalid), (20, 10));
+    // KerML 20 and 10 (step 1a.5), SysML 367 and 12 (step 1b.1)
+    assert_eq!((fragments, invalid), (20 + 367, 10 + 12));
 }
 
 #[test]

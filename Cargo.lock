@@ -898,6 +898,7 @@ dependencies = [
  "expect-test",
  "rowan",
  "sysml-corpus",
+ "sysml-synth",
  "wasm-bindgen-test",
 ]
 
