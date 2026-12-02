@@ -77,4 +77,7 @@ enum Context {
     Metadata,
     /// An enumeration body (SysML 8.2.2.8): annotations and enumerated values.
     Enumeration,
+    /// An interface body (SysML 8.2.2.14.1): a definition body whose usages without a keyword
+    /// are ends, `end x : P;` a port usage.
+    Interface,
 }

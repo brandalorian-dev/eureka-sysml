@@ -8,7 +8,10 @@
 //! any left over are reported. Readings of the grammar are in ADR 0026.
 
 use super::core::{at_typed_by, feature_specialization_part};
-use super::kernel::{feature_value, metadata_feature, prefix_metadata_list};
+use super::kernel::{
+    connector_end, feature_value, first_ahead, flow_end, keyword, metadata_feature,
+    payload_feature, prefix_metadata_list,
+};
 use super::names::{body, identification, owned, owned_list};
 use super::root::{
     alias_member, comment, dependency, documentation, import, recover, textual_representation,
@@ -44,12 +47,18 @@ fn definition_kind(keyword: K) -> Option<(K, &'static str)> {
         K::ItemKw => (K::ItemDefinition, "SysML 8.2.2.10"),
         K::PartKw => (K::PartDefinition, "SysML 8.2.2.11"),
         K::PortKw => (K::PortDefinition, "SysML 8.2.2.12"),
+        K::ConnectionKw => (K::ConnectionDefinition, "SysML 8.2.2.13.1"),
+        K::InterfaceKw => (K::InterfaceDefinition, "SysML 8.2.2.14.1"),
+        K::AllocationKw => (K::AllocationDefinition, "SysML 8.2.2.15"),
+        K::FlowKw => (K::FlowDefinition, "SysML 8.2.2.16"),
         K::MetadataKw => (K::MetadataDefinition, "SysML 8.2.2.27"),
         _ => return None,
     })
 }
 
-/// The keywords of the usages, and their node kinds and clauses.
+/// The keywords of the usages, and their node kinds and clauses. Some usages have two: the one
+/// before a declaration, and the one before their ends with no declaration (`connection` and
+/// `connect`). `succession flow` is told from `succession` by [`usage`].
 fn usage_kind(keyword: K) -> Option<(K, &'static str)> {
     Some(match keyword {
         K::AttributeKw => (K::AttributeUsage, "SysML 8.2.2.7"),
@@ -59,6 +68,12 @@ fn usage_kind(keyword: K) -> Option<(K, &'static str)> {
         K::ItemKw => (K::ItemUsage, "SysML 8.2.2.10"),
         K::PartKw => (K::PartUsage, "SysML 8.2.2.11"),
         K::PortKw => (K::PortUsage, "SysML 8.2.2.12"),
+        K::ConnectionKw | K::ConnectKw => (K::ConnectionUsage, "SysML 8.2.2.13.1"),
+        K::BindingKw | K::BindKw => (K::BindingConnectorAsUsage, "SysML 8.2.2.13.2"),
+        K::SuccessionKw | K::FirstKw => (K::SuccessionAsUsage, "SysML 8.2.2.13.3"),
+        K::InterfaceKw => (K::InterfaceUsage, "SysML 8.2.2.14.2"),
+        K::AllocationKw | K::AllocateKw => (K::AllocationUsage, "SysML 8.2.2.15"),
+        K::FlowKw | K::MessageKw => (K::FlowUsage, "SysML 8.2.2.16"),
         _ => return None,
     })
 }
@@ -68,7 +83,16 @@ fn usage_kind(keyword: K) -> Option<(K, &'static str)> {
 fn is_occurrence_usage(kind: K) -> bool {
     matches!(
         kind,
-        K::OccurrenceUsage | K::EventOccurrenceUsage | K::ItemUsage | K::PartUsage | K::PortUsage
+        K::OccurrenceUsage
+            | K::EventOccurrenceUsage
+            | K::ItemUsage
+            | K::PartUsage
+            | K::PortUsage
+            | K::ConnectionUsage
+            | K::InterfaceUsage
+            | K::AllocationUsage
+            | K::FlowUsage
+            | K::SuccessionFlowUsage
     )
 }
 
@@ -193,7 +217,7 @@ pub(super) fn member(p: &mut Parser, context: Context) {
     let then = p.at(K::ThenKw);
     if then {
         let s = p.start();
-        if context != Context::Type {
+        if !matches!(context, Context::Type | Context::Interface) {
             p.error(
                 "syntax::misplaced-member",
                 "only a definition or usage body can have `then`",
@@ -227,7 +251,7 @@ pub(super) fn member(p: &mut Parser, context: Context) {
     // VariantUsageMember (8.2.2.6.1): `MemberPrefix 'variant' VariantUsageElement`.
     let variant = p.at(K::VariantKw);
     if variant {
-        if context != Context::Type {
+        if !matches!(context, Context::Type | Context::Interface) {
             p.error(
                 "syntax::misplaced-member",
                 "only a definition or usage body can have a variant",
@@ -330,7 +354,7 @@ pub(super) fn member(p: &mut Parser, context: Context) {
         Some(P::Definition) => definition(p, m),
         Some(P::MetadataUsage) => metadata_feature(p, m),
         Some(P::Declaration) if variant && !prefixed && !p.at(K::Lt) => variant_reference(p, m),
-        Some(P::Usage | P::Declaration) => usage(p, m),
+        Some(P::Usage | P::Declaration) => usage(p, m, context),
         None => {
             p.error(
                 "syntax::expected-member",
@@ -402,14 +426,21 @@ fn definition(p: &mut Parser, m: Marker) {
         }
     };
     // The prefixes each definition allows.
+    // OccurrenceDefinitionPrefix (8.2.2.9.1) and the definitions that have it.
     let allowed_individual = matches!(
         kind,
-        K::OccurrenceDefinition | K::ItemDefinition | K::PartDefinition
+        K::OccurrenceDefinition
+            | K::ItemDefinition
+            | K::PartDefinition
+            | K::ConnectionDefinition
+            | K::InterfaceDefinition
+            | K::AllocationDefinition
+            | K::FlowDefinition
     );
     if individual && !allowed_individual {
         p.error(
             "syntax::misplaced-prefix",
-            "only an occurrence, item or part definition can be `individual`",
+            "only an occurrence definition can be `individual`",
             Some(clause),
         );
     }
@@ -435,10 +466,11 @@ fn definition(p: &mut Parser, m: Marker) {
         p.bump();
         owned_list(p, K::OwnedSubclassification, false, "SysML 8.2.2.6.5");
     }
-    let context = if kind == K::EnumerationDefinition {
-        Context::Enumeration
-    } else {
-        Context::Type
+    let context = match kind {
+        K::EnumerationDefinition => Context::Enumeration,
+        // InterfaceBody (8.2.2.14.1).
+        K::InterfaceDefinition => Context::Interface,
+        _ => Context::Type,
     };
     body(p, context, clause);
     m.complete(p, kind);
@@ -447,6 +479,8 @@ fn definition(p: &mut Parser, m: Marker) {
 /// The kind of a usage without a keyword, from its prefixes.
 #[derive(Default)]
 struct Prefixes {
+    /// `end`.
+    end: bool,
     /// `ref`.
     reference: bool,
     /// `individual`.
@@ -470,11 +504,16 @@ struct Prefixes {
 ///                               | 'occurrence' UsageDeclaration? ) UsageCompletion
 /// ```
 ///
-/// An `end` is allowed before an occurrence usage and a usage without a keyword too, as the
-/// standard libraries write them (ADR 0026).
-fn usage(p: &mut Parser, m: Marker) {
-    let mut prefixes = Prefixes::default();
-    if p.at(K::EndKw) {
+/// and the connections, interfaces, allocations and flows of 8.2.2.13–8.2.2.16, whose
+/// declarations are in [`connector_usage`]. An `end` is allowed before an occurrence usage and a
+/// usage without a keyword too, as the standard libraries write them (ADR 0026). In an interface
+/// body, `end` and a usage without a keyword is a port usage, DefaultInterfaceEnd (8.2.2.14.1).
+fn usage(p: &mut Parser, m: Marker, context: Context) {
+    let mut prefixes = Prefixes {
+        end: p.at(K::EndKw),
+        ..Prefixes::default()
+    };
+    if prefixes.end {
         // EndUsagePrefix (8.2.2.6.2): `'end' OwnedCrossFeatureMember?`.
         p.bump();
         end_cross_feature(p);
@@ -491,8 +530,15 @@ fn usage(p: &mut Parser, m: Marker) {
     }
     prefixes.extended = prefix_metadata_list(p);
     misplaced(p, "SysML 8.2.2.6.2");
-    let keyword = usage_kind(p.current());
+    let token = p.current();
+    let keyword = usage_kind(token);
     let (kind, clause) = match keyword {
+        // SuccessionFlowUsage (8.2.2.16): `'succession' 'flow'`.
+        Some(_) if token == K::SuccessionKw && p.nth_at(1, K::FlowKw) => {
+            p.bump();
+            p.bump();
+            (K::SuccessionFlowUsage, "SysML 8.2.2.16")
+        }
         Some(found) => {
             p.bump();
             found
@@ -501,6 +547,17 @@ fn usage(p: &mut Parser, m: Marker) {
         // IndividualUsage and PortionUsage (8.2.2.9.2).
         None if prefixes.individual || prefixes.portion => (K::OccurrenceUsage, "SysML 8.2.2.9.2"),
         None if prefixes.extended => (K::Usage, "SysML 8.2.2.27"),
+        // DefaultInterfaceEnd (8.2.2.14.1): `'end' Usage`.
+        None if context == Context::Interface && prefixes.end => (K::PortUsage, "SysML 8.2.2.14.1"),
+        None if context == Context::Interface => {
+            // InterfaceBodyItem (8.2.2.14.1) has no DefaultReferenceUsage.
+            p.error(
+                "syntax::misplaced-member",
+                "a usage without a keyword in an interface body is an `end`",
+                Some("SysML 8.2.2.14.1"),
+            );
+            (K::ReferenceUsage, "SysML 8.2.2.14.1")
+        }
         None => (K::ReferenceUsage, "SysML 8.2.2.6.3"),
     };
     if keyword.is_some() && (prefixes.individual || prefixes.portion) && !is_occurrence_usage(kind)
@@ -511,19 +568,178 @@ fn usage(p: &mut Parser, m: Marker) {
             Some(clause),
         );
     }
-    if kind == K::EventOccurrenceUsage {
-        if p.eat(K::OccurrenceKw) {
-            usage_declaration(p);
-        } else {
-            owned(p, K::OwnedReferenceSubsetting, true, clause);
-            feature_specialization_part(p);
+    match kind {
+        K::EventOccurrenceUsage => {
+            if p.eat(K::OccurrenceKw) {
+                usage_declaration(p);
+            } else {
+                owned(p, K::OwnedReferenceSubsetting, true, clause);
+                feature_specialization_part(p);
+            }
+            feature_value(p);
         }
-    } else {
-        usage_declaration(p);
+        K::ConnectionUsage
+        | K::BindingConnectorAsUsage
+        | K::SuccessionAsUsage
+        | K::InterfaceUsage
+        | K::AllocationUsage
+        | K::FlowUsage
+        | K::SuccessionFlowUsage => connector_usage(p, token, kind, clause),
+        _ => {
+            usage_declaration(p);
+            feature_value(p);
+        }
     }
-    feature_value(p);
-    body(p, Context::Type, clause);
+    // InterfaceBody (8.2.2.14.1).
+    let context = if kind == K::InterfaceUsage {
+        Context::Interface
+    } else {
+        Context::Type
+    };
+    body(p, context, clause);
     m.complete(p, kind);
+}
+
+/// The declaration of a connection, binding, succession, interface, allocation, flow or message
+/// usage (SysML 8.2.2.13–8.2.2.16), after its `keyword`, up to its body:
+///
+/// ```text
+/// 'connection' UsageDeclaration ValuePart? ( 'connect' ConnectorPart )? | 'connect' ConnectorPart
+/// ( 'binding' UsageDeclaration )? 'bind' ConnectorEndMember '=' ConnectorEndMember
+/// ( 'succession' UsageDeclaration )? 'first' ConnectorEndMember 'then' ConnectorEndMember
+/// 'interface' ( UsageDeclaration ValuePart? ( 'connect' InterfacePart )? | InterfacePart )
+/// 'allocation' UsageDeclaration ( 'allocate' ConnectorPart )? | 'allocate' ConnectorPart
+/// 'message' MessageDeclaration
+/// 'flow' FlowDeclaration           'succession' 'flow' FlowDeclaration
+/// ```
+fn connector_usage(p: &mut Parser, keyword_token: K, kind: K, clause: &'static str) {
+    match keyword_token {
+        K::ConnectionKw => {
+            usage_declaration(p);
+            feature_value(p);
+            if p.eat(K::ConnectKw) {
+                connector_part(p, clause);
+            }
+        }
+        K::ConnectKw | K::AllocateKw => connector_part(p, clause),
+        K::AllocationKw => {
+            usage_declaration(p);
+            if p.eat(K::AllocateKw) {
+                connector_part(p, clause);
+            }
+        }
+        K::BindingKw => {
+            usage_declaration(p);
+            if keyword(p, K::BindKw, clause) {
+                ends(p, K::Eq, clause);
+            }
+        }
+        K::BindKw => ends(p, K::Eq, clause),
+        K::SuccessionKw if kind == K::SuccessionAsUsage => {
+            usage_declaration(p);
+            if keyword(p, K::FirstKw, clause) {
+                ends(p, K::ThenKw, clause);
+            }
+        }
+        K::FirstKw => ends(p, K::ThenKw, clause),
+        K::InterfaceKw => {
+            // InterfaceUsageDeclaration (8.2.2.14.2): the InterfacePart alone if its `to` or `(`
+            // comes before anything else that ends a declaration.
+            let decided = first_ahead(
+                p,
+                &[
+                    K::ToKw,
+                    K::LParen,
+                    K::ConnectKw,
+                    K::Eq,
+                    K::ColonEq,
+                    K::DefaultKw,
+                ],
+            );
+            if matches!(decided, Some(K::ToKw | K::LParen)) {
+                connector_part(p, clause);
+            } else {
+                usage_declaration(p);
+                feature_value(p);
+                if p.eat(K::ConnectKw) {
+                    connector_part(p, clause);
+                }
+            }
+        }
+        K::MessageKw => flow_declaration(p, true, clause),
+        // `flow`, and `succession flow`.
+        _ => flow_declaration(p, false, clause),
+    }
+}
+
+/// ConnectorPart (SysML 8.2.2.13.1), and InterfacePart (8.2.2.14.2) whose ends are interface ends:
+/// `ConnectorEndMember 'to' ConnectorEndMember` or `'(' ConnectorEndMember ( ','
+/// ConnectorEndMember )+ ')'`.
+fn connector_part(p: &mut Parser, clause: &'static str) {
+    if p.eat(K::LParen) {
+        connector_end(p, clause);
+        if p.expect(K::Comma, "syntax::expected-token", clause) {
+            connector_end(p, clause);
+            while p.eat(K::Comma) {
+                connector_end(p, clause);
+            }
+        }
+        p.expect(K::RParen, "syntax::expected-token", clause);
+    } else {
+        ends(p, K::ToKw, clause);
+    }
+}
+
+/// Two connector ends and the keyword or symbol between them.
+fn ends(p: &mut Parser, separator: K, clause: &'static str) {
+    connector_end(p, clause);
+    if keyword(p, separator, clause) {
+        connector_end(p, clause);
+    }
+}
+
+/// FlowDeclaration and MessageDeclaration (SysML 8.2.2.16):
+///
+/// ```text
+///   UsageDeclaration ValuePart? ( 'of' FlowPayloadFeatureMember )?
+///   ( 'from' end 'to' end )?
+/// | end 'to' end
+/// ```
+///
+/// where the ends are FlowEndMembers, or for a message MessageEventMembers.
+fn flow_declaration(p: &mut Parser, message: bool, clause: &'static str) {
+    let end = |p: &mut Parser| {
+        if message {
+            message_event(p, clause);
+        } else {
+            flow_end(p, clause);
+        }
+    };
+    let decided = first_ahead(
+        p,
+        &[K::FromKw, K::OfKw, K::ToKw, K::Eq, K::ColonEq, K::DefaultKw],
+    );
+    if decided != Some(K::ToKw) {
+        usage_declaration(p);
+        feature_value(p);
+        if p.eat(K::OfKw) {
+            payload_feature(p);
+        }
+        if !p.eat(K::FromKw) {
+            return;
+        }
+    }
+    end(p);
+    if keyword(p, K::ToKw, clause) {
+        end(p);
+    }
+}
+
+/// MessageEvent (SysML 8.2.2.16): an event occurrence usage that is its OwnedReferenceSubsetting.
+fn message_event(p: &mut Parser, clause: &'static str) {
+    let m = p.start();
+    owned(p, K::OwnedReferenceSubsetting, true, clause);
+    m.complete(p, K::EventOccurrenceUsage);
 }
 
 /// BasicUsagePrefix (SysML 8.2.2.6.2): `RefPrefix 'ref'?`, where RefPrefix is `FeatureDirection?
