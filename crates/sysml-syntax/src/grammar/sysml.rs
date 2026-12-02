@@ -270,30 +270,13 @@ pub(super) fn member(p: &mut Parser, context: Context) {
     use Production as P;
     let after_entry = p.after_entry();
     p.set_after_entry(false);
-    // A `then` with no member after it: in an action body, ActionTargetSuccession's
-    // TargetSuccession (8.2.2.17.8); in a state body, an EntryTransitionMember after the entry
-    // action (8.2.2.18.1), or else a TargetTransitionUsage (8.2.2.18.3).
-    if p.at(K::ThenKw) && behavior_body(context) && at_target(p, 1) {
-        let m = p.start();
-        p.bump();
-        if context == Context::State && !after_entry {
-            transition_succession_after_then(p);
-            body(p, Context::Action, "SysML 8.2.2.18.3");
-            m.complete(p, K::TransitionUsage);
-        } else {
-            connector_end(p, "SysML 8.2.2.17.8");
-            if context == Context::State {
-                p.expect(K::Semicolon, "syntax::expected-token", "SysML 8.2.2.18.1");
-                p.set_after_entry(true);
-            } else {
-                body(p, Context::Type, "SysML 8.2.2.17.8");
-            }
-            m.complete(p, K::SuccessionAsUsage);
-        }
-        return;
-    }
+    // A `then` with no member after it, after its MemberPrefix: below.
+    let target = |p: &Parser, n: usize| {
+        p.peek(n) == K::ThenKw && behavior_body(context) && at_target(p, n + 1)
+    };
+    let skip = usize::from(p.at_any(VISIBILITY));
     // SourceSuccessionMember (8.2.2.9.3): `then` before an occurrence usage member.
-    let then = p.at(K::ThenKw);
+    let then = p.at(K::ThenKw) && !target(p, skip);
     if then {
         let s = p.start();
         if !definition_body(context) {
@@ -326,6 +309,28 @@ pub(super) fn member(p: &mut Parser, context: Context) {
             );
         }
         p.bump();
+    }
+    // ActionTargetSuccessionMember and EntryTransitionMember, `MemberPrefix` and a `then` with no
+    // member after it: in an action body, a TargetSuccession (8.2.2.17.8); in a state body, an
+    // EntryTransitionMember after the entry action (8.2.2.18.1), or else a TargetTransitionUsage
+    // (8.2.2.18.3).
+    if target(p, 0) {
+        p.bump();
+        if context == Context::State && !after_entry {
+            transition_succession_after_then(p);
+            body(p, Context::Action, "SysML 8.2.2.18.3");
+            m.complete(p, K::TransitionUsage);
+        } else {
+            connector_end(p, "SysML 8.2.2.17.8");
+            if context == Context::State {
+                p.expect(K::Semicolon, "syntax::expected-token", "SysML 8.2.2.18.1");
+                p.set_after_entry(true);
+            } else {
+                body(p, Context::Type, "SysML 8.2.2.17.8");
+            }
+            m.complete(p, K::SuccessionAsUsage);
+        }
+        return;
     }
     // VariantUsageMember (8.2.2.6.1): `MemberPrefix 'variant' VariantUsageElement`.
     let variant = p.at(K::VariantKw);
@@ -675,6 +680,7 @@ struct Prefixes {
 /// usage without a keyword too, as the standard libraries write them (ADR 0026). In an interface
 /// body, `end` and a usage without a keyword is a port usage, DefaultInterfaceEnd (8.2.2.14.1).
 fn usage(p: &mut Parser, m: Marker, context: Context) {
+    let start = p.position();
     let mut prefixes = Prefixes {
         end: p.at(K::EndKw),
         ..Prefixes::default()
@@ -696,8 +702,48 @@ fn usage(p: &mut Parser, m: Marker, context: Context) {
     }
     prefixes.extended = prefix_metadata_list(p);
     misplaced(p, "SysML 8.2.2.6.2");
+    let prefixed = p.position() != start;
     let token = p.current();
     let keyword = usage_kind(token);
+    // The places a usage cannot be, reported at its keyword.
+    match keyword {
+        Some((K::TransitionUsage, clause)) => {
+            if prefixed {
+                p.error(
+                    "syntax::misplaced-prefix",
+                    "a transition has no prefixes",
+                    Some(clause),
+                );
+            }
+            if context != Context::State {
+                p.error(
+                    "syntax::misplaced-member",
+                    "only a state body has transitions",
+                    Some("SysML 8.2.2.18.1"),
+                );
+            }
+        }
+        Some((kind, _)) if is_action_node(kind) && !behavior_body(context) => {
+            p.error(
+                "syntax::misplaced-member",
+                "only an action or state body has action nodes",
+                Some("SysML 8.2.2.17.1"),
+            );
+        }
+        // A GuardedSuccession (8.2.2.17.8): an `if` before the `then`.
+        Some((K::SuccessionAsUsage, _))
+            if context != Context::Action
+                && !p.nth_at(1, K::FlowKw)
+                && first_ahead(p, &[K::IfKw, K::ThenKw]) == Some(K::IfKw) =>
+        {
+            p.error(
+                "syntax::misplaced-member",
+                "only an action body has a guarded succession",
+                Some("SysML 8.2.2.17.1"),
+            );
+        }
+        _ => {}
+    }
     let (kind, clause) = match keyword {
         // SuccessionFlowUsage (8.2.2.16): `'succession' 'flow'`.
         Some(_) if token == K::SuccessionKw && p.nth_at(1, K::FlowKw) => {
@@ -743,13 +789,6 @@ fn usage(p: &mut Parser, m: Marker, context: Context) {
             Some(clause),
         );
     }
-    if is_action_node(kind) && !behavior_body(context) {
-        p.error(
-            "syntax::misplaced-member",
-            "only an action or state body has action nodes",
-            Some("SysML 8.2.2.17.1"),
-        );
-    }
     let kind = match kind {
         K::EventOccurrenceUsage => {
             if p.eat(K::OccurrenceKw) {
@@ -770,13 +809,6 @@ fn usage(p: &mut Parser, m: Marker, context: Context) {
         | K::FlowUsage
         | K::SuccessionFlowUsage => {
             let kind = connector_usage(p, token, kind, clause);
-            if kind == K::TransitionUsage && context != Context::Action {
-                p.error(
-                    "syntax::misplaced-member",
-                    "only an action body has a guarded succession",
-                    Some("SysML 8.2.2.17.1"),
-                );
-            }
             // InterfaceBody (8.2.2.14.1).
             let context = if kind == K::InterfaceUsage {
                 Context::Interface
@@ -855,18 +887,6 @@ fn usage(p: &mut Parser, m: Marker, context: Context) {
         }
         _ if is_action_node(kind) => action_node(p, token, clause),
         K::TransitionUsage => {
-            p.error(
-                "syntax::misplaced-prefix",
-                "a transition has no prefixes",
-                Some(clause),
-            );
-            if context != Context::State {
-                p.error(
-                    "syntax::misplaced-member",
-                    "only a state body has transitions",
-                    Some("SysML 8.2.2.18.1"),
-                );
-            }
             transition_rest(p);
             kind
         }
@@ -1119,15 +1139,16 @@ fn state_accept(p: &mut Parser, m: Marker) {
 /// (8.2.2.17.8). What follows the first end decides (ADR 0026). Only an action body has the
 /// initial node and guarded successions.
 fn first_member(p: &mut Parser, m: Marker, context: Context) {
-    p.bump();
-    let kind = first_part(p, true);
-    if kind != K::SuccessionAsUsage && context != Context::Action {
+    // Reported at `first`: the member is a succession only if a `then` comes before any `if`.
+    if context != Context::Action && first_ahead(p, &[K::IfKw, K::ThenKw]) != Some(K::ThenKw) {
         p.error(
             "syntax::misplaced-member",
             "only an action body has an initial node or a guarded succession",
             Some("SysML 8.2.2.17.1"),
         );
     }
+    p.bump();
+    let kind = first_part(p, true);
     if kind == K::InitialNodeMember {
         body(p, Context::Relationship, "SysML 8.2.2.17.1");
     } else {

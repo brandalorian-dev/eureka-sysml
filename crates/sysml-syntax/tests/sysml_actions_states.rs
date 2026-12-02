@@ -7,12 +7,21 @@ mod common;
 
 use common::{check_sysml, codes_in};
 use expect_test::expect;
-use sysml_syntax::Language;
+use sysml_syntax::{parse, Language};
 #[cfg(target_arch = "wasm32")]
 use wasm_bindgen_test::wasm_bindgen_test as test;
 
 fn codes(text: &str) -> Vec<&'static str> {
     codes_in(Language::SysML, text)
+}
+
+/// The code of each diagnostic and the text it points at.
+fn at(text: &str) -> Vec<(&'static str, String)> {
+    parse(Language::SysML, text)
+        .diagnostics()
+        .iter()
+        .map(|d| (d.code, text[d.range].to_string()))
+        .collect()
 }
 
 // SysML 8.2.2.17.1 and 8.2.2.17.2: action definitions and usages.
@@ -716,6 +725,36 @@ fn the_initial_node_and_successions() {
             "{text}"
         );
     }
+}
+
+#[test]
+fn a_target_succession_has_a_member_prefix() {
+    // ActionTargetSuccessionMember and EntryTransitionMember are `MemberPrefix …` (8.2.2.17.1,
+    // 8.2.2.18.1).
+    assert!(codes("action def A { action a; private then b; }").is_empty());
+    assert!(codes("state def S { entry; private then off; state off; }").is_empty());
+}
+
+#[test]
+fn misplaced_successions_and_transitions_are_reported_at_their_keyword() {
+    assert_eq!(
+        at("package P { first x; }"),
+        [("syntax::misplaced-member", "first".to_string())]
+    );
+    assert_eq!(
+        at("part def P { succession s first a if g then b; }"),
+        [("syntax::misplaced-member", "succession".to_string())]
+    );
+    assert_eq!(
+        at("part def P { abstract transition a then b; }"),
+        [
+            ("syntax::misplaced-member", "transition".to_string()),
+            ("syntax::misplaced-prefix", "transition".to_string())
+        ]
+    );
+    // A transition without a prefix, wherever it is, is not said to have one.
+    assert!(!codes("part p { @M { transition t first a then b; } }")
+        .contains(&"syntax::misplaced-prefix"));
 }
 
 #[test]
