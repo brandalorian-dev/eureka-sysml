@@ -552,27 +552,54 @@ pub(super) fn flow_end(p: &mut Parser, clause: &'static str) {
 /// | OwnedFeatureTyping OwnedMultiplicity? | OwnedMultiplicity OwnedFeatureTyping?
 /// ```
 ///
-/// A name followed by a specialization or a value is the payload's identification; otherwise it
-/// is the payload's type.
+/// A name followed by a specialization or a value, or by a multiplicity and a specialization, is
+/// the payload's identification; otherwise it is the payload's type.
 pub(super) fn payload_feature(p: &mut Parser) {
     let m = p.start();
+    let specializes = |n: usize| {
+        at_typed_by(p, n)
+            || matches!(
+                p.nth(n),
+                K::ColonGt
+                    | K::SubsetsKw
+                    | K::ColonColonGt
+                    | K::ReferencesKw
+                    | K::FatArrow
+                    | K::CrossesKw
+                    | K::ColonGtGt
+                    | K::RedefinesKw
+            )
+    };
+    // `name [m] ordered? nonunique? : T`: PayloadFeatureSpecializationPart's `MultiplicityPart
+    // FeatureSpecialization+`, where the name is an Identification, not the type of `T [m]`.
+    let after_multiplicity = || {
+        let mut depth = 0u32;
+        let mut n = 1;
+        loop {
+            match p.nth(n) {
+                K::LBracket => depth += 1,
+                K::RBracket => {
+                    depth -= 1;
+                    if depth == 0 {
+                        break;
+                    }
+                }
+                K::Eof | K::Semicolon | K::LBrace | K::RBrace => return n,
+                _ => {}
+            }
+            n += 1;
+        }
+        n += 1;
+        while matches!(p.nth(n), K::OrderedKw | K::NonuniqueKw) {
+            n += 1;
+        }
+        n
+    };
     let identified = p.at(K::Lt)
         || (is_name(p.current())
-            && (at_typed_by(p, 1)
-                || matches!(
-                    p.nth(1),
-                    K::ColonGt
-                        | K::SubsetsKw
-                        | K::ColonColonGt
-                        | K::ReferencesKw
-                        | K::FatArrow
-                        | K::CrossesKw
-                        | K::ColonGtGt
-                        | K::RedefinesKw
-                        | K::Eq
-                        | K::ColonEq
-                        | K::DefaultKw
-                )));
+            && (specializes(1)
+                || matches!(p.nth(1), K::Eq | K::ColonEq | K::DefaultKw)
+                || (p.nth_at(1, K::LBracket) && specializes(after_multiplicity()))));
     if identified {
         identification(p);
         feature_specialization_part(p);

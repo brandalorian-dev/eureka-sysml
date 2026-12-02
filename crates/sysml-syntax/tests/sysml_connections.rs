@@ -273,6 +273,11 @@ fn only_occurrence_usages_are_individual_and_follow_then() {
     assert!(
         codes("part def P { individual connection c; then interface i; then flow f; }").is_empty()
     );
+    // `succession flow` is a SuccessionFlowUsage, an occurrence usage (8.2.2.16).
+    assert!(codes("part def P { part a; then succession flow f from a.x to b.y; }").is_empty());
+    // In an interface body, a DefaultInterfaceEnd is an InterfaceOccurrenceUsageMember, which a
+    // SourceSuccessionMember may precede (8.2.2.14.1).
+    assert!(codes("interface def I { end x : P; then end y : P; }").is_empty());
     assert_eq!(
         codes("individual bind a = b;"),
         ["syntax::misplaced-prefix"]
@@ -359,6 +364,35 @@ fn an_interface_body_has_no_usage_without_a_keyword_or_end() {
         ["syntax::misplaced-member"]
     );
     assert!(codes("interface def I { ref x : T; attribute a; }").is_empty());
+    // Nor an ExtendedUsage.
+    assert_eq!(
+        codes("interface def I { #m x : P; }"),
+        ["syntax::misplaced-member"]
+    );
+    // `end` with a cross feature and `ref` is a ReferenceUsage, which an interface body has
+    // (8.2.2.6.3): the cross feature reading holds there too.
+    check_sysml(
+        "interface def I { end x : P ref y; }",
+        expect![[r#"
+        InterfaceDefinition
+          "interface"
+          "def"
+          Identification "I"
+          Body
+            "{"
+            ReferenceUsage
+              "end"
+              CrossFeature
+                Identification "x"
+                ":"
+                OwnedFeatureTyping
+                  QualifiedName "P"
+              "ref"
+              Identification "y"
+              Body ";"
+            "}"
+    "#]],
+    );
     // Outside an interface body, `end x` stays a reference usage (ADR 0026).
     assert!(codes("connection def C { end x : T; y : T; }").is_empty());
 }
@@ -719,6 +753,38 @@ fn messages() {
     );
     assert!(
         codes("abstract message messages : Message[0..*] nonunique :> transfers { }").is_empty()
+    );
+    // PayloadFeatureSpecializationPart's `MultiplicityPart FeatureSpecialization+`: a name, a
+    // multiplicity and a typing, against a type and a multiplicity (8.2.2.16).
+    check_sysml(
+        "flow of x [1] ordered : T; flow of T [1];",
+        expect![[r#"
+            FlowUsage
+              "flow"
+              "of"
+              PayloadFeature
+                Identification "x"
+                MultiplicityBounds
+                  "["
+                  LiteralInteger "1"
+                  "]"
+                "ordered"
+                ":"
+                OwnedFeatureTyping
+                  QualifiedName "T"
+              Body ";"
+            FlowUsage
+              "flow"
+              "of"
+              PayloadFeature
+                OwnedFeatureTyping
+                  QualifiedName "T"
+                MultiplicityBounds
+                  "["
+                  LiteralInteger "1"
+                  "]"
+              Body ";"
+        "#]],
     );
 }
 

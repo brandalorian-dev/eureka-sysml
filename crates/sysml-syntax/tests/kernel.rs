@@ -996,6 +996,15 @@ fn an_expression_is_expected() {
 // KerML 8.2.5.9.2: flows.
 
 #[test]
+fn a_payload_with_a_multiplicity_before_its_specialization() {
+    // PayloadFeatureSpecializationPart (8.2.5.9.2): `MultiplicityPart FeatureSpecialization+`,
+    // where the name is the payload's Identification, against `T [m]`, a type and a multiplicity.
+    assert!(codes("flow of x [1] : T from a.x to b.y;").is_empty());
+    assert!(codes("flow of x [0..*] nonunique :> y from a.x to b.y;").is_empty());
+    assert!(codes("flow of T [1] from a.x to b.y;").is_empty());
+}
+
+#[test]
 fn flow_forms() {
     check(
         "flow f of p : P from a.x to b.y; flow a.x to b.y; flow of Integer from a to b; \
