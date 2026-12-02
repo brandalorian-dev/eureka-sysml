@@ -443,7 +443,13 @@ impl Lowerer<'_> {
                     self.expression(m, &e);
                 }
             }
-            _ if self.sysml && sysml::is_member(kind) => self.sysml_member(owner, n, ctx),
+            _ if self.sysml && sysml::is_member(kind) => {
+                if ctx == Context::Relationship {
+                    self.sysml_relationship_owned_element(owner, n);
+                } else {
+                    self.sysml_member(owner, n, ctx);
+                }
+            }
             _ if element_metaclass(kind).is_some() => {
                 if ctx == Context::Relationship {
                     // RelationshipOwnedElement (KerML 8.2.3.1): an owned related element, or an
@@ -528,6 +534,13 @@ impl Lowerer<'_> {
     /// Import (KerML 8.2.3.4.2): a MembershipImport, a NamespaceImport, or a NamespaceImport of a
     /// FilterPackage when filter conditions follow.
     fn import(&mut self, owner: ElementIx, n: &SyntaxNode) {
+        self.import_like(owner, n, false);
+    }
+
+    /// An Import (KerML 8.2.3.4.2), or with `expose` an Expose (SysML 8.2.2.26.2), whose
+    /// MembershipExpose and NamespaceExpose have the forms of MembershipImport and
+    /// NamespaceImport. A FilterPackage's own import is an Import in both.
+    pub(super) fn import_like(&mut self, owner: ElementIx, n: &SyntaxNode, expose: bool) {
         let namespace = tokens(n).any(|t| t.kind() == K::Star);
         let declaration = if namespace {
             M::NamespaceImport
@@ -537,14 +550,21 @@ impl Lowerer<'_> {
         let filters: Vec<SyntaxNode> = nodes(n)
             .filter(|c| c.kind() == K::FilterPackageMember)
             .collect();
-        let outer = if filters.is_empty() {
-            declaration
-        } else {
-            M::NamespaceImport
+        let outer = match (expose, filters.is_empty()) {
+            (false, true) => declaration,
+            (false, false) => M::NamespaceImport,
+            (true, true) if !namespace => M::MembershipExpose,
+            (true, _) => M::NamespaceExpose,
         };
         let i = self.rel(owner, outer, n);
         self.visibility(i, n);
-        if has(n, K::AllKw) {
+        if expose {
+            // An Expose always has protected visibility and imports all elements (SysML
+            // 8.3.26.2, validateExposeVisibility, validateExposeIsImportAll).
+            self.g
+                .set(i, Attr::Visibility, Value::Enumeration("protected"));
+            self.set_bool(i, Attr::IsImportAll, true);
+        } else if has(n, K::AllKw) {
             self.set_bool(i, Attr::IsImportAll, true);
         }
         let inner = if filters.is_empty() {
@@ -684,7 +704,9 @@ impl Lowerer<'_> {
                     }
                     K::ConjugatedPortTyping => {
                         // ConjugatedPortTyping (SysML 8.2.2.12): `'~' originalPortDefinition =
-                        // ~[QualifiedName]`, which resolution reads as the conjugate (Note 2).
+                        // ~[QualifiedName]`. The name is stored as the conjugatedPortDefinition,
+                        // and resolves to the conjugate of the port definition it names (Note 2;
+                        // `resolve::resolve_end`).
                         let r = self.rel(e, M::ConjugatedPortTyping, &c);
                         self.g.add_source(r, Endpoint::Element(e));
                         if let Some(end) = self.reference_in(r, &c) {

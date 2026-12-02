@@ -1303,6 +1303,13 @@ pub fn resolve_end(
     let ctx = context(g, rel.file, rel.ix())?;
     let segments: Vec<&str> = name.segments.iter().map(|s| &**s).collect();
     let entry = resolve_qualified(db, project, ctx, name.global, &segments)?;
+    // SysML 8.2.2.12, Note 2: the name of a ConjugatedPortTyping names a port definition, and
+    // resolves to its conjugate, the ConjugatedPortDefinition that it owns (Note 1).
+    let entry = if slot == Slot::Target && g.metaclass(rel.ix()) == M::ConjugatedPortTyping {
+        conjugate(db, project, &entry)?
+    } else {
+        entry
+    };
     // KerML 8.2.3.5.1: "if the resulting Element does not have the proper type for its context,
     // then the qualified name has no resolution". The proper type is the metaclass of the
     // stored attribute the end is a view of: a Membership for a MembershipImport, whose
@@ -1335,6 +1342,32 @@ pub fn resolve_end(
         Some(m) if !m.specializes(expected) => None,
         _ => Some(entry),
     }
+}
+
+/// The entry of the ConjugatedPortDefinition owned by the port definition `entry` names
+/// (SysML 8.2.2.12, Notes 1 and 2); `None` if it names no port definition.
+fn conjugate(db: &dyn salsa::Database, project: Project, entry: &Entry) -> Option<Entry> {
+    let port = member_element(db, project, entry)?;
+    let l = structure(db, port.file);
+    let g = l.graph();
+    if !g.metaclass(port.ix()).specializes(M::PortDefinition) {
+        return None;
+    }
+    let global = |e: ElementIx| Global {
+        file: port.file,
+        index: e.index() as u32,
+    };
+    g.owned_relationships(port.ix()).iter().find_map(|&r| {
+        let e = *g.owned_related_elements(r).first()?;
+        (g.metaclass(e) == M::ConjugatedPortDefinition).then(|| Entry {
+            name: None,
+            short_name: None,
+            membership: global(r),
+            owned_element: Some(global(e)),
+            visibility: entry.visibility,
+            hidden: false,
+        })
+    })
 }
 
 fn no_resolution(
