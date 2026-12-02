@@ -250,6 +250,10 @@ impl Lowerer<'_> {
         {
             self.set_bool(e, Attr::IsComposite, true);
         }
+        if has(n, K::MessageKw) {
+            // Message : FlowUsage = … { isAbstract = true } (SysML 8.2.2.16).
+            self.set_bool(e, Attr::IsAbstract, true);
+        }
         if m == M::PortDefinition {
             self.conjugated_port_definition(e, n);
         }

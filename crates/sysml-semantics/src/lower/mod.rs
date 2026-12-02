@@ -771,6 +771,15 @@ impl Lowerer<'_> {
                         let r = self.rel(e, M::EndFeatureMembership, &c);
                         self.flow_end(r, &c);
                     }
+                    K::EventOccurrenceUsage if m.specializes(M::FlowUsage) => {
+                        // MessageEventMember : ParameterMembership, MessageEvent :
+                        // EventOccurrenceUsage = OwnedReferenceSubsetting (SysML 8.2.2.16): an
+                        // input parameter (KerML 8.3.4.6.4; ADR 0027, 2).
+                        let r = self.rel(e, M::ParameterMembership, &c);
+                        let ev = self.related(r, M::EventOccurrenceUsage, &c);
+                        self.declaration(ev, &c, Context::Type);
+                        self.g.set(ev, Attr::Direction, Value::Enumeration("in"));
+                    }
                     K::PayloadFeature => {
                         // PayloadFeatureMember : FeatureMembership (KerML 8.2.5.9.2)
                         let r = self.rel(e, M::FeatureMembership, &c);
