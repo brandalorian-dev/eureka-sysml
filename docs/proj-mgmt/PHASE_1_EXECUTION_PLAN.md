@@ -1,6 +1,6 @@
 # Eureka SysML: Phase 1 execution plan
 
-Status: Draft v1.28 · 2026-12-01 · Covers PROJECT_PLAN v0.7 §6, Phases 1a and 1b (Release 0.1 "Language")
+Status: Draft v1.29 · 2026-12-02 · Covers PROJECT_PLAN v0.7 §6, Phases 1a and 1b (Release 0.1 "Language")
 
 This plan breaks Phase 1 into ordered steps, each small enough for one or a few pull requests. PROJECT_PLAN.md remains the source of truth for scope, architecture and budgets. Where this plan finds something the project plan does not settle, it is listed under [decisions](#24-decisions-and-their-recommended-defaults), and settled by the [decision methodology](#25-decision-methodology): each recommended default is evaluated during the step that first depends on it.
 
@@ -34,6 +34,7 @@ Change history:
 - v1.26: step 1b.1's second PR, 8.2.2.13–8.2.2.16: connections, bindings and successions as usages, interfaces, allocations and flows. 28 of the 58 SysML library files parse with zero diagnostics, and no line of the corpus with one of these usages has a diagnostic.
 - v1.27: step 1b.1's third PR, 8.2.2.17–8.2.2.18: actions (control nodes, send and accept, assignment, terminate, structured control, successions) and states (entry, do and exit actions, transitions). 31 of the 58 SysML library files parse with zero diagnostics. ADR 0026 gains readings 3–7.
 - v1.28: step 1b.1 done: the fourth PR adds 8.2.2.19–8.2.2.27 (calculations, constraints, requirements and concerns, cases, views, viewpoints and renderings). All 58 SysML library files, SimpleVehicleModel and the 1k and 50k-element synthetic models parse with zero diagnostics and round-trip; the 702 SysML snippets have their expectations (323 valid, 367 fragments, 12 invalid). ADR 0026 gains readings 8–11.
+- v1.29: step 1b.2 in progress, in four PRs by clause group as step 1b.1 was. The first maps 8.2.2.1–8.2.2.12 and the metadata of 8.2.2.27, with the SysML stored attributes generated from `SysML.xmi`: 56 of the 58 SysML library files lower to the pilot's abstract syntax, element by element, and every SysML source of the corpus lowers without errors. ADR 0027 records the readings.
 
 ## 1. Executive summary
 
@@ -417,6 +418,8 @@ Each step below gives its goal, the spec clauses, what it delivers, the tests to
 - **Recalibrated (1a.12):** 1.5–2.5 calendar days
 
 #### 1b.2 SysML abstract syntax mapping
+- **Status:** in progress, in four PRs by clause group, as step 1b.1 was.
+  - **First PR:** 8.2.2.1–8.2.2.12 and the metadata of 8.2.2.27 (`crates/sysml-semantics/tests/lower_sysml_structure.rs`). `sysml-model` generates the stored attributes of the SysML metaclasses from `SysML.xmi` (ADR 0017's check). The oracle test compares the 58 SysML library files with the pilot's `.sysmlx`: 56 match element by element, apart from the differences ADR 0027 records; `Actions.sysml` and `Views.sysml` wait on the third and fourth PRs. Every SysML source of the corpus and every valid SysML snippet lowers without errors (`tests/lower_sysml_corpus.rs`).
 - **Goal:** lower SysML trees to the 93 SysML metaclasses.
 - **Clauses:** SysML 8.3.2–8.3.27, and the mapping notes in 8.2.2.
 - **Tests first:** the elements expected for each production, and per-metaclass element counts for the SysML libraries and SimpleVehicleModel, as reviewed snapshots.

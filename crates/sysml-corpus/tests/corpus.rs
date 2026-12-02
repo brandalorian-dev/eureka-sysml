@@ -353,3 +353,39 @@ fn sources_are_unique_text() {
         );
     }
 }
+
+#[test]
+fn every_library_source_has_its_xmi_oracle() {
+    // ADR 0009: the pilot's XMI serialization of every library file, as `kerml_library_xmi` and
+    // `sysml_library_xmi` name it, is a file of the lock (`.kermlx` and `.sysmlx`).
+    let lock: serde_json::Value = serde_json::from_str(sysml_corpus::LOCK).unwrap();
+    let locked: BTreeSet<&str> = lock["files"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|f| f["path"].as_str())
+        .collect();
+    let mut counts = (0, 0);
+    for s in corpus().sources() {
+        if s.id.starts_with("informative/") {
+            continue;
+        }
+        let xmi = match s.language {
+            Language::KerML => {
+                counts.0 += 1;
+                assert_eq!(sysml_corpus::sysml_library_xmi(&s.id), None, "{}", s.id);
+                sysml_corpus::kerml_library_xmi(&s.id)
+            }
+            Language::SysML => {
+                counts.1 += 1;
+                sysml_corpus::sysml_library_xmi(&s.id).unwrap()
+            }
+        };
+        assert!(locked.contains(xmi.as_str()), "{}: {xmi}", s.id);
+    }
+    assert_eq!(counts, (36, 58));
+    assert_eq!(
+        sysml_corpus::sysml_library_xmi("SysML Quantities and Units Library/ISQ.sysml").unwrap(),
+        "SysML-v2-Release/2025-02/sysml.library.xmi/Domain Libraries/Quantities and Units/ISQ.sysmlx"
+    );
+}

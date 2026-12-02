@@ -69,3 +69,4 @@ Adopt option A, as follows.
 - UUID lookups are needed only at the API boundary, and their hashing resists flooding; inside the graph, references are indices.
 - `KerML.xmi` becomes an input of the build, besides `SysML.json`. It is already pinned in `specs.lock.json`.
 - The SysML metaclasses (`SysML.xmi`) get the same treatment when the SysML productions are lowered, in Phase 1b. The analysis there must confirm that their stored attributes reduce to the same core.
+  *Confirmed in step 1b.2:* 21 of the 218 SysML attributes are stored. Their only references, `PortConjugation::originalPortDefinition` and `ConjugatedPortTyping::conjugatedPortDefinition`, redefine `target` (through `originalType` and `type`), and `reqId` redefines `declaredShortName`; the rest are values. `build.rs` reads `SysML.xmi` with `KerML.xmi`, and fails on any stored reference outside the core.

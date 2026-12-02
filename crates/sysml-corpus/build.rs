@@ -48,7 +48,8 @@ fn main() {
             let path = entry["path"].as_str().unwrap_or_default();
             if !(files::is_corpus_file(path)
                 || EXTRA.contains(&path)
-                || files::is_kerml_library_xmi(path))
+                || files::is_kerml_library_xmi(path)
+                || files::is_sysml_library_xmi(path))
             {
                 continue;
             }

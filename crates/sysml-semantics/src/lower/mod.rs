@@ -11,8 +11,10 @@
 use sysml_model::{
     Attr, ElementIx, Endpoint, FileId, Graph, Metaclass as M, QualifiedName, Slot, Span, Value,
 };
-use sysml_syntax::{Diagnostic, SyntaxElement, SyntaxKind as K, SyntaxNode, SyntaxToken};
+use sysml_syntax::{Diagnostic, Language, SyntaxElement, SyntaxKind as K, SyntaxNode, SyntaxToken};
 use uuid::Uuid;
+
+mod sysml;
 
 /// The elements lowered from one file. The library snapshot holds it without its diagnostics,
 /// which a library has none of (ADR 0024).
@@ -27,17 +29,23 @@ pub struct Lowered {
     pub diagnostics: Vec<Diagnostic>,
 }
 
-/// Lower the tree of one file. `ids` gives the `DataIdentity` id of each new element, in creation
+/// Lower the tree of one file, written in `language`. `ids` gives the `DataIdentity` id of each new element, in creation
 /// order (ADR 0017): random v4 ids for user models, v5 ids for the libraries (step 1a.11).
 ///
 /// # Panics
 ///
 /// If `ids` gives the same id twice: a graph has one element per id. An id source must give a new
 /// id on every call.
-pub fn lower(file: FileId, root: &SyntaxNode, ids: &mut dyn FnMut() -> Uuid) -> Lowered {
+pub fn lower(
+    file: FileId,
+    language: Language,
+    root: &SyntaxNode,
+    ids: &mut dyn FnMut() -> Uuid,
+) -> Lowered {
     let mut l = Lowerer {
         g: Graph::new(),
         file,
+        sysml: language == Language::SysML,
         ids,
         diagnostics: Vec::new(),
     };
@@ -64,11 +72,15 @@ enum Context {
     Metadata,
     /// A relationship body: owned related elements and annotations (KerML 8.2.3.1).
     Relationship,
+    /// An enumeration body: its values are VariantMemberships (SysML 8.2.2.8).
+    Enumeration,
 }
 
 struct Lowerer<'a> {
     g: Graph,
     file: FileId,
+    /// Whether the file is SysML (SysML 8.2.2), whose elements are definitions and usages.
+    sysml: bool,
     ids: &'a mut dyn FnMut() -> Uuid,
     diagnostics: Vec<Diagnostic>,
 }
@@ -431,12 +443,16 @@ impl Lowerer<'_> {
                     self.expression(m, &e);
                 }
             }
+            _ if self.sysml && sysml::is_member(kind) => self.sysml_member(owner, n, ctx),
             _ if element_metaclass(kind).is_some() => {
                 if ctx == Context::Relationship {
                     // RelationshipOwnedElement (KerML 8.2.3.1): an owned related element, or an
                     // annotating element through an OwnedAnnotation.
                     if is_annotating(kind) {
+                        // Its owningAnnotatedElement, the relationship, is its annotatedElement
+                        // (KerML 8.3.2.3.3), which is stored and required.
                         let a = self.rel(owner, M::Annotation, n);
+                        self.g.add_target(a, Endpoint::Element(owner));
                         self.lower_element(a, n, ctx);
                     } else {
                         self.lower_element(owner, n, ctx);
@@ -463,7 +479,7 @@ impl Lowerer<'_> {
                     && self.g.values(e, Attr::Direction).next().is_none()
                 {
                     // The parameter of a ReturnParameterMembership has direction `out`
-                    // (KerML 8.3.4.7.4, validateParameterMembershipParameterDirection).
+                    // (KerML 8.3.4.7.8, validateParameterMembershipParameterDirection).
                     self.g.set(e, Attr::Direction, Value::Enumeration("out"));
                 }
             }
@@ -472,7 +488,7 @@ impl Lowerer<'_> {
     }
 
     /// MemberPrefix (KerML 8.2.3.4.1): `visibility = VisibilityIndicator`.
-    fn visibility(&mut self, membership: ElementIx, n: &SyntaxNode) {
+    pub(super) fn visibility(&mut self, membership: ElementIx, n: &SyntaxNode) {
         let v = tokens(n).find_map(|t| match t.kind() {
             K::PublicKw => Some("public"),
             K::PrivateKw => Some("private"),
@@ -631,14 +647,49 @@ impl Lowerer<'_> {
                     // Invariant: `( 'true' | isNegated ?= 'false' )` (KerML 8.2.5.7.4)
                     K::FalseKw if m == M::Invariant => self.set_bool(e, Attr::IsNegated, true),
                     K::ChainsKw => chains = true,
+                    // SysML 8.2.2.6: the prefixes of definitions and usages.
+                    K::VariationKw => self.set_bool(e, Attr::IsVariation, true),
+                    K::ConstantKw => self.set_bool(e, Attr::IsConstant, true),
+                    K::IndividualKw => {
+                        self.set_bool(e, Attr::IsIndividual, true);
+                        // OccurrenceDefinitionPrefix (SysML 8.2.2.9.1): `isIndividual ?=
+                        // 'individual' ownedRelationship += EmptyMultiplicityMember`; the
+                        // IndividualDefinition `individual def` has it after its body instead.
+                        if m.specializes(M::OccurrenceDefinition)
+                            && !(n.kind() == K::OccurrenceDefinition && !has(n, K::OccurrenceKw))
+                        {
+                            self.empty_multiplicity(e, n);
+                        }
+                    }
+                    // `portionKind = PortionKind { isPortion = true }` (SysML 8.2.2.9.2)
+                    K::SnapshotKw | K::TimesliceKw => {
+                        let kind = if t.kind() == K::SnapshotKw {
+                            "snapshot"
+                        } else {
+                            "timeslice"
+                        };
+                        self.g.set(e, Attr::PortionKind, Value::Enumeration(kind));
+                        self.set_bool(e, Attr::IsPortion, true);
+                    }
+                    // `isParallel ?= 'parallel'` (SysML 8.2.2.18.1)
+                    K::ParallelKw => self.set_bool(e, Attr::IsParallel, true),
                     _ => {}
                 },
                 SyntaxElement::Node(c) => match c.kind() {
                     K::Identification => self.identification(e, &c),
                     K::PrefixMetadata => {
-                        // PrefixMetadataMember : OwningMembership (KerML 8.2.5.12)
+                        // PrefixMetadataMember : OwningMembership (KerML 8.2.5.12, SysML 8.2.2.27)
                         let r = self.rel(e, M::OwningMembership, &c);
                         self.prefix_metadata(r, &c);
+                    }
+                    K::ConjugatedPortTyping => {
+                        // ConjugatedPortTyping (SysML 8.2.2.12): `'~' originalPortDefinition =
+                        // ~[QualifiedName]`, which resolution reads as the conjugate (Note 2).
+                        let r = self.rel(e, M::ConjugatedPortTyping, &c);
+                        self.g.add_source(r, Endpoint::Element(e));
+                        if let Some(end) = self.reference_in(r, &c) {
+                            self.g.add_target(r, end);
+                        }
                     }
                     K::MultiplicityBounds => {
                         // OwnedMultiplicity : OwningMembership (KerML 8.2.5.11)
@@ -651,9 +702,15 @@ impl Lowerer<'_> {
                         }
                     }
                     K::CrossFeature => {
-                        // OwnedCrossFeatureMember : OwningMembership (KerML 8.2.4.3.1)
+                        // OwnedCrossFeatureMember : OwningMembership (KerML 8.2.4.3.1); in SysML
+                        // the OwnedCrossFeature is a ReferenceUsage (SysML 8.2.2.6.2).
                         let r = self.rel(e, M::OwningMembership, &c);
-                        let cross = self.related(r, M::Feature, &c);
+                        let m = if self.sysml {
+                            M::ReferenceUsage
+                        } else {
+                            M::Feature
+                        };
+                        let cross = self.related(r, m, &c);
                         self.declaration(cross, &c, Context::Type);
                     }
                     K::QualifiedName | K::FeatureChain if chains => {
@@ -676,9 +733,16 @@ impl Lowerer<'_> {
                         }
                     }
                     K::ConnectorEnd => {
-                        // ConnectorEndMember : EndFeatureMembership (KerML 8.2.5.5.1)
+                        // ConnectorEndMember : EndFeatureMembership (KerML 8.2.5.5.1). In SysML
+                        // the end is a ReferenceUsage (ConnectorEnd, SysML 8.2.2.13.1), and of an
+                        // interface a PortUsage (InterfaceEnd, SysML 8.2.2.14.2).
                         let r = self.rel(e, M::EndFeatureMembership, &c);
-                        self.connector_end(r, &c);
+                        let end = match m {
+                            _ if !self.sysml => M::Feature,
+                            M::InterfaceUsage => M::PortUsage,
+                            _ => M::ReferenceUsage,
+                        };
+                        self.connector_end(r, &c, end);
                     }
                     K::FlowEnd => {
                         // FlowEndMember : EndFeatureMembership (KerML 8.2.5.9.2)
@@ -723,9 +787,15 @@ impl Lowerer<'_> {
         }
     }
 
-    /// PrefixMetadataFeature : MetadataFeature = OwnedFeatureTyping (KerML 8.2.5.12).
+    /// PrefixMetadataFeature : MetadataFeature = OwnedFeatureTyping (KerML 8.2.5.12); in SysML,
+    /// PrefixMetadataUsage : MetadataUsage (SysML 8.2.2.27).
     fn prefix_metadata(&mut self, rel: ElementIx, n: &SyntaxNode) {
-        let mf = self.related(rel, M::MetadataFeature, n);
+        let m = if self.sysml {
+            M::MetadataUsage
+        } else {
+            M::MetadataFeature
+        };
+        let mf = self.related(rel, m, n);
         let t = self.rel(mf, M::FeatureTyping, n);
         self.g.add_source(t, Endpoint::Element(mf));
         if let Some(end) = self.reference_in(t, n) {
@@ -758,8 +828,8 @@ impl Lowerer<'_> {
     /// ConnectorEnd : Feature (KerML 8.2.5.5.1): its cross multiplicity, its name before
     /// `references`, and its OwnedReferenceSubsetting. EndFeatureMembership requires `isEnd`
     /// (KerML 8.3.3.3.3, validateEndFeatureMembershipIsEnd).
-    fn connector_end(&mut self, rel: ElementIx, n: &SyntaxNode) {
-        let end = self.related(rel, M::Feature, n);
+    fn connector_end(&mut self, rel: ElementIx, n: &SyntaxNode, m: M) {
+        let end = self.related(rel, m, n);
         self.set_bool(end, Attr::IsEnd, true);
         for c in n.children_with_tokens() {
             match c {
@@ -821,10 +891,16 @@ impl Lowerer<'_> {
             };
             self.g.add_target(r, target);
         }
-        // FlowFeatureMember : FeatureMembership, FlowFeature : Feature = FlowFeatureRedefinition
+        // FlowFeatureMember : FeatureMembership, FlowFeature : Feature = FlowFeatureRedefinition;
+        // in SysML, FlowFeature : ReferenceUsage (SysML 8.2.2.16).
         let last = names.last().unwrap();
         let r = self.rel(end, M::FeatureMembership, last);
-        let flow_feature = self.related(r, M::Feature, last);
+        let m = if self.sysml {
+            M::ReferenceUsage
+        } else {
+            M::Feature
+        };
+        let flow_feature = self.related(r, m, last);
         let redef = self.rel(flow_feature, M::Redefinition, last);
         self.g.add_source(redef, Endpoint::Element(flow_feature));
         let t = self.name(last);
@@ -876,8 +952,10 @@ impl Lowerer<'_> {
                 SyntaxElement::Node(c) => match c.kind() {
                     K::Identification => self.identification(e, &c),
                     K::PrefixMetadata => {
-                        // PrefixMetadataAnnotation : Annotation (KerML 8.2.5.12)
+                        // PrefixMetadataAnnotation : Annotation (KerML 8.2.5.12), annotating its
+                        // owner (owningAnnotatedElement, KerML 8.3.2.3.3).
                         let r = self.rel(e, M::Annotation, &c);
+                        self.g.add_target(r, Endpoint::Element(e));
                         self.prefix_metadata(r, &c);
                     }
                     K::QualifiedName | K::FeatureChain => {
@@ -900,7 +978,7 @@ impl Lowerer<'_> {
     // ---- expressions (KerML 8.2.5.8) ----
 
     /// EmptyResultMember : ReturnParameterMembership (KerML 8.2.5.8.1): an empty Feature, whose
-    /// direction a ReturnParameterMembership requires to be `out` (KerML 8.3.4.7.4).
+    /// direction a ReturnParameterMembership requires to be `out` (KerML 8.3.4.7.8).
     fn empty_result(&mut self, e: ElementIx, n: &SyntaxNode) {
         let r = self.rel(e, M::ReturnParameterMembership, n);
         let f = self.related(r, M::Feature, n);
@@ -1324,12 +1402,14 @@ impl Lowerer<'_> {
     }
 
     /// ArgumentList (KerML 8.2.5.8.3): positional ArgumentMembers, or NamedArgumentMembers, each a
-    /// FeatureMembership of a Feature with a ParameterRedefinition and an ArgumentValue.
+    /// Feature with a ParameterRedefinition and an ArgumentValue. The grammar writes
+    /// NamedArgumentMember `: FeatureMembership`, but as for ArgumentMember its feature is an input
+    /// parameter bound to the argument by a FeatureValue (KerML 8.4.4.9.5): a ParameterMembership,
+    /// direction `in` (8.3.4.6.4), as the pilot builds it (ADR 0027).
     fn arguments(&mut self, e: ElementIx, args: &SyntaxNode) {
         for a in nodes(args) {
             if a.kind() == K::NamedArgument {
-                let r = self.rel(e, M::FeatureMembership, &a);
-                let f = self.related(r, M::Feature, &a);
+                let f = self.parameter(e, &a);
                 if let Some(qn) = child(&a, K::QualifiedName) {
                     let redef = self.rel(f, M::Redefinition, &qn);
                     self.g.add_source(redef, Endpoint::Element(f));

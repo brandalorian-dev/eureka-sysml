@@ -15,7 +15,7 @@ In some places a production cannot be applied as written, or the pilot does some
 ### Values the constraints fix
 
 The lowering sets the stored values that a validation constraint requires, since a model without them is invalid:
-- **Parameter directions.** The feature of a ParameterMembership has direction `in`, and that of a ReturnParameterMembership has `out` (KerML 8.3.4.6.4, `validateParameterMembershipParameterDirection`, and 8.3.4.7.4). This applies to arguments, empty results and `return` features without a written direction.
+- **Parameter directions.** The feature of a ParameterMembership has direction `in`, and that of a ReturnParameterMembership has `out` (KerML 8.3.4.6.4, `validateParameterMembershipParameterDirection`, and 8.3.4.7.8). This applies to arguments, empty results and `return` features without a written direction.
 - **Ends.** The feature of an EndFeatureMembership (a connector or flow end) has `isEnd` set (KerML 8.3.3.3.3, `validateEndFeatureMembershipIsEnd`).
 - **The source of an owned relationship** is its owner when the metaclass stores its source end: `specific`, `typedFeature`, `subsettingFeature`, `redefiningFeature`, `conjugatedType`, `typeDisjoined`, `featureInverted` and `featureOfType`. When the source end is derived, it is not set. That covers `ReferenceSubsetting::referencingFeature`, `Unioning::typeUnioned` and `FeatureChaining::featureChained`, whose derived attributes redefine the stored end (ADR 0017's generator follows these redefinitions).
 

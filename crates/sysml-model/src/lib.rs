@@ -182,16 +182,61 @@ mod tests {
     }
 
     #[test]
-    fn the_82_kerml_metaclasses_have_stored_attributes() {
-        // KerML 8.3: 82 metaclasses (ADR 0017, from KerML.xmi).
+    fn every_metaclass_has_stored_attributes() {
+        // KerML 8.3: 82 metaclasses (ADR 0017, from KerML.xmi); SysML 8.3 adds 93 (SysML.xmi).
         let kerml: Vec<_> = Metaclass::ALL.iter().filter(|m| m.is_kerml()).collect();
         assert_eq!(kerml.len(), 82);
-        assert!(kerml.iter().all(|m| !m.stored_attributes().is_empty()));
-        assert!(
-            Metaclass::PartUsage.stored_attributes().is_empty(),
-            "SysML in Phase 1b"
+        assert_eq!(Metaclass::ALL.len(), 175);
+        assert!(Metaclass::ALL
+            .iter()
+            .all(|m| !m.stored_attributes().is_empty()));
+        // SysML adds isIndividual, isParallel, isVariation, kind and portionKind.
+        assert_eq!(Attr::ALL.len(), 36);
+    }
+
+    #[test]
+    fn sysml_attributes() {
+        // SysML 8.3.9.4: OccurrenceUsage::portionKind and isIndividual; 8.3.6.4: Usage::isVariation.
+        let portion = stored(Metaclass::PartUsage, "portionKind");
+        assert_eq!(portion.slot, Slot::Value(Attr::PortionKind));
+        assert_eq!(
+            portion.kind,
+            PropertyKind::Enumeration {
+                name: "PortionKind"
+            }
         );
-        assert_eq!(Attr::ALL.len(), 31);
+        // SysML.xmi gives Definition::isVariation no default; EnumerationDefinition redefines it
+        // with the default true (SysML 8.3.8.2, validateEnumerationDefinitionIsVariation).
+        assert_eq!(
+            stored(Metaclass::PartDefinition, "isVariation").default,
+            None
+        );
+        assert_eq!(
+            stored(Metaclass::EnumerationDefinition, "isVariation").default,
+            Some("true")
+        );
+        // SysML 8.3.6.4: Usage::mayTimeVary is derived and redefines isVariable.
+        assert!(Metaclass::PartUsage
+            .stored_attributes()
+            .iter()
+            .all(|a| a.name != "isVariable"));
+        // SysML 8.3.18.4: StateSubactionMembership::kind.
+        assert_eq!(
+            stored(Metaclass::StateSubactionMembership, "kind").kind,
+            PropertyKind::Enumeration {
+                name: "StateSubactionKind"
+            }
+        );
+        // SysML 8.3.12.4: PortConjugation::originalPortDefinition redefines originalType, the
+        // target; ConjugatedPortTyping::conjugatedPortDefinition (8.3.12.3) redefines type.
+        assert_eq!(
+            stored(Metaclass::PortConjugation, "originalPortDefinition").slot,
+            Slot::Target
+        );
+        assert_eq!(
+            stored(Metaclass::ConjugatedPortTyping, "conjugatedPortDefinition").slot,
+            Slot::Target
+        );
     }
 
     #[test]
