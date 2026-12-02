@@ -47,11 +47,19 @@ pub(super) fn element_filter(p: &mut Parser, m: Marker, context: Context) {
         context,
         Context::Package | Context::ViewDefinition | Context::View
     ) {
-        p.error(
-            "syntax::misplaced-member",
-            "only a package can have an element filter",
-            Some("KerML 8.2.5.13"),
-        );
+        if p.sysml() {
+            p.error(
+                "syntax::misplaced-member",
+                "only a package or a view can have an element filter",
+                Some("SysML 8.2.2.26.1"),
+            );
+        } else {
+            p.error(
+                "syntax::misplaced-member",
+                "only a package can have an element filter",
+                Some("KerML 8.2.5.13"),
+            );
+        }
     }
     p.bump(); // `filter`
     expression(p);

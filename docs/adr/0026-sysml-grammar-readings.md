@@ -84,7 +84,7 @@ FramedConcernUsage (8.2.2.21.1) ends with CalculationBody in both forms. A Conce
 
 A calculation or case body ends with an optional ResultExpressionMember (8.2.2.19, 8.2.2.22), which can be a conditional expression, `if c ? a else b`; the same body has IfNodes, `if c { … }` (8.2.2.17.7).
 
-**Reading:** an `if` starts a result expression when a `?` comes, outside brackets, before any `{`, `;` or `}`; otherwise it starts an IfNode, or a guarded succession as reading 4 says.
+**Reading:** an `if` starts a result expression when a `?` comes, outside brackets, before any `{`, `;` or `}`; otherwise it starts an IfNode, or a guarded succession as reading 4 says. The body argument of an operation in the condition, a `{` after `->` and a name, after `.?` or after `.` (KerML 8.2.5.8.2), is skipped with its contents.
 
 ## Also confirmed, without an ambiguity
 

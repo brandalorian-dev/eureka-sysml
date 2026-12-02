@@ -34,10 +34,15 @@ pub(super) fn members(p: &mut Parser, context: Context) {
     let mut result = false;
     while !p.at_eof() && !p.at(K::RBrace) {
         if result {
+            let clause = match context {
+                Context::Calculation => "SysML 8.2.2.19",
+                Context::Case => "SysML 8.2.2.22",
+                _ => "KerML 8.2.5.7.1",
+            };
             p.error(
                 "syntax::misplaced-member",
                 "the result expression must be the last element of the body",
-                Some("KerML 8.2.5.7.1"),
+                Some(clause),
             );
             result = false;
         }
@@ -166,18 +171,46 @@ fn at_result_expression(p: &Parser) -> bool {
 
 /// Whether a `?` comes, outside brackets, before a `{`, `;` or `}` from the `n`-th token ahead:
 /// `if c ? a else b` is a conditional expression, `if c { … }` an IfNode.
+///
+/// A `{` that is the body argument of an operation in the condition (`xs->exists { … }`, `xs.?{
+/// … }`, `xs.{ … }`, KerML 8.2.5.8.2) is skipped with its contents, not taken for the IfNode's.
 fn conditional_ahead(p: &Parser, n: usize) -> bool {
-    let mut depth = 0u32;
+    // Brackets and parentheses, and separately the braces of skipped body arguments, which alone
+    // may hold a `;`.
+    let (mut depth, mut braces) = (0u32, 0u32);
     let mut i = n;
     loop {
         match p.peek(i) {
-            K::Question if depth == 0 => return true,
+            K::Question if depth == 0 && braces == 0 => return true,
             K::LParen | K::LBracket => depth += 1,
             K::RParen | K::RBracket => depth = depth.saturating_sub(1),
-            K::Eof | K::LBrace | K::Semicolon | K::RBrace => return false,
+            K::LBrace if braces > 0 || body_argument(p, n, i) => braces += 1,
+            K::RBrace if braces > 0 => braces -= 1,
+            K::Eof => return false,
+            K::Semicolon if braces == 0 => return false,
+            K::LBrace | K::RBrace if depth == 0 => return false,
             _ => {}
         }
         i += 1;
+    }
+}
+
+/// Whether the `{` at the `i`-th token ahead, after the `n`-th, is a BodyArgument: it follows
+/// `.?`, `.`, or `->` and a qualified name (KerML 8.2.5.8.2).
+fn body_argument(p: &Parser, n: usize, i: usize) -> bool {
+    if i == n {
+        return false;
+    }
+    match p.peek(i - 1) {
+        K::DotQuestion | K::Dot => true,
+        k if is_name(k) => {
+            let mut j = i - 1;
+            while j >= n + 2 && p.peek(j - 1) == K::ColonColon && is_name(p.peek(j - 2)) {
+                j -= 2;
+            }
+            j > n && p.peek(j - 1) == K::Arrow
+        }
+        _ => false,
     }
 }
 
@@ -552,7 +585,7 @@ pub(super) fn import(p: &mut Parser, m: Marker, visible: bool) {
         );
     }
     p.bump(); // `import`
-    import_part(p);
+    import_part(p, "KerML 8.2.3.4.2");
     body(p, Context::Relationship, "KerML 8.2.3.4.2");
     m.complete(p, K::Import);
 }
@@ -560,9 +593,9 @@ pub(super) fn import(p: &mut Parser, m: Marker, visible: bool) {
 /// What an import imports (KerML 8.2.3.4.2), after `import`, or what an expose exposes (SysML
 /// 8.2.2.26.2): `'all'?` and a MembershipImport or NamespaceImport, `QualifiedName ( '::' '*' )?
 /// ( '::' '**' )?`, or a FilterPackage, with `[ OwnedExpression ]`s after it.
-pub(super) fn import_part(p: &mut Parser) {
+pub(super) fn import_part(p: &mut Parser, clause: &'static str) {
     p.eat(K::AllKw);
-    qualified_name(p, "KerML 8.2.3.4.2");
+    qualified_name(p, clause);
     if p.at(K::ColonColon) && p.nth_at(1, K::Star) {
         p.bump();
         p.bump();
