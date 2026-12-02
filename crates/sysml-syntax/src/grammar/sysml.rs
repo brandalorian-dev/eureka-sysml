@@ -464,7 +464,7 @@ pub(super) fn member(p: &mut Parser, context: Context) {
             (Context::Requirement, K::AssumeKw | K::RequireKw) => {
                 let clause = "SysML 8.2.2.21.1";
                 p.bump();
-                if referenced_or_declared(p, K::ConstraintKw, clause) {
+                if referenced_or_declared(p, K::ConstraintKw, true, clause) {
                     body(p, Context::Calculation, clause);
                 } else {
                     body(p, Context::Requirement, clause);
@@ -477,7 +477,7 @@ pub(super) fn member(p: &mut Parser, context: Context) {
             (Context::Requirement, K::FrameKw) => {
                 let clause = "SysML 8.2.2.21.1";
                 p.bump();
-                referenced_or_declared(p, K::ConcernKw, clause);
+                referenced_or_declared(p, K::ConcernKw, true, clause);
                 body(p, Context::Requirement, clause);
                 m.complete(p, K::ConcernUsage);
                 return;
@@ -487,7 +487,7 @@ pub(super) fn member(p: &mut Parser, context: Context) {
             (Context::Requirement, K::VerifyKw) => {
                 let clause = "SysML 8.2.2.24";
                 p.bump();
-                referenced_or_declared(p, K::RequirementKw, clause);
+                referenced_or_declared(p, K::RequirementKw, true, clause);
                 body(p, Context::Requirement, clause);
                 m.complete(p, K::RequirementUsage);
                 return;
@@ -509,7 +509,7 @@ pub(super) fn member(p: &mut Parser, context: Context) {
             (Context::ViewDefinition | Context::View, K::RenderKw) => {
                 let clause = "SysML 8.2.2.26.1";
                 p.bump();
-                referenced_or_declared(p, K::RenderingKw, clause);
+                referenced_or_declared(p, K::RenderingKw, true, clause);
                 body(p, Context::Type, clause);
                 m.complete(p, K::RenderingUsage);
                 return;
@@ -517,10 +517,33 @@ pub(super) fn member(p: &mut Parser, context: Context) {
             // Expose (8.2.2.26.2): `'expose' ( MembershipExpose | NamespaceExpose )
             // RelationshipBody`, which have the forms of the imports.
             (Context::View, K::ExposeKw) => {
+                let clause = "SysML 8.2.2.26.2";
+                if visible {
+                    p.error(
+                        "syntax::misplaced-visibility",
+                        "an expose has no visibility",
+                        Some(clause),
+                    );
+                }
                 p.bump();
-                super::root::import_part(p);
+                if p.at(K::AllKw) {
+                    // MembershipExpose and NamespaceExpose have no ImportPrefix.
+                    p.error(
+                        "syntax::misplaced-prefix",
+                        "an expose has no `all`",
+                        Some(clause),
+                    );
+                }
+                super::root::import_part(p, clause);
                 body(p, Context::Relationship, "SysML 8.2.2.26.2");
                 m.complete(p, K::Expose);
+                return;
+            }
+            // The members above in a body that does not have them.
+            (_, keyword) if body_keyword(keyword).is_some() => {
+                let (message, clause) = body_keyword(keyword).unwrap_or_default();
+                p.error("syntax::misplaced-member", message, Some(clause));
+                recover(p, m);
                 return;
             }
             (Context::State, K::EntryKw | K::DoKw | K::ExitKw) => {
@@ -696,7 +719,8 @@ fn at_target(p: &Parser, n: usize) -> bool {
     !(VISIBILITY.contains(&k)
         || PREFIX.contains(&k)
         || matches!(k, K::Hash | K::At | K::VariantKw | K::RBrace | K::Eof)
-        || usage_kind(k).is_some())
+        || usage_kind(k).is_some()
+        || (k == K::NotKw && p.peek(n + 1) == K::SatisfyKw))
 }
 
 /// Whether the member whose deciding token is the `n`-th ahead is an OccurrenceUsageElement, which
@@ -707,6 +731,8 @@ fn follows_then(p: &Parser, n: usize, production: Option<Production>, context: C
     match production {
         Some(Production::Usage) => {
             (p.peek(n) == K::SuccessionKw && p.peek(n + 1) == K::FlowKw)
+                // `not satisfy` (8.2.2.21.2, ADR 0026).
+                || (p.peek(n) == K::NotKw && p.peek(n + 1) == K::SatisfyKw)
                 || usage_kind(p.peek(n)).is_some_and(|(k, _)| is_occurrence_usage(k))
         }
         Some(Production::Declaration) => (0..n).any(|i| match p.peek(i) {
@@ -1067,7 +1093,7 @@ fn usage(p: &mut Parser, m: Marker, context: Context) {
                 satisfy_rest(p, clause);
                 K::SatisfyRequirementUsage
             } else {
-                referenced_or_declared(p, K::ConstraintKw, clause);
+                referenced_or_declared(p, K::ConstraintKw, false, clause);
                 body(p, Context::Calculation, clause);
                 kind
             }
@@ -1161,13 +1187,49 @@ fn satisfy_rest(p: &mut Parser, clause: &'static str) {
     body(p, Context::Requirement, clause);
 }
 
+/// The keywords of the members that only some bodies have, and where they belong.
+fn body_keyword(keyword: K) -> Option<(&'static str, &'static str)> {
+    Some(match keyword {
+        K::SubjectKw => (
+            "only a requirement or case body has a subject",
+            "SysML 8.2.2.21.1",
+        ),
+        K::ActorKw => (
+            "only a requirement or case body has actors",
+            "SysML 8.2.2.21.1",
+        ),
+        K::StakeholderKw => (
+            "only a requirement body has stakeholders",
+            "SysML 8.2.2.21.1",
+        ),
+        K::AssumeKw | K::RequireKw | K::FrameKw => (
+            "only a requirement body has assumed and required constraints and framed concerns",
+            "SysML 8.2.2.21.1",
+        ),
+        K::VerifyKw => (
+            "only a requirement body verifies requirements",
+            "SysML 8.2.2.24",
+        ),
+        K::ObjectiveKw => ("only a case body has an objective", "SysML 8.2.2.22"),
+        K::RenderKw => ("only a view body has renderings", "SysML 8.2.2.26.1"),
+        K::ExposeKw => ("only a view usage body exposes", "SysML 8.2.2.26.2"),
+        _ => return None,
+    })
+}
+
 /// `OwnedReferenceSubsetting FeatureSpecializationPart?`, or `keyword UsageDeclaration
 /// ValuePart?`: the two forms of an AssertConstraintUsage (8.2.2.20), and of the usages that
-/// requirement, case and view bodies own, whose keyword may also be replaced by prefix metadata
-/// (`UsageExtensionKeyword* keyword | UsageExtensionKeyword+`, 8.2.2.21.1, 8.2.2.24,
-/// 8.2.2.26.1). Returns whether it was a declaration.
-fn referenced_or_declared(p: &mut Parser, keyword: K, clause: &'static str) -> bool {
-    let extended = prefix_metadata_list(p);
+/// requirement, case and view bodies own. With `extension`, the keyword may also be replaced by
+/// prefix metadata (`UsageExtensionKeyword* keyword | UsageExtensionKeyword+`, 8.2.2.21.1,
+/// 8.2.2.24, 8.2.2.26.1), which an AssertConstraintUsage does not have. Returns whether it was a
+/// declaration.
+fn referenced_or_declared(
+    p: &mut Parser,
+    keyword: K,
+    extension: bool,
+    clause: &'static str,
+) -> bool {
+    let extended = extension && prefix_metadata_list(p);
     if p.eat(keyword) || extended {
         usage_declaration(p);
         feature_value(p);

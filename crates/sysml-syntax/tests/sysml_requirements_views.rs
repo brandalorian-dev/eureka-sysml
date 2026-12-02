@@ -119,6 +119,29 @@ fn if_in_a_calculation_body() {
     );
 }
 
+#[test]
+fn a_body_argument_in_the_condition_of_a_result_expression() {
+    // The body argument of an operation in the condition is not an IfNode's body (ADR 0026).
+    for text in [
+        "calc def F { in xs : Real[*]; if xs->exists {in x : Real; x > 0} ? 1 else 0 }",
+        "calc def F { in xs : Real[*]; if xs.?{in x; x > 0}->notEmpty() ? 1 else 0 }",
+        "calc def F { in xs : Real[*]; if xs->S::forAll {in x; x > 0} ? 1 else 0 }",
+    ] {
+        assert!(codes(text).is_empty(), "{text}");
+    }
+    assert!(codes("calc def F { if xs->exists {in x; x > 0} { } }").is_empty());
+}
+
+#[test]
+fn a_result_expression_cites_the_sysml_clause() {
+    let p = sysml_syntax::parse(Language::SysML, "constraint def C { in x : Real; x > 0; }");
+    let d = &p.diagnostics()[0];
+    assert_eq!(
+        (d.code, d.clause),
+        ("syntax::misplaced-member", Some("SysML 8.2.2.19"))
+    );
+}
+
 // SysML 8.2.2.20: constraints.
 
 #[test]
@@ -260,7 +283,7 @@ fn requirement_members_are_in_requirement_bodies() {
         "case def C { stakeholder s; }",
         "requirement def R { objective o; }",
     ] {
-        assert_eq!(codes(text), ["syntax::expected-member"], "{text}");
+        assert_eq!(codes(text), ["syntax::misplaced-member"], "{text}");
     }
 }
 
@@ -319,6 +342,19 @@ fn satisfy_requirement_usages() {
               Body ";"
         "#]],
     );
+}
+
+#[test]
+fn not_satisfy_follows_then() {
+    // A SatisfyRequirementUsage is an occurrence usage, which a SourceSuccessionMember precedes.
+    assert!(codes("action a { then not satisfy R by v; }").is_empty());
+    assert!(codes("part p { then not satisfy R by v; }").is_empty());
+}
+
+#[test]
+fn an_assert_has_no_extension_keyword() {
+    // AssertConstraintUsage (8.2.2.20) has no `UsageExtensionKeyword+` form.
+    assert!(!codes("part p { assert #m c; }").is_empty());
 }
 
 #[test]
@@ -608,10 +644,23 @@ fn views() {
                 "}"
         "#]],
     );
-    // Only a view usage exposes (8.2.2.26.2).
+    // Only a view usage exposes (8.2.2.26.2), with no visibility and no `all`.
     assert_eq!(
         codes("view def V { expose P::*; }"),
-        ["syntax::expected-member"]
+        ["syntax::misplaced-member"]
+    );
+    assert_eq!(
+        codes("view v { public expose P::*; }"),
+        ["syntax::misplaced-visibility"]
+    );
+    assert_eq!(
+        codes("view v { expose all P::*; }"),
+        ["syntax::misplaced-prefix"]
+    );
+    // An element filter is in a package or a view (8.2.2.26.1).
+    assert_eq!(
+        codes("part def P { filter true; }"),
+        ["syntax::misplaced-member"]
     );
 }
 
