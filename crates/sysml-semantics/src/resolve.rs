@@ -91,6 +91,7 @@ pub fn lowered(db: &dyn salsa::Database, file: SourceFile) -> Arc<Lowered> {
     let mut n = 0u128;
     Arc::new(lower(
         *file.file_id(db),
+        *file.language(db),
         &parsed(db, file).syntax(),
         &mut || {
             n += 1;

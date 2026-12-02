@@ -28,7 +28,7 @@ fn lower_kerml_library(bencher: Bencher) {
     let elements: usize = trees
         .iter()
         .map(|t| {
-            sysml_semantics::lower(FileId(0), &t.syntax(), &mut || {
+            sysml_semantics::lower(FileId(0), Language::KerML, &t.syntax(), &mut || {
                 n += 1;
                 Uuid::from_u128(n)
             })
@@ -41,10 +41,15 @@ fn lower_kerml_library(bencher: Bencher) {
         trees
             .iter()
             .map(|t| {
-                sysml_semantics::lower(FileId(0), &black_box(t).syntax(), &mut || {
-                    n += 1;
-                    Uuid::from_u128(n)
-                })
+                sysml_semantics::lower(
+                    FileId(0),
+                    Language::KerML,
+                    &black_box(t).syntax(),
+                    &mut || {
+                        n += 1;
+                        Uuid::from_u128(n)
+                    },
+                )
                 .graph
                 .len()
             })

@@ -24,7 +24,9 @@ use std::fmt;
 use std::path::PathBuf;
 
 mod files;
-pub use files::{is_corpus_file, is_kerml_library_xmi, KERML_LIBRARY_XMI};
+pub use files::{
+    is_corpus_file, is_kerml_library_xmi, is_sysml_library_xmi, KERML_LIBRARY_XMI, LIBRARY_XMI,
+};
 use sysml_interchange::kpar::is_library_archive;
 pub use sysml_interchange::kpar::{
     Checksum, Checksums, Erratum, Language, Library, Meta, Project, Source, Usage, ERRATA,
@@ -36,6 +38,20 @@ pub use sysml_interchange::kpar::{
 /// the abstract syntax the OMG pilot implementation built from it, used as a test oracle.
 pub fn kerml_library_xmi(source_id: &str) -> String {
     format!("{KERML_LIBRARY_XMI}{source_id}x")
+}
+
+/// The path of the XMI serialization of a SysML library source, by its id: the project name
+/// `SysML Systems Library` is the folder `Systems Library`, and `SysML <name> Library` the folder
+/// `Domain Libraries/<name>` (`SysML Quantities and Units Library/ISQ.sysml` gives
+/// `…/Domain Libraries/Quantities and Units/ISQ.sysmlx`). `None` for any other project.
+pub fn sysml_library_xmi(source_id: &str) -> Option<String> {
+    let (project, path) = source_id.split_once('/')?;
+    let name = project.strip_prefix("SysML ")?.strip_suffix(" Library")?;
+    Some(if name == "Systems" {
+        format!("{LIBRARY_XMI}Systems Library/{path}x")
+    } else {
+        format!("{LIBRARY_XMI}Domain Libraries/{name}/{path}x")
+    })
 }
 
 /// The local spec folder: `EUREKA_SPECS_DIR` if set, otherwise `docs/specs/` in this repository.

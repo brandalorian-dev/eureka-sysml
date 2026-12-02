@@ -4,8 +4,10 @@
 //! properties of the element graph it builds: walkable by ownership and by relationship, with a
 //! source span on every element (step 1a.6).
 
+mod dump;
+
 use expect_test::{expect, Expect};
-use sysml_model::{Attr, ElementIx, Endpoint, FileId, Graph, Metaclass, Slot, Value};
+use sysml_model::{Attr, Endpoint, FileId, Metaclass};
 use sysml_semantics::{lower, Lowered};
 use sysml_syntax::{parse, Language};
 use uuid::Uuid;
@@ -13,79 +15,11 @@ use uuid::Uuid;
 use wasm_bindgen_test::wasm_bindgen_test as test;
 
 fn lowered(text: &str) -> Lowered {
-    let p = parse(Language::KerML, text);
-    assert!(p.diagnostics().is_empty(), "{text}: {:?}", p.diagnostics());
-    let mut n = 0u128;
-    lower(FileId(0), &p.syntax(), &mut || {
-        n += 1;
-        Uuid::from_u128(n)
-    })
+    dump::lowered(Language::KerML, text)
 }
 
-/// An end as text: a name as written, `owner` for the element that owns the relationship, or the
-/// metaclass of an element the relationship owns (a feature chain).
-fn end(g: &Graph, rel: ElementIx, e: &Endpoint) -> String {
-    match e {
-        Endpoint::Name(n) => {
-            let name = g.name(*n);
-            let segments: Vec<&str> = name.segments.iter().map(|s| &**s).collect();
-            format!(
-                "{}{}",
-                if name.global { "$::" } else { "" },
-                segments.join("::")
-            )
-        }
-        Endpoint::Element(x) if g.owning_related_element(rel) == Some(*x) => "owner".to_owned(),
-        Endpoint::Element(x) => format!("<{}>", g.metaclass(*x).name()),
-    }
-}
-
-fn dump(g: &Graph, ix: ElementIx, depth: usize, role: &str, out: &mut String) {
-    let m = g.metaclass(ix);
-    let mut line = format!("{}{role}{}", "  ".repeat(depth), m.name());
-    for attr in Attr::ALL {
-        for v in g.values(ix, *attr) {
-            let v = match v {
-                Value::Boolean(b) => b.to_string(),
-                Value::String(s) => format!("{s:?}"),
-                Value::Integer(i) => i.to_string(),
-                Value::Real(r) => format!("{r:?}"),
-                Value::Enumeration(e) => (*e).to_owned(),
-            };
-            line.push_str(&format!(" {}={v}", attr.name()));
-        }
-    }
-    for (slot, ends) in [(Slot::Source, g.source(ix)), (Slot::Target, g.target(ix))] {
-        if ends.is_empty() {
-            continue;
-        }
-        let name = m
-            .stored_attributes()
-            .iter()
-            .find(|a| a.slot == slot)
-            .map_or("?", |a| a.name);
-        let ends: Vec<String> = ends.iter().map(|e| end(g, ix, e)).collect();
-        line.push_str(&format!(" {name}->{}", ends.join(",")));
-    }
-    out.push_str(&line);
-    out.push('\n');
-    for r in g.owned_relationships(ix) {
-        dump(g, *r, depth + 1, "", out);
-    }
-    for e in g.owned_related_elements(ix) {
-        dump(g, *e, depth + 1, "· ", out);
-    }
-}
-
-/// Lower `text` and compare the graph, below the root namespace, with the snapshot.
 fn check(text: &str, expect: Expect) {
-    let l = lowered(text);
-    assert!(l.diagnostics.is_empty(), "{:?}", l.diagnostics);
-    let mut out = String::new();
-    for r in l.graph.owned_relationships(l.root) {
-        dump(&l.graph, *r, 0, "", &mut out);
-    }
-    expect.assert_eq(&out);
+    dump::check(Language::KerML, text, expect);
 }
 
 // KerML 8.2.3: Root.
@@ -113,7 +47,7 @@ fn dependency_with_clients_suppliers_and_metadata() {
         expect![[r#"
             OwningMembership
               · Dependency declaredName="d" client->A,B supplier->C
-                Annotation
+                Annotation annotatedElement->owner
                   · MetadataFeature
                     FeatureTyping typedFeature->owner type->Trace
         "#]],
@@ -161,11 +95,11 @@ fn a_relationship_body_owns_elements_and_annotations() {
     check(
         "alias A for B { doc /* d */ classifier C; }",
         expect![[r#"
-        Membership memberName="A" memberElement->B
-          Annotation
-            · Documentation body="d "
-          · Classifier declaredName="C"
-    "#]],
+            Membership memberName="A" memberElement->B
+              Annotation annotatedElement->owner
+                · Documentation body="d "
+              · Classifier declaredName="C"
+        "#]],
     );
 }
 
@@ -517,8 +451,8 @@ fn primary_and_base_expressions() {
                 FeatureValue
                   · InvocationExpression
                     Membership memberElement->g
-                    FeatureMembership
-                      · Feature
+                    ParameterMembership
+                      · Feature direction=in
                         Redefinition redefiningFeature->owner redefinedFeature->p
                         FeatureValue
                           · LiteralInteger value=1
@@ -788,7 +722,7 @@ fn the_kerml_library_is_walkable_by_ownership_and_relationship() {
         }
         let p = parse(Language::KerML, &s.text);
         let mut n = 0u128;
-        let l = lower(FileId(0), &p.syntax(), &mut || {
+        let l = lower(FileId(0), Language::KerML, &p.syntax(), &mut || {
             n += 1;
             Uuid::from_u128(n)
         });
@@ -857,7 +791,7 @@ fn the_kerml_library_element_counts() {
         }
         let p = parse(Language::KerML, &s.text);
         let mut n = 0u128;
-        let l = lower(FileId(0), &p.syntax(), &mut || {
+        let l = lower(FileId(0), Language::KerML, &p.syntax(), &mut || {
             n += 1;
             Uuid::from_u128(n)
         });
@@ -981,7 +915,7 @@ fn the_valid_kerml_snippets_lower_without_diagnostics() {
         }
         let p = parse(Language::KerML, &s.source.text);
         let mut n = 0u128;
-        let l = lower(FileId(0), &p.syntax(), &mut || {
+        let l = lower(FileId(0), Language::KerML, &p.syntax(), &mut || {
             n += 1;
             Uuid::from_u128(n)
         });

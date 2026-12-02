@@ -12,9 +12,9 @@
 //! - Property shapes: `Identified` refs (with the target metaclass IRI in `$comment`),
 //!   `oneOf [X, null]`, arrays, and primitive types (boolean, string, integer, number, uuid).
 //!
-//! It also reads the normative `KerML/normative/KerML.xmi` for the stored attributes of the 82
-//! KerML metaclasses (ADR 0017): which attributes are not derived, and which slot of the stored
-//! core each one is a view of, by following its redefinitions.
+//! It also reads the normative `KerML/normative/KerML.xmi` and `normative/SysML.xmi` for the stored
+//! attributes of the 175 metaclasses (ADR 0017): which attributes are not derived, and which slot
+//! of the stored core each one is a view of, by following its redefinitions.
 
 #[path = "xmi.rs"]
 mod xmi;
@@ -307,23 +307,44 @@ const REFERENCE_SLOTS: &[(&str, &str, &str)] = &[
     ("Relationship", "target", "Slot::Target"),
 ];
 
-/// Generate `Attr`, `Metaclass::is_kerml` and `Metaclass::stored_attributes` from `KerML.xmi`.
+/// Generate `Attr`, `Metaclass::is_kerml` and `Metaclass::stored_attributes` from `KerML.xmi`
+/// and `SysML.xmi` (step 1b.2), which refers to the KerML classes by `href`.
 fn stored_attributes(specs_dir: &std::path::Path, metaclasses: &[&str], out: &mut String) {
-    let path = specs_dir.join("KerML/normative/KerML.xmi");
-    println!("cargo:rerun-if-changed={}", path.display());
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| {
-        panic!(
-            "cannot read {}: {e}\nRun `python scripts/fetch_specs.py fetch` first.",
-            path.display()
-        )
-    });
-    let root = xmi::parse(&text);
-    let mut all = Vec::new();
-    root.walk(&mut all);
+    let read = |rel: &str| -> xmi::Node {
+        let path = specs_dir.join(rel);
+        println!("cargo:rerun-if-changed={}", path.display());
+        let text = std::fs::read_to_string(&path).unwrap_or_else(|e| {
+            panic!(
+                "cannot read {}: {e}\nRun `python scripts/fetch_specs.py fetch` first.",
+                path.display()
+            )
+        });
+        xmi::parse(&text)
+    };
+    let kerml_root = read("KerML/normative/KerML.xmi");
+    let sysml_root = read("normative/SysML.xmi");
+    let mut kerml_nodes = Vec::new();
+    kerml_root.walk(&mut kerml_nodes);
+    let mut all = kerml_nodes.clone();
+    sysml_root.walk(&mut all);
+    let kerml_classes: BTreeSet<&str> = kerml_nodes
+        .iter()
+        .filter(|n| n.attr("xmi:type") == Some("uml:Class"))
+        .filter_map(|n| n.attr("name"))
+        .collect();
     let by_id: HashMap<&str, &xmi::Node> = all
         .iter()
         .filter_map(|n| n.attr("xmi:id").map(|id| (id, *n)))
         .collect();
+    // A reference to another element: `xmi:idref`, or an `href` into KerML.xmi, whose ids the
+    // fragment names. An `href` elsewhere (a UML primitive type) is not one.
+    let idref = |n: &xmi::Node| -> Option<String> {
+        n.attr("xmi:idref").map(str::to_owned).or_else(|| {
+            n.attr("href")
+                .and_then(|h| h.split_once("KerML.xmi#"))
+                .map(|(_, id)| id.to_owned())
+        })
+    };
 
     // The classes, their generalizations, and their stored attributes (by XMI id).
     let mut generals: BTreeMap<String, Vec<String>> = BTreeMap::new();
@@ -342,7 +363,7 @@ fn stored_attributes(specs_dir: &std::path::Path, metaclasses: &[&str], out: &mu
             .children("generalization")
             .flat_map(|g| g.children("general"))
             .map(|g| {
-                by_id[g.attr("xmi:idref").unwrap()]
+                by_id[idref(g).expect("a general").as_str()]
                     .attr("name")
                     .unwrap()
                     .to_owned()
@@ -354,7 +375,7 @@ fn stored_attributes(specs_dir: &std::path::Path, metaclasses: &[&str], out: &mu
             if a.attr("isDerived") == Some("true") {
                 let redefined: Vec<String> = a
                     .children("redefinedProperty")
-                    .map(|r| r.attr("xmi:idref").unwrap().to_owned())
+                    .map(|r| idref(r).expect("a redefined property"))
                     .collect();
                 masks
                     .entry(name.clone())
@@ -365,9 +386,9 @@ fn stored_attributes(specs_dir: &std::path::Path, metaclasses: &[&str], out: &mu
             }
             let id = a.attr("xmi:id").unwrap().to_owned();
             let ty = a.children("type").next().expect("attribute without type");
-            let kind = match (ty.attr("xmi:idref"), ty.attr("href")) {
-                (Some(idref), _) => {
-                    let t = by_id[idref];
+            let kind = match (idref(ty), ty.attr("href")) {
+                (Some(r), _) => {
+                    let t = by_id[r.as_str()];
                     let tname = t.attr("name").unwrap();
                     match t.attr("xmi:type") {
                         Some("uml:Enumeration") => {
@@ -400,10 +421,14 @@ fn stored_attributes(specs_dir: &std::path::Path, metaclasses: &[&str], out: &mu
                 .map(|d| match d.attr("xmi:type") {
                     Some("uml:LiteralBoolean") => d.attr("value").unwrap_or("false").to_owned(),
                     Some("uml:LiteralInteger") => d.attr("value").unwrap_or("0").to_owned(),
-                    Some("uml:InstanceValue") => by_id[d.children("instance").next().map_or_else(
-                        || d.attr("instance").unwrap(),
-                        |i| i.attr("xmi:idref").unwrap(),
-                    )]
+                    Some("uml:InstanceValue") => by_id[d
+                        .children("instance")
+                        .next()
+                        .map_or_else(
+                            || d.attr("instance").unwrap().to_owned(),
+                            |i| idref(i).unwrap(),
+                        )
+                        .as_str()]
                     .attr("name")
                     .unwrap()
                     .to_owned(),
@@ -411,7 +436,7 @@ fn stored_attributes(specs_dir: &std::path::Path, metaclasses: &[&str], out: &mu
                 });
             let redefines = a
                 .children("redefinedProperty")
-                .map(|r| r.attr("xmi:idref").unwrap().to_owned())
+                .map(|r| idref(r).expect("a redefined property"))
                 .collect();
             attributes.insert(
                 id.clone(),
@@ -429,9 +454,14 @@ fn stored_attributes(specs_dir: &std::path::Path, metaclasses: &[&str], out: &mu
         owned.insert(name, mine);
     }
     assert_eq!(
-        generals.len(),
+        kerml_classes.len(),
         82,
         "KerML.xmi: expected the 82 KerML metaclasses"
+    );
+    assert_eq!(
+        generals.len(),
+        175,
+        "KerML.xmi and SysML.xmi: expected the 175 metaclasses"
     );
 
     // The slot of each stored attribute: the root of its redefinitions.
@@ -469,7 +499,7 @@ fn stored_attributes(specs_dir: &std::path::Path, metaclasses: &[&str], out: &mu
     }
 
     // ---- Attr ----
-    out.push_str("\n/// A stored attribute of the KerML abstract syntax that is not a reference (ADR 0017), by its\n/// name in the metamodel.\n");
+    out.push_str("\n/// A stored attribute of the KerML or SysML abstract syntax that is not a reference (ADR 0017), by its\n/// name in the metamodel.\n");
     out.push_str(
         "#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]\npub enum Attr {\n",
     );
@@ -496,9 +526,11 @@ fn stored_attributes(specs_dir: &std::path::Path, metaclasses: &[&str], out: &mu
     for class in generals.keys() {
         assert!(
             metaclasses.contains(&class.as_str()),
-            "{class} is in KerML.xmi but not SysML.json"
+            "{class} is in the XMI but not SysML.json"
         );
-        kerml.push(format!("Metaclass::{class}"));
+        if kerml_classes.contains(class.as_str()) {
+            kerml.push(format!("Metaclass::{class}"));
+        }
         // The class and its ancestors, nearest first; an attribute redefined under the same name
         // is listed once, as its most specific redefinition.
         let mut order = Vec::new();
@@ -561,13 +593,12 @@ fn stored_attributes(specs_dir: &std::path::Path, metaclasses: &[&str], out: &mu
         matches!(self, {kerml})
     }}
 
-    /// The stored attributes of a KerML metaclass, owned and inherited, nearest first: the ones
-    /// that are not derived, each with the slot of the stored core it is a view of (ADR 0017,
-    /// generated from `KerML.xmi`). Empty for the SysML metaclasses until Phase 1b.
+    /// The stored attributes of a metaclass, owned and inherited, nearest first: the ones that are
+    /// not derived, each with the slot of the stored core it is a view of (ADR 0017, generated
+    /// from `KerML.xmi` and `SysML.xmi`).
     pub fn stored_attributes(self) -> &'static [StoredAttribute] {{
         match self {{
-{arms}            _ => &[],
-        }}
+{arms}        }}
     }}
 }}
 "#,

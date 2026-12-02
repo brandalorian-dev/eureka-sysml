@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The lowering of the 36 KerML library files against the abstract syntax the OMG pilot
+//! The lowering of the 36 KerML and 58 SysML library files against the abstract syntax the OMG pilot
 //! implementation built from them: its XMI serialization (the oracle of ADR 0009), used as a
 //! behavioral reference (CLAUDE.md).
 //!
@@ -113,7 +113,15 @@ fn ours(g: &Graph, ix: ElementIx, depth: usize, role: &str, out: &mut Vec<(Strin
     }
 }
 
-fn theirs(node: &xmi::Node, depth: usize, role: &str, out: &mut Vec<String>) {
+/// The oracle's lines below `node`. `owner` is the metaclass of the element that owns `node`'s
+/// owning relationship, when `node` is an owned related element.
+fn theirs(
+    node: &xmi::Node,
+    depth: usize,
+    role: &str,
+    owner: Option<Metaclass>,
+    out: &mut Vec<String>,
+) {
     let name = node
         .attr("xsi:type")
         .unwrap_or(&node.tag)
@@ -129,6 +137,17 @@ fn theirs(node: &xmi::Node, depth: usize, role: &str, out: &mut Vec<String>) {
             Some(PropertyKind::Reference { .. }) => ends.push(k.clone()),
             Some(PropertyKind::Real) => attrs.push((k.clone(), real(v))),
             _ if is_default(m, k, v) => {}
+            // The pilot makes some features of attribute definitions and usages composite (`assert
+            // constraint` in `Quantities.sysml`, `item :>> elements` in `SpatialItems.sysml`);
+            // SysML 8.3.7.2 validateAttributeDefinitionFeatures and 8.3.7.3
+            // validateAttributeUsageFeatures require every one to be non-composite, so the
+            // lowering makes none composite, and the comparison leaves `isComposite` out for them
+            // (ADR 0027).
+            _ if k == "isComposite"
+                && owner.is_some_and(|o| {
+                    o.specializes(Metaclass::AttributeDefinition)
+                        || o.specializes(Metaclass::AttributeUsage)
+                }) => {}
             _ => attrs.push((k.clone(), v.clone())),
         }
     }
@@ -138,11 +157,59 @@ fn theirs(node: &xmi::Node, depth: usize, role: &str, out: &mut Vec<String>) {
         }
     }
     out.push(line(depth, role, m.name(), attrs, ends));
+    // An element owns its relationships; a relationship's related elements are owned through it
+    // by the element that owns it.
+    let child_owner = if role == "rel" { owner } else { Some(m) };
     for c in node.children("ownedRelationship") {
-        theirs(c, depth + 1, "rel", out);
+        if implied_by_pilot(c).is_none() {
+            theirs(c, depth + 1, "rel", child_owner, out);
+        }
     }
     for c in node.children("ownedRelatedElement") {
-        theirs(c, depth + 1, "el", out);
+        theirs(c, depth + 1, "el", child_owner, out);
+    }
+}
+
+fn xsi_type(n: &xmi::Node) -> &str {
+    n.attr("xsi:type")
+        .unwrap_or_default()
+        .trim_start_matches("sysml:")
+}
+
+/// The single owned related element of a relationship, if it has one.
+fn related_element(rel: &xmi::Node) -> Option<&xmi::Node> {
+    let mut els = rel.children("ownedRelatedElement");
+    let e = els.next()?;
+    els.next().is_none().then_some(e)
+}
+
+/// Owned relationships of the oracle that the lowering does not build, and why (ADR 0027): the
+/// pilot adds them, but they are implied elements, which no production of SysML 8.2.2 synthesizes
+/// and step 1b.3 adds with the semantics. They are left out of the oracle's lines with their
+/// subtrees, so that any other difference still fails.
+fn implied_by_pilot(rel: &xmi::Node) -> Option<&'static str> {
+    let e = related_element(rel)?;
+    let empty = |n: &xmi::Node| n.children.iter().all(|c| c.tag != "ownedRelationship");
+    match (xsi_type(rel), xsi_type(e)) {
+        ("OwningMembership", "Multiplicity") if empty(e) => Some(
+            "the pilot gives a feature the default multiplicity [1..1] that SysML 7.6.3 \
+             describes (an attribute, item, part or port usage owned by a type, with no owned \
+             subsetting or redefinition) and a connector end has, as an empty Multiplicity whose \
+             subsetting of Base::exactlyOne is implied: an implied element, of step 1b.3",
+        ),
+        ("ObjectiveMembership", "RequirementUsage")
+            if e.attr("declaredName").is_none()
+                && e.children("ownedRelationship")
+                    .all(|r| xsi_type(r) == "SubjectMembership") =>
+        {
+            Some(
+                "the pilot gives a case without an objective an empty one, which \
+                 checkRequirementUsageObjectiveRedefinition (SysML 8.3.21.9) implies to redefine \
+                 the objective of the case it specializes: an implied element, of step 1b.3; \
+                 objectiveRequirement is [0..1], so a case need not have one",
+            )
+        }
+        _ => None,
     }
 }
 
@@ -169,6 +236,75 @@ const ACCEPTED_OURS: &[(&str, &str, &str)] = &[(
      stays one; the pilot stores an LF",
 )];
 
+/// The first difference between the lowering of `s` and the oracle at `xmi`, if any.
+fn difference(s: &sysml_corpus::Source, xmi: &str) -> Option<String> {
+    let language = match s.language {
+        sysml_corpus::Language::KerML => Language::KerML,
+        sysml_corpus::Language::SysML => Language::SysML,
+    };
+    let p = parse(language, &s.text);
+    let mut n = 0u128;
+    let lowered = sysml_semantics::lower(FileId(0), language, &p.syntax(), &mut || {
+        n += 1;
+        Uuid::from_u128(n)
+    });
+    assert!(
+        lowered.diagnostics.is_empty(),
+        "{}: {:?}",
+        s.id,
+        lowered.diagnostics
+    );
+    let mut lines = Vec::new();
+    ours(&lowered.graph, lowered.root, 0, "root", &mut lines);
+    let (mut got, elements): (Vec<String>, Vec<ElementIx>) = lines.into_iter().unzip();
+    for line in &mut got {
+        for (ours, theirs, _) in ACCEPTED_OURS {
+            if line.contains(ours) {
+                *line = line.replace(ours, theirs);
+            }
+        }
+    }
+
+    let xml = sysml_corpus::read_spec(xmi).unwrap();
+    let root = xmi::parse(std::str::from_utf8(&xml).unwrap());
+    let mut expected = Vec::new();
+    theirs(&root, 0, "root", None, &mut expected);
+
+    for line in &mut expected {
+        for (theirs, ours, _) in ACCEPTED {
+            if line.contains(theirs) {
+                *line = line.replace(theirs, ours);
+            }
+        }
+    }
+    let first = got
+        .iter()
+        .zip(&expected)
+        .position(|(g, e)| g != e)
+        .or_else(|| (got.len() != expected.len()).then(|| got.len().min(expected.len())))?;
+    let from = first.saturating_sub(6);
+    // The source text of the nearest element of ours before the difference.
+    let text = elements[..first.min(elements.len())]
+        .iter()
+        .rev()
+        .find_map(|e| lowered.graph.span(*e))
+        .map(|sp| {
+            s.text[sp.start as usize..sp.end as usize]
+                .chars()
+                .take(160)
+                .collect::<String>()
+        })
+        .unwrap_or_default();
+    Some(format!(
+        "{} (element {first} of {}), near `{}`:\n  expected:\n{}\n  got:\n{}",
+        s.id,
+        expected.len(),
+        text.replace('\n', " "),
+        expected[from..(first + 2).min(expected.len())].join("\n"),
+        got[from..(first + 2).min(got.len())].join("\n")
+    ))
+}
+
 #[test]
 fn the_kerml_library_lowers_as_the_oracle() {
     let corpus = sysml_corpus::Corpus::load().unwrap();
@@ -179,74 +315,56 @@ fn the_kerml_library_lowers_as_the_oracle() {
             continue;
         }
         files += 1;
-        let p = parse(Language::KerML, &s.text);
-        let mut n = 0u128;
-        let lowered = sysml_semantics::lower(FileId(0), &p.syntax(), &mut || {
-            n += 1;
-            Uuid::from_u128(n)
-        });
-        assert!(
-            lowered.diagnostics.is_empty(),
-            "{}: {:?}",
-            s.id,
-            lowered.diagnostics
-        );
-        let mut lines = Vec::new();
-        ours(&lowered.graph, lowered.root, 0, "root", &mut lines);
-        let (mut got, elements): (Vec<String>, Vec<ElementIx>) = lines.into_iter().unzip();
-        for line in &mut got {
-            for (ours, theirs, _) in ACCEPTED_OURS {
-                if line.contains(ours) {
-                    *line = line.replace(ours, theirs);
-                }
-            }
-        }
-
-        let xml = sysml_corpus::read_spec(&sysml_corpus::kerml_library_xmi(&s.id)).unwrap();
-        let root = xmi::parse(std::str::from_utf8(&xml).unwrap());
-        let mut expected = Vec::new();
-        theirs(&root, 0, "root", &mut expected);
-
-        for line in &mut expected {
-            for (theirs, ours, _) in ACCEPTED {
-                if line.contains(theirs) {
-                    *line = line.replace(theirs, ours);
-                }
-            }
-        }
-        let first = got
-            .iter()
-            .zip(&expected)
-            .position(|(g, e)| g != e)
-            .or_else(|| (got.len() != expected.len()).then(|| got.len().min(expected.len())));
-        if let Some(i) = first {
-            let from = i.saturating_sub(6);
-            // The source text of the nearest element of ours before the difference.
-            let text = elements[..i.min(elements.len())]
-                .iter()
-                .rev()
-                .find_map(|e| lowered.graph.span(*e))
-                .map(|sp| {
-                    s.text[sp.start as usize..sp.end as usize]
-                        .chars()
-                        .take(160)
-                        .collect::<String>()
-                })
-                .unwrap_or_default();
-            failures.push(format!(
-                "{} (element {i} of {}), near `{}`:\n  expected:\n{}\n  got:\n{}",
-                s.id,
-                expected.len(),
-                text.replace('\n', " "),
-                expected[from..(i + 2).min(expected.len())].join("\n"),
-                got[from..(i + 2).min(got.len())].join("\n")
-            ));
-        }
+        failures.extend(difference(s, &sysml_corpus::kerml_library_xmi(&s.id)));
     }
     assert_eq!(files, 36);
     assert!(
         failures.is_empty(),
         "{} of 36 files differ:\n\n{}",
+        failures.len(),
+        failures.join("\n\n")
+    );
+}
+
+/// SysML library files whose lowering still differs from the oracle, with the clauses whose
+/// productions they need first (step 1b.2 is done in four parts by clause group, as step 1b.1 was).
+/// Each must still differ, so that the list shrinks as the parts land.
+const PENDING: &[(&str, &str)] = &[
+    (
+        "SysML Systems Library/Actions.sysml",
+        "transitions (SysML 8.2.2.18.3), the third part",
+    ),
+    (
+        "SysML Systems Library/Views.sysml",
+        "the subject of a satisfy (SysML 8.2.2.21.2), the fourth part",
+    ),
+];
+
+#[test]
+fn the_sysml_library_lowers_as_the_oracle() {
+    // SysML 8.2.2: the 58 SysML library files against the pilot's `.sysmlx` (step 1b.2).
+    let corpus = sysml_corpus::Corpus::load().unwrap();
+    let mut failures = Vec::new();
+    let mut files = 0;
+    for s in corpus.sources() {
+        let Some(xmi) = sysml_corpus::sysml_library_xmi(&s.id) else {
+            continue;
+        };
+        files += 1;
+        let difference = difference(s, &xmi);
+        match (PENDING.iter().any(|(id, _)| *id == s.id), difference) {
+            (false, Some(d)) => failures.push(d),
+            (true, None) => failures.push(format!(
+                "{} now lowers as the oracle: take it off PENDING",
+                s.id
+            )),
+            _ => {}
+        }
+    }
+    assert_eq!(files, 58);
+    assert!(
+        failures.is_empty(),
+        "{} of 58 files:\n\n{}",
         failures.len(),
         failures.join("\n\n")
     );
