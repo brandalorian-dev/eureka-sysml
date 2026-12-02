@@ -32,14 +32,45 @@ MetadataUsageDeclaration (8.2.2.27) is printed `( Identification ( ':' | 'typed'
 
 **Reading:** `( Identification DEFINED_BY )?`. `metadata m defined by M;` and `metadata m : M;` parse; `typed by` does not.
 
+### 3. After `then`, a target or a member
+
+In an action body, `then` starts two things: a SourceSuccessionMember before an occurrence usage member (8.2.2.9.3), `then action a;`, and a TargetSuccession, `then a;` (8.2.2.17.8), whose ConnectorEndMember is a name, a chain or a cross multiplicity. The grammar does not say which `then b;` is, and as a SourceSuccessionMember followed by the usage `b;` it would be invalid anyway, since `b;` is not an occurrence usage.
+
+**Reading:** in an action or state body, `then` begins a target when the token after it is neither a visibility, a prefix keyword, prefix metadata, `variant` nor the keyword of a usage; otherwise it is a SourceSuccessionMember. In a state body, the target makes an EntryTransitionMember (a TargetSuccession ending with `;`) right after an entry action or another entry transition (8.2.2.18.1), and a TargetTransitionUsage elsewhere (8.2.2.18.3).
+
+### 4. `if` and `first` in an action body
+
+`if` starts an IfNode (8.2.2.17.7) or a GuardedTargetSuccession, `if x then a;` (8.2.2.17.8). `first` starts an InitialNodeMember, `first start;` (8.2.2.17.1), a SuccessionAsUsage, `first a then b;` (8.2.2.13.3), or a GuardedSuccession, `first a if g then b;` (8.2.2.17.8).
+
+**Reading:** what follows the expression or the first end decides. After `if x`, a `then` makes a GuardedTargetSuccession, and anything else an IfNode. After `first a`, `then` makes a succession, `if` a guarded succession, and `;` or `{` the initial node. A cross multiplicity or `name ::>` before the end is only in a ConnectorEnd, so it makes a succession. Likewise, after `transition`, the UsageDeclaration and `first` are there when a `first` comes before the trigger, guard, effect or `then`.
+
+### 5. A send node's declaration has the `action` keyword
+
+SendNode (8.2.2.17.4) is printed `OccurrenceUsagePrefix ActionUsageDeclaration? 'send' …`, where ActionUsageDeclaration is `UsageDeclaration ValuePart?`, with no `action`. Every other action node, and SendNodeDeclaration in the same clause, has ActionNodeUsageDeclaration, `'action' UsageDeclaration?`. Without the keyword, `x send y;` would be a send node named `x`, and `x` would be ambiguous with a usage without a keyword.
+
+**Reading:** `ActionNodeUsageDeclaration? 'send'`, as for the other action nodes: `action s send x;` and `send x;`.
+
+### 6. The target of an assignment is what comes before the first `.`
+
+AssignmentNodeDeclaration (8.2.2.17.5) is `'assign' AssignmentTargetMember FeatureChainMember ':=' …`, where the target is `( NonFeatureChainPrimaryExpression '.' )?`. A chain `a.b.c` could be the referent alone, or the target `a` and the referent `b.c`. Clause 7.17.9 says: in `assign sim.vehicle.position := …`, "the target of the assignment below is `sim`", and "the referent feature chain is `vehicle.position`".
+
+**Reading:** a qualified name with no `.` after it is the referent, and the target is implicit (7.17.9). Otherwise the primary expression before the first `.` is the target, and the chain after it is the referent.
+
+### 7. A state body has action nodes
+
+StateBodyItem (8.2.2.18.1) has BehaviorUsageMembers but no ActionNodeMember, so `action stop terminate;` would not be in a state body. The specification's own example of a terminate action in a state does exactly that (7.18.3, `state def OnOff6 { … action stop terminate; }`).
+
+**Reading:** state bodies have the action nodes that action bodies have. Other bodies (part and other definition bodies) do not, and an action node there is reported.
+
 ## Also confirmed, without an ambiguity
 
 - **The KerML keywords that SysML does not reserve are names.** `feature`, `class`, `typed` and the like are lexed as names in SysML text (8.2.2.1.2), so `feature : class;` is a usage named `feature`.
 - **`variant` with a qualified name is a VariantReference** (8.2.2.6.3): `variant a::b;` refers to an existing usage. A variant that declares a new usage has a keyword or prefix: `variant part v;`, `variant ref r;`.
 - **A binding or succession usage needs its ends** (8.2.2.13.2, 8.2.2.13.3). Unlike KerML's `binding` and `succession` (KerML 8.2.5.5.2, 8.2.5.5.3), `binding b;` and `succession s;` are not SysML: `bind` or `first` and both ends are required.
+- **A transition's trigger comes before its guard.** TransitionUsage (8.2.2.18.3) is `… ( accept … )? ( if … )? ( do … )? 'then' …`, and an effect has no `;` before `then`. Two examples in 7.18.3 write `if isEnabled accept …` and `do action powerUp : PowerUp; then on;`; they are reported, and recorded as invalid snippets with the rest of the corpus.
 - **An interface body has no usage without a keyword or `end`.** InterfaceBodyItem (8.2.2.14.1) allows ReferenceUsage, which has `ref`, but not DefaultReferenceUsage or ExtendedUsage; `x : T;` and `#m x : T;` there are reported. `end x : P ref y;` is a ReferenceUsage with a cross feature, which an interface body allows. `end x : T;` is a DefaultInterfaceEnd, a port usage, in the body of an interface usage as of an interface definition, since both have an InterfaceBody.
 
 ## Consequences
 
-- `crates/sysml-syntax` implements both readings in `grammar/sysml.rs`, citing this ADR. The tests `an_end_usage_and_its_cross_feature` and `a_metadata_usage_is_defined_by_its_definition` pin them; `binding_connectors`, `successions` and `an_interface_body_has_no_usage_without_a_keyword_or_end` (`tests/sysml_connections.rs`) pin the confirmations.
+- `crates/sysml-syntax` implements both readings in `grammar/sysml.rs`, citing this ADR. The tests `an_end_usage_and_its_cross_feature` and `a_metadata_usage_is_defined_by_its_definition` pin them; `binding_connectors`, `successions` and `an_interface_body_has_no_usage_without_a_keyword_or_end` (`tests/sysml_connections.rs`) pin the confirmations; `tests/sysml_actions_states.rs` pins readings 3–7.
 - If the OMG corrects either production, the corresponding test changes and this ADR is amended.

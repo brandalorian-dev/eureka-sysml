@@ -52,6 +52,9 @@ pub(crate) struct Parser {
     /// Whether the text is SysML: the members are SysML's (SysML 8.2.2), on KerML's names,
     /// expressions and framework.
     sysml: bool,
+    /// Whether the member just parsed is an entry action of a state, or an entry transition after
+    /// one: a `then` that follows is an EntryTransitionMember (SysML 8.2.2.18.1).
+    after_entry: bool,
 }
 
 impl Parser {
@@ -82,6 +85,7 @@ impl Parser {
             events: Vec::new(),
             fuel: std::cell::Cell::new(FUEL),
             sysml: false,
+            after_entry: false,
         }
     }
 
@@ -93,6 +97,16 @@ impl Parser {
     /// Whether the text is SysML.
     pub(crate) fn sysml(&self) -> bool {
         self.sysml
+    }
+
+    /// Whether the member just parsed is a state's entry action or an entry transition.
+    pub(crate) fn after_entry(&self) -> bool {
+        self.after_entry
+    }
+
+    /// Record whether the member just parsed is a state's entry action or an entry transition.
+    pub(crate) fn set_after_entry(&mut self, after_entry: bool) {
+        self.after_entry = after_entry;
     }
 
     /// The kind of the `n`-th significant token ahead, or `Eof`. A production that looks ahead

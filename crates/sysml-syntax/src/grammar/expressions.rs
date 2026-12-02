@@ -154,6 +154,17 @@ fn prefix(p: &mut Parser) -> Option<CompletedMarker> {
 
 /// PrimaryExpression (KerML 8.2.5.8.2): a base expression and its postfix operations.
 fn primary(p: &mut Parser) -> Option<CompletedMarker> {
+    primary_with(p, true)
+}
+
+/// NonFeatureChainPrimaryExpression (KerML 8.2.5.8.2): a primary expression that is not a
+/// FeatureChainExpression, whose `.` and feature chain are left to the caller (the target of an
+/// assignment, SysML 8.2.2.17.5).
+pub(super) fn non_feature_chain_primary(p: &mut Parser) -> Option<CompletedMarker> {
+    primary_with(p, false)
+}
+
+fn primary_with(p: &mut Parser, chains: bool) -> Option<CompletedMarker> {
     let mut lhs = base(p)?;
     loop {
         lhs = match p.current() {
@@ -172,7 +183,7 @@ fn primary(p: &mut Parser) -> Option<CompletedMarker> {
                 m.complete(p, K::MetadataAccessExpression)
             }
             // FeatureChainExpression: `NonFeatureChainPrimaryArgument '.' FeatureChainMember`.
-            K::Dot if at_qualified_name(p, 1) => {
+            K::Dot if chains && at_qualified_name(p, 1) => {
                 let m = lhs.precede(p);
                 p.bump();
                 qualified_name_or_chain(p, "KerML 8.2.5.8.2");

@@ -577,6 +577,49 @@ syntax_kinds! {
         FlowUsage,
         /// `succession flow` (SysML 8.2.2.16).
         SuccessionFlowUsage,
+        /// `action def` (SysML 8.2.2.17.1).
+        ActionDefinition,
+        /// `action`, the body of an `if`, `while`, `loop` or `for`, or an empty entry, do, exit or
+        /// effect action (SysML 8.2.2.17.2, 8.2.2.17.7, 8.2.2.18).
+        ActionUsage,
+        /// `first a;` in an action body: the initial node (SysML 8.2.2.17.1).
+        InitialNodeMember,
+        /// `perform` (SysML 8.2.2.17.2).
+        PerformActionUsage,
+        /// `merge` (SysML 8.2.2.17.3).
+        MergeNode,
+        /// `decide` (SysML 8.2.2.17.3).
+        DecisionNode,
+        /// `join` (SysML 8.2.2.17.3).
+        JoinNode,
+        /// `fork` (SysML 8.2.2.17.3).
+        ForkNode,
+        /// `accept` (SysML 8.2.2.17.4).
+        AcceptActionUsage,
+        /// `send` (SysML 8.2.2.17.4).
+        SendActionUsage,
+        /// `at`, `after` or `when` and its argument: the trigger of an accepted payload (SysML
+        /// 8.2.2.17.4).
+        TriggerInvocationExpression,
+        /// `assign` (SysML 8.2.2.17.5).
+        AssignmentActionUsage,
+        /// `terminate` (SysML 8.2.2.17.6).
+        TerminateActionUsage,
+        /// `if` (SysML 8.2.2.17.7).
+        IfActionUsage,
+        /// `while`, or `loop` (SysML 8.2.2.17.7).
+        WhileLoopActionUsage,
+        /// `for` (SysML 8.2.2.17.7).
+        ForLoopActionUsage,
+        /// `state def` (SysML 8.2.2.18.1).
+        StateDefinition,
+        /// `state` (SysML 8.2.2.18.2).
+        StateUsage,
+        /// `exhibit` (SysML 8.2.2.18.2).
+        ExhibitStateUsage,
+        /// `transition`, a target transition in a state body, or a guarded or default succession
+        /// in an action body (SysML 8.2.2.17.8, 8.2.2.18.3).
+        TransitionUsage,
         /// `ref`, a usage with no keyword, a variant reference, or a feature of a metadata body
         /// (SysML 8.2.2.6.3, 8.2.2.27).
         ReferenceUsage,

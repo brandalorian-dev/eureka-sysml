@@ -555,7 +555,29 @@ pub(super) fn flow_end(p: &mut Parser, clause: &'static str) {
 /// A name followed by a specialization or a value, or by a multiplicity and a specialization, is
 /// the payload's identification; otherwise it is the payload's type.
 pub(super) fn payload_feature(p: &mut Parser) {
+    payload(p, false);
+}
+
+/// PayloadParameter (SysML 8.2.2.17.4), the payload of an accept action: a PayloadFeature, or
+/// `Identification PayloadFeatureSpecializationPart? TriggerValuePart`, where TriggerValuePart is
+/// `( 'at' | 'after' ) ArgumentMember | 'when' ArgumentExpressionMember`.
+pub(super) fn payload_parameter(p: &mut Parser) {
+    payload(p, true);
+}
+
+fn at_trigger(p: &Parser, n: usize) -> bool {
+    matches!(p.nth(n), K::AtKw | K::AfterKw | K::WhenKw)
+}
+
+/// A PayloadFeature, or with `trigger` a PayloadParameter.
+fn payload(p: &mut Parser, trigger: bool) {
     let m = p.start();
+    if trigger && (at_trigger(p, 0) || (is_name(p.current()) && at_trigger(p, 1))) {
+        identification(p);
+        trigger_value(p);
+        m.complete(p, K::PayloadFeature);
+        return;
+    }
     let specializes = |n: usize| {
         at_typed_by(p, n)
             || matches!(
@@ -595,7 +617,9 @@ pub(super) fn payload_feature(p: &mut Parser) {
         }
         n
     };
+    // An empty Identification, `: T`, is identified too (`accept : Signal = …`, SysML 7.17.8).
     let identified = p.at(K::Lt)
+        || specializes(0)
         || (is_name(p.current())
             && (specializes(1)
                 || matches!(p.nth(1), K::Eq | K::ColonEq | K::DefaultKw)
@@ -603,7 +627,11 @@ pub(super) fn payload_feature(p: &mut Parser) {
     if identified {
         identification(p);
         feature_specialization_part(p);
-        feature_value(p);
+        if trigger && at_trigger(p, 0) {
+            trigger_value(p);
+        } else {
+            feature_value(p);
+        }
     } else if p.at(K::LBracket) {
         multiplicity_bounds(p);
         if at_qualified_name(p, 0) {
@@ -616,4 +644,15 @@ pub(super) fn payload_feature(p: &mut Parser) {
         }
     }
     m.complete(p, K::PayloadFeature);
+}
+
+/// TriggerValuePart (SysML 8.2.2.17.4): a FeatureValue whose value is a TriggerExpression, `( 'at'
+/// | 'after' ) ArgumentMember` or `'when' ArgumentExpressionMember`, with an expression argument.
+fn trigger_value(p: &mut Parser) {
+    let value = p.start();
+    let m = p.start();
+    p.bump();
+    expression(p);
+    m.complete(p, K::TriggerInvocationExpression);
+    value.complete(p, K::FeatureValue);
 }

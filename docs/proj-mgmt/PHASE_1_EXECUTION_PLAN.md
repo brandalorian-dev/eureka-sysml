@@ -1,6 +1,6 @@
 # Eureka SysML: Phase 1 execution plan
 
-Status: Draft v1.26 · 2026-12-01 · Covers PROJECT_PLAN v0.7 §6, Phases 1a and 1b (Release 0.1 "Language")
+Status: Draft v1.27 · 2026-12-01 · Covers PROJECT_PLAN v0.7 §6, Phases 1a and 1b (Release 0.1 "Language")
 
 This plan breaks Phase 1 into ordered steps, each small enough for one or a few pull requests. PROJECT_PLAN.md remains the source of truth for scope, architecture and budgets. Where this plan finds something the project plan does not settle, it is listed under [decisions](#24-decisions-and-their-recommended-defaults), and settled by the [decision methodology](#25-decision-methodology): each recommended default is evaluated during the step that first depends on it.
 
@@ -32,6 +32,7 @@ Change history:
 - v1.24: step 1a.12 done, and Phase 1a with it (evidence in `docs/proj-mgmt/evidence/1a.12-phase-1a-close-out.md`). Every exit criterion of §5.1 holds, with the deferrals the owner approved. X1.2 is restated: a spec snippet that names what it does not declare gives exactly the open names and diagnostics recorded for it (ADR 0016). Phase 1a took 10 calendar days against 10–14 estimated weeks, so the Phase 1b steps are re-estimated at the measured rate, as the owner chose: about 6–13 calendar days.
 - v1.25: step 1b.1 in progress, in four PRs by clause group as the owner chose: 8.2.2.1–8.2.2.12 with the metadata of 8.2.2.27, which the definitions and usages need first; then 8.2.2.13–8.2.2.16; 8.2.2.17–8.2.2.18; and 8.2.2.19–8.2.2.27 with the corpus criterion. After the first, 26 of the 58 SysML library files parse with zero diagnostics. ADR 0026 records the readings.
 - v1.26: step 1b.1's second PR, 8.2.2.13–8.2.2.16: connections, bindings and successions as usages, interfaces, allocations and flows. 28 of the 58 SysML library files parse with zero diagnostics, and no line of the corpus with one of these usages has a diagnostic.
+- v1.27: step 1b.1's third PR, 8.2.2.17–8.2.2.18: actions (control nodes, send and accept, assignment, terminate, structured control, successions) and states (entry, do and exit actions, transitions). 31 of the 58 SysML library files parse with zero diagnostics. ADR 0026 gains readings 3–7.
 
 ## 1. Executive summary
 
@@ -396,6 +397,7 @@ Each step below gives its goal, the spec clauses, what it delivers, the tests to
 - **Status:** in progress, in four PRs by clause group, as the owner chose on 2026-12-01.
   - **First PR:** 8.2.2.1–8.2.2.12, and the metadata of 8.2.2.27, which the prefixes of every definition and usage need. One test per production (`crates/sysml-syntax/tests/sysml_structure.rs`). 26 of the 58 SysML library files parse with zero diagnostics and round-trip; every other one stops first at a keyword of a later clause. ADR 0026 records two readings: `end` before occurrence usages and usages without a keyword, as the libraries write them, and `defined by` in a metadata usage.
   - **Second PR:** 8.2.2.13–8.2.2.16: connections, bindings and successions as usages, interfaces (an `end` without a keyword in an interface body is a port usage), allocations, flows and messages (`crates/sysml-syntax/tests/sysml_connections.rs`). 28 library files parse with zero diagnostics; in the whole corpus, no line with one of these usages, or an `end`, has a diagnostic.
+  - **Third PR:** 8.2.2.17–8.2.2.18: actions and states (`crates/sysml-syntax/tests/sysml_actions_states.rs`). 31 library files parse with zero diagnostics, and no corpus line with an action or state keyword has one, other than lines with a keyword of the fourth PR's clauses. ADR 0026 records five more readings: a target or a member after `then`; `if` and `first` decided by what follows; a send node's `action` keyword; the target of an assignment; action nodes in state bodies.
 - **Goal:** parse the SysML textual notation, reusing the KerML lexer, expressions and framework.
 - **Clauses:** SysML 8.2.2, in clause order:
   - 8.2.2.1 overview and lexical structure
