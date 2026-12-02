@@ -829,3 +829,23 @@ fn private_imports_in_a_ring_do_not_make_one_cycle_of_the_ring() {
         "{outside} of the queries of what packages show reran:\n{reran:#?}"
     );
 }
+
+#[test]
+fn a_conjugated_port_typing_resolves_to_the_conjugate_of_the_port_definition() {
+    // SysML 8.2.2.12, Note 2: `~Q` names the port definition Q, and resolves to the
+    // ConjugatedPortDefinition that Q owns (Note 1).
+    let db = Database::default();
+    let file = SourceFile::new(
+        &db,
+        FileId(0),
+        "test.sysml".to_string(),
+        Language::SysML,
+        "package P { port def Q; part def N; part p : ~Q; part n : ~N; }".to_string(),
+    );
+    let project = Project::new(&db, vec![file]);
+    expect![[r#"
+        ConjugatedPortTyping Q -> P::Q::(ConjugatedPortDefinition)
+        ConjugatedPortTyping N -> unresolved
+    "#]]
+    .assert_eq(&resolutions(&db, project, file));
+}

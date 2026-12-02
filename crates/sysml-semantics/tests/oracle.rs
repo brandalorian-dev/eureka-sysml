@@ -161,7 +161,7 @@ fn theirs(
     // by the element that owns it.
     let child_owner = if role == "rel" { owner } else { Some(m) };
     for c in node.children("ownedRelationship") {
-        if implied_by_pilot(c).is_none() {
+        if implied_by_pilot(node, c).is_none() {
             theirs(c, depth + 1, "rel", child_owner, out);
         }
     }
@@ -186,17 +186,24 @@ fn related_element(rel: &xmi::Node) -> Option<&xmi::Node> {
 /// Owned relationships of the oracle that the lowering does not build, and why (ADR 0027): the
 /// pilot adds them, but they are implied elements, which no production of SysML 8.2.2 synthesizes
 /// and step 1b.3 adds with the semantics. They are left out of the oracle's lines with their
-/// subtrees, so that any other difference still fails.
-fn implied_by_pilot(rel: &xmi::Node) -> Option<&'static str> {
+/// subtrees, so that any other difference still fails. `owner` owns `rel`.
+fn implied_by_pilot(owner: &xmi::Node, rel: &xmi::Node) -> Option<&'static str> {
     let e = related_element(rel)?;
     let empty = |n: &xmi::Node| n.children.iter().all(|c| c.tag != "ownedRelationship");
     match (xsi_type(rel), xsi_type(e)) {
-        ("OwningMembership", "Multiplicity") if empty(e) => Some(
-            "the pilot gives a feature the default multiplicity [1..1] that SysML 7.6.3 \
+        // The empty multiplicity of an individual definition is written by its production
+        // (EmptyMultiplicityMember, SysML 8.2.2.9.1), so it is compared; the implied default is a
+        // usage's or a connector end's.
+        ("OwningMembership", "Multiplicity")
+            if empty(e) && !xsi_type(owner).ends_with("Definition") =>
+        {
+            Some(
+                "the pilot gives a feature the default multiplicity [1..1] that SysML 7.6.3 \
              describes (an attribute, item, part or port usage owned by a type, with no owned \
              subsetting or redefinition) and a connector end has, as an empty Multiplicity whose \
              subsetting of Base::exactlyOne is implied: an implied element, of step 1b.3",
-        ),
+            )
+        }
         ("ObjectiveMembership", "RequirementUsage")
             if e.attr("declaredName").is_none()
                 && e.children("ownedRelationship")

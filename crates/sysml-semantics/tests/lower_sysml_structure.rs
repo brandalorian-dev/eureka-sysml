@@ -533,3 +533,69 @@ fn metadata_definitions_and_usages() {
         "#]],
     );
 }
+
+#[test]
+fn metadata_in_a_relationship_body_annotates_the_relationship() {
+    // RelationshipBody holds only OwnedAnnotations (8.2.2.2): metadata in it is an Annotation
+    // whose annotatedElement is its owningAnnotatedElement, the relationship (KerML 8.3.2.3.3).
+    check(
+        "part def A; alias B for A { @M; } dependency A to B { @M; }",
+        expect![[r#"
+            OwningMembership
+              · PartDefinition declaredName="A"
+            Membership memberName="B" memberElement->A
+              Annotation annotatedElement->owner
+                · MetadataUsage
+                  FeatureTyping typedFeature->owner type->M
+            OwningMembership
+              · Dependency client->A supplier->B
+                Annotation annotatedElement->owner
+                  · MetadataUsage
+                    FeatureTyping typedFeature->owner type->M
+        "#]],
+    );
+}
+
+// Members of later clauses that the parts of this step build on.
+
+#[test]
+fn an_initial_node_member_is_a_membership() {
+    // InitialNodeMember (8.2.2.17.1) names its feature: a Membership with that memberElement, as
+    // a FeatureMembership's memberFeature is the feature it owns (KerML 8.3.3.1.6; ADR 0027).
+    check(
+        "action def A { first start; action start; }",
+        expect![[r#"
+        OwningMembership
+          · ActionDefinition declaredName="A"
+            Membership memberElement->start
+            FeatureMembership
+              · ActionUsage declaredName="start" isComposite=true
+    "#]],
+    );
+}
+
+#[test]
+fn an_expose_is_a_protected_import_of_all() {
+    // Expose (8.2.2.26.2), MembershipExpose and NamespaceExpose: always protected and isImportAll
+    // (8.3.26.2, validateExposeVisibility, validateExposeIsImportAll).
+    check(
+        "view v { expose P::a; expose P::*; expose P::**; expose P[@M]; }",
+        expect![[r#"
+            OwningMembership
+              · ViewUsage declaredName="v"
+                MembershipExpose isImportAll=true visibility=protected importedMembership->P::a
+                NamespaceExpose isImportAll=true visibility=protected target->P
+                MembershipExpose isImportAll=true isRecursive=true visibility=protected importedMembership->P
+                NamespaceExpose isImportAll=true visibility=protected target-><Package>
+                  · Package
+                    MembershipImport importedMembership->P
+                    ElementFilterMembership
+                      · OperatorExpression operator="@"
+                        ParameterMembership
+                          · Feature direction=in
+                            FeatureTyping typedFeature->owner type->M
+                        ReturnParameterMembership
+                          · Feature direction=out
+        "#]],
+    );
+}

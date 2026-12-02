@@ -153,6 +153,24 @@ fn may_be_composite(m: M) -> bool {
 }
 
 impl Lowerer<'_> {
+    /// A SysML element in the body of the relationship `owner`. RelationshipBody holds only
+    /// OwnedAnnotations (SysML 8.2.2.2), so metadata is an Annotation whose annotatedElement is
+    /// its owningAnnotatedElement, the relationship (KerML 8.3.2.3.3; ADR 0027, 5).
+    pub(super) fn sysml_relationship_owned_element(&mut self, owner: ElementIx, n: &SyntaxNode) {
+        let Some(m) = metaclass(n.kind()) else {
+            return;
+        };
+        let rel = if m == M::MetadataUsage {
+            let a = self.rel(owner, M::Annotation, n);
+            self.g.add_target(a, Endpoint::Element(owner));
+            a
+        } else {
+            owner
+        };
+        let e = self.related(rel, m, n);
+        self.sysml_element(e, n, M::Annotation);
+    }
+
     /// A SysML member of `owner`'s body: its membership, and the element it owns.
     pub(super) fn sysml_member(&mut self, owner: ElementIx, n: &SyntaxNode, ctx: Context) {
         let kind = n.kind();
@@ -160,15 +178,17 @@ impl Lowerer<'_> {
             K::SourceSuccession => self.source_succession(owner, n),
             K::InitialNodeMember => {
                 // InitialNodeMember : FeatureMembership = MemberPrefix 'first'
-                // memberFeature = [QualifiedName] RelationshipBody (SysML 8.2.2.17.1)
-                let r = self.rel(owner, M::FeatureMembership, n);
+                // memberFeature = [QualifiedName] RelationshipBody (SysML 8.2.2.17.1). A
+                // FeatureMembership's memberFeature is its owned member feature (KerML 8.3.3.1.6),
+                // which a name cannot give: a Membership, whose memberElement is stored (ADR 0027).
+                let r = self.rel(owner, M::Membership, n);
                 self.visibility(r, n);
                 if let Some(end) = self.reference_in(r, n) {
                     self.g.add_target(r, end);
                 }
                 self.relationship_body(r, n);
             }
-            K::Expose => {}
+            K::Expose => self.import_like(owner, n, true),
             _ => {
                 let Some(m) = metaclass(kind) else {
                     return;
