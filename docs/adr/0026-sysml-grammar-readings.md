@@ -60,7 +60,7 @@ AssignmentNodeDeclaration (8.2.2.17.5) is `'assign' AssignmentTargetMember Featu
 
 StateBodyItem (8.2.2.18.1) has BehaviorUsageMembers but no ActionNodeMember, so `action stop terminate;` would not be in a state body. The specification's own example of a terminate action in a state does exactly that (7.18.3, `state def OnOff6 { … action stop terminate; }`).
 
-**Reading:** state bodies have the action nodes that action bodies have. Other bodies (part and other definition bodies) do not, and an action node there is reported.
+**Reading:** state bodies have the action nodes that action bodies have. Other bodies (part and other definition bodies) do not, and an action node there is reported. In a state body, `if` and `accept` also begin a TargetTransitionUsage (8.2.2.18.3); as in reading 4, what follows the guard or the AcceptParameterPart decides: an effect or `then` (or a guard, after `accept`) makes the transition, anything else the IfNode or AcceptNode.
 
 ## Also confirmed, without an ambiguity
 
@@ -72,5 +72,5 @@ StateBodyItem (8.2.2.18.1) has BehaviorUsageMembers but no ActionNodeMember, so 
 
 ## Consequences
 
-- `crates/sysml-syntax` implements both readings in `grammar/sysml.rs`, citing this ADR. The tests `an_end_usage_and_its_cross_feature` and `a_metadata_usage_is_defined_by_its_definition` pin them; `binding_connectors`, `successions` and `an_interface_body_has_no_usage_without_a_keyword_or_end` (`tests/sysml_connections.rs`) pin the confirmations; `tests/sysml_actions_states.rs` pins readings 3–7.
+- `crates/sysml-syntax` implements these readings in `grammar/sysml.rs`, citing this ADR. The tests `an_end_usage_and_its_cross_feature` and `a_metadata_usage_is_defined_by_its_definition` pin them; `binding_connectors`, `successions` and `an_interface_body_has_no_usage_without_a_keyword_or_end` (`tests/sysml_connections.rs`) pin the confirmations; `tests/sysml_actions_states.rs` pins readings 3–7.
 - If the OMG corrects either production, the corresponding test changes and this ADR is amended.

@@ -129,4 +129,7 @@ pub(super) fn body(p: &mut Parser, context: Context, clause: &'static str) {
     root::members(p, context);
     p.expect(K::RBrace, "syntax::expected-token", clause);
     m.complete(p, K::Body);
+    // An entry action that ends a nested state body is not before the next member of this one
+    // (SysML 8.2.2.18.1).
+    p.set_after_entry(false);
 }

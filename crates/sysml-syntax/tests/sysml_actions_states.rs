@@ -142,6 +142,68 @@ fn only_action_and_state_bodies_have_action_nodes() {
         assert_eq!(codes(text), ["syntax::misplaced-member"], "{text}");
     }
     assert!(codes("state def S { action stop terminate; }").is_empty());
+    // In a state body, `if` and `accept` are action nodes unless a guard, an effect or `then`
+    // makes them a transition (ADR 0026).
+    check_sysml(
+        "state def S { if x { } accept T; accept U do send v then s; if g do send v then s; }",
+        expect![[r#"
+            StateDefinition
+              "state"
+              "def"
+              Identification "S"
+              Body
+                "{"
+                IfActionUsage
+                  "if"
+                  FeatureReferenceExpression
+                    QualifiedName "x"
+                  ActionUsage
+                    Body "{" "}"
+                AcceptActionUsage
+                  "accept"
+                  PayloadFeature
+                    OwnedFeatureTyping
+                      QualifiedName "T"
+                  Body ";"
+                TransitionUsage
+                  AcceptActionUsage
+                    "accept"
+                    PayloadFeature
+                      OwnedFeatureTyping
+                        QualifiedName "U"
+                  SendActionUsage
+                    "do"
+                    "send"
+                    ReferenceUsage
+                      FeatureValue
+                        FeatureReferenceExpression
+                          QualifiedName "v"
+                  "then"
+                  Succession
+                    ConnectorEnd
+                      OwnedReferenceSubsetting
+                        QualifiedName "s"
+                  Body ";"
+                TransitionUsage
+                  "if"
+                  FeatureReferenceExpression
+                    QualifiedName "g"
+                  SendActionUsage
+                    "do"
+                    "send"
+                    ReferenceUsage
+                      FeatureValue
+                        FeatureReferenceExpression
+                          QualifiedName "v"
+                  "then"
+                  Succession
+                    ConnectorEnd
+                      OwnedReferenceSubsetting
+                        QualifiedName "s"
+                  Body ";"
+                "}"
+        "#]],
+    );
 }
 
 // SysML 8.2.2.17.4: send and accept action usages.
@@ -379,6 +441,8 @@ fn assignment_action_usages() {
                 "}"
         "#]],
     );
+    // A NonFeatureChainPrimaryExpression target that is not a name (8.2.2.17.5).
+    assert!(codes("action def A { assign f(x).y := 1; assign v#(1).y := 2; }").is_empty());
     assert_eq!(
         codes("action def A { assign x = 1; }"),
         ["syntax::expected-body", "syntax::expected-token"]
@@ -630,6 +694,28 @@ fn the_initial_node_and_successions() {
         ["syntax::misplaced-member"]
     );
     assert!(codes("part def P { first a then b; }").is_empty());
+    // Also with `succession` (8.2.2.17.8).
+    assert_eq!(
+        codes("part def P { succession first a if g then b; }"),
+        ["syntax::misplaced-member"]
+    );
+    // The initial node is a qualified name, not a feature chain (8.2.2.17.1).
+    assert_eq!(
+        codes("action def A { first a.b; }"),
+        ["syntax::expected-token"]
+    );
+    // Relationship and enumeration bodies report `first` as they do other members (recovery
+    // stops at the `then`, which reports more).
+    for text in [
+        "action def A { first start { first a then b; } }",
+        "enum def E { first a then b; }",
+    ] {
+        assert_eq!(
+            codes(text).first(),
+            Some(&"syntax::misplaced-member"),
+            "{text}"
+        );
+    }
 }
 
 #[test]
@@ -816,6 +902,42 @@ fn entry_do_and_exit_actions() {
                     FeatureValue
                       LiteralInteger "1"
                   Body ";"
+                "}"
+        "#]],
+    );
+}
+
+#[test]
+fn an_entry_action_ending_a_nested_state_does_not_reach_the_outer_body() {
+    // The `then off;` after a nested state whose last member is an entry action is a
+    // TargetTransitionUsage of the outer body, not an EntryTransitionMember (8.2.2.18.1).
+    check_sysml(
+        "state def S { state s { entry a; } then off { } }",
+        expect![[r#"
+            StateDefinition
+              "state"
+              "def"
+              Identification "S"
+              Body
+                "{"
+                StateUsage
+                  "state"
+                  Identification "s"
+                  Body
+                    "{"
+                    PerformActionUsage
+                      "entry"
+                      OwnedReferenceSubsetting
+                        QualifiedName "a"
+                      Body ";"
+                    "}"
+                TransitionUsage
+                  "then"
+                  Succession
+                    ConnectorEnd
+                      OwnedReferenceSubsetting
+                        QualifiedName "off"
+                  Body "{" "}"
                 "}"
         "#]],
     );
@@ -1097,6 +1219,14 @@ fn only_a_state_body_has_transitions() {
     assert_eq!(
         codes("state def S { abstract transition a then b; }"),
         ["syntax::misplaced-prefix"]
+    );
+    assert_eq!(
+        codes("part def P { abstract transition a then b; }"),
+        ["syntax::misplaced-member", "syntax::misplaced-prefix"]
+    );
+    assert_eq!(
+        codes("enum def E { transition a then b; }").first(),
+        Some(&"syntax::misplaced-member")
     );
     assert_eq!(
         codes("state def S { transition a accept X; }"),
