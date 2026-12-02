@@ -368,12 +368,13 @@ pub(super) fn member(p: &mut Parser, context: Context) {
                 state_subaction(p, m);
                 return;
             }
-            (_, K::FirstKw) => {
+            // Relationship, enumeration and metadata bodies report them below.
+            (_, K::FirstKw) if !restricted_body(context) => {
                 first_member(p, m, context);
                 return;
             }
-            (Context::Action, K::IfKw) => {
-                if_member(p, m);
+            (Context::Action | Context::State, K::IfKw) => {
+                if_member(p, m, context, after_entry);
                 return;
             }
             (Context::Action, K::ElseKw) => {
@@ -384,11 +385,11 @@ pub(super) fn member(p: &mut Parser, context: Context) {
                 m.complete(p, K::TransitionUsage);
                 return;
             }
-            (Context::State, K::IfKw | K::AcceptKw) => {
-                target_transition(p, m, after_entry);
+            (Context::State, K::AcceptKw) => {
+                state_accept(p, m);
                 return;
             }
-            (_, K::TransitionKw) => {
+            (_, K::TransitionKw) if !restricted_body(context) => {
                 if context != Context::State {
                     p.error(
                         "syntax::misplaced-member",
@@ -493,6 +494,15 @@ fn definition_body(context: Context) -> bool {
     matches!(
         context,
         Context::Type | Context::Interface | Context::Action | Context::State
+    )
+}
+
+/// The bodies that have only some members, and report the others: relationship (8.2.2.2),
+/// enumeration (8.2.2.8) and metadata (8.2.2.27) bodies.
+fn restricted_body(context: Context) -> bool {
+    matches!(
+        context,
+        Context::Relationship | Context::Enumeration | Context::Metadata
     )
 }
 
@@ -760,6 +770,13 @@ fn usage(p: &mut Parser, m: Marker, context: Context) {
         | K::FlowUsage
         | K::SuccessionFlowUsage => {
             let kind = connector_usage(p, token, kind, clause);
+            if kind == K::TransitionUsage && context != Context::Action {
+                p.error(
+                    "syntax::misplaced-member",
+                    "only an action body has a guarded succession",
+                    Some("SysML 8.2.2.17.1"),
+                );
+            }
             // InterfaceBody (8.2.2.14.1).
             let context = if kind == K::InterfaceUsage {
                 Context::Interface
@@ -843,6 +860,13 @@ fn usage(p: &mut Parser, m: Marker, context: Context) {
                 "a transition has no prefixes",
                 Some(clause),
             );
+            if context != Context::State {
+                p.error(
+                    "syntax::misplaced-member",
+                    "only a state body has transitions",
+                    Some("SysML 8.2.2.18.1"),
+                );
+            }
             transition_rest(p);
             kind
         }
@@ -960,8 +984,12 @@ fn send_part(p: &mut Parser) {
 /// sim.vehicle.position := …`, whose target is `sim` (7.17.9, ADR 0026).
 fn assignment_part(p: &mut Parser) {
     let clause = "SysML 8.2.2.17.5";
-    let bare =
-        at_qualified_name(p, 0) && p.peek(super::expressions::qualified_name_len(p, 0)) != K::Dot;
+    // A name that no postfix operation or `.` follows is the referent.
+    let bare = at_qualified_name(p, 0)
+        && !matches!(
+            p.peek(super::expressions::qualified_name_len(p, 0)),
+            K::Dot | K::LParen | K::Hash | K::LBracket | K::DotQuestion | K::Arrow
+        );
     if bare {
         qualified_name_or_chain(p, clause);
     } else {
@@ -1024,15 +1052,30 @@ fn action_body_parameter(p: &mut Parser) {
     m.complete(p, K::ActionUsage);
 }
 
-/// `if` in an action body, after its MemberPrefix: an IfNode (8.2.2.17.7), or a
-/// GuardedTargetSuccession (8.2.2.17.8), `GuardExpressionMember 'then'
-/// TransitionSuccessionMember UsageBody`, when `then` follows the expression (ADR 0026).
-fn if_member(p: &mut Parser, m: Marker) {
+/// `if` in an action or state body, after its MemberPrefix: an IfNode (8.2.2.17.7), or when
+/// `then` follows the expression, a GuardedTargetSuccession (8.2.2.17.8), `GuardExpressionMember
+/// 'then' TransitionSuccessionMember UsageBody` (ADR 0026). In a state body, the guard of a
+/// TargetTransitionUsage (8.2.2.18.3), whose effect may come before `then`; or, right after the
+/// entry action, an EntryTransitionMember ending with `;` (8.2.2.18.1).
+fn if_member(p: &mut Parser, m: Marker, context: Context, after_entry: bool) {
     p.bump();
     expression(p);
-    if p.at(K::ThenKw) {
-        transition_succession(p);
-        body(p, Context::Type, "SysML 8.2.2.17.8");
+    let state = context == Context::State;
+    if p.at(K::ThenKw) || (state && p.at(K::DoKw)) {
+        if state && after_entry && p.at(K::ThenKw) {
+            transition_succession(p);
+            p.expect(K::Semicolon, "syntax::expected-token", "SysML 8.2.2.18.1");
+            m.complete(p, K::TransitionUsage);
+            p.set_after_entry(true);
+            return;
+        }
+        if state {
+            effect_and_target(p);
+            body(p, Context::Action, "SysML 8.2.2.18.3");
+        } else {
+            transition_succession(p);
+            body(p, Context::Type, "SysML 8.2.2.17.8");
+        }
         m.complete(p, K::TransitionUsage);
         return;
     }
@@ -1048,6 +1091,25 @@ fn if_member(p: &mut Parser, m: Marker) {
         }
     }
     m.complete(p, K::IfActionUsage);
+}
+
+/// `accept` in a state body, after its MemberPrefix: the trigger of a TargetTransitionUsage
+/// (8.2.2.18.3) when a guard, an effect or `then` follows the AcceptParameterPart, or else an
+/// AcceptNode (8.2.2.17.4, ADR 0026).
+fn state_accept(p: &mut Parser, m: Marker) {
+    let trigger = p.start();
+    p.bump();
+    accept_parameter_part(p);
+    if matches!(p.current(), K::IfKw | K::DoKw | K::ThenKw) {
+        trigger.complete(p, K::AcceptActionUsage);
+        guard_effect_and_target(p);
+        body(p, Context::Action, "SysML 8.2.2.18.3");
+        m.complete(p, K::TransitionUsage);
+    } else {
+        trigger.abandon(p);
+        body(p, Context::Action, "SysML 8.2.2.17.4");
+        m.complete(p, K::AcceptActionUsage);
+    }
 }
 
 /// `first`, after its MemberPrefix: an InitialNodeMember, `'first' [QualifiedName]
@@ -1089,6 +1151,7 @@ fn first_part(p: &mut Parser, initial: bool) -> K {
         }
         return K::SuccessionAsUsage;
     }
+    let chain = p.peek(super::expressions::qualified_name_len(p, 0)) == K::Dot;
     let end = p.start();
     let subsetting = p.start();
     qualified_name_or_chain(p, clause);
@@ -1104,6 +1167,14 @@ fn first_part(p: &mut Parser, initial: bool) -> K {
         K::Semicolon | K::LBrace if initial => {
             subsetting.abandon(p);
             end.abandon(p);
+            if chain {
+                // InitialNodeMember (8.2.2.17.1): `'first' memberFeature = [QualifiedName]`.
+                p.error(
+                    "syntax::expected-token",
+                    "the initial node is a qualified name, not a feature chain",
+                    Some("SysML 8.2.2.17.1"),
+                );
+            }
             K::InitialNodeMember
         }
         _ => {
@@ -1234,9 +1305,20 @@ fn transition_tail(p: &mut Parser) {
         accept_parameter_part(p);
         trigger.complete(p, K::AcceptActionUsage);
     }
+    guard_effect_and_target(p);
+}
+
+/// The guard, effect and target of a transition: `( GuardExpressionMember )? (
+/// EffectBehaviorMember )? 'then' TransitionSuccessionMember`.
+fn guard_effect_and_target(p: &mut Parser) {
     if p.eat(K::IfKw) {
         expression(p);
     }
+    effect_and_target(p);
+}
+
+/// `( EffectBehaviorMember )? 'then' TransitionSuccessionMember`.
+fn effect_and_target(p: &mut Parser) {
     if p.at(K::DoKw) {
         effect(p);
     }
@@ -1259,24 +1341,6 @@ fn effect(p: &mut Parser) {
         kind
     };
     m.complete(p, kind);
-}
-
-/// A TargetTransitionUsage in a state body (SysML 8.2.2.18.3), at its trigger or guard; or, right
-/// after the entry action, a GuardedTargetSuccession, which is an EntryTransitionMember ending
-/// with `;` (8.2.2.18.1).
-fn target_transition(p: &mut Parser, m: Marker, after_entry: bool) {
-    if after_entry && p.at(K::IfKw) {
-        p.bump();
-        expression(p);
-        transition_succession(p);
-        p.expect(K::Semicolon, "syntax::expected-token", "SysML 8.2.2.18.1");
-        m.complete(p, K::TransitionUsage);
-        p.set_after_entry(true);
-        return;
-    }
-    transition_tail(p);
-    body(p, Context::Action, "SysML 8.2.2.18.3");
-    m.complete(p, K::TransitionUsage);
 }
 
 /// The declaration of a connection, binding, succession, interface, allocation, flow or message
