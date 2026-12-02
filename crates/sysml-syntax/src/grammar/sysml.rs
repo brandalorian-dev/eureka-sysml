@@ -273,7 +273,7 @@ pub(super) fn member(p: &mut Parser, context: Context) {
             recover(p, m);
             return;
         }
-        if !follows_then(p, n, production) {
+        if !follows_then(p, n, production, context) {
             p.error(
                 "syntax::misplaced-member",
                 "only an occurrence usage can follow `then`",
@@ -367,16 +367,20 @@ pub(super) fn member(p: &mut Parser, context: Context) {
 }
 
 /// Whether the member whose deciding token is the `n`-th ahead is an OccurrenceUsageElement, which
-/// a SourceSuccessionMember precedes (SysML 8.2.2.9.3): an occurrence usage by its keyword, or an
-/// IndividualUsage or PortionUsage (8.2.2.9.2) by its prefix.
-fn follows_then(p: &Parser, n: usize, production: Option<Production>) -> bool {
+/// a SourceSuccessionMember precedes (SysML 8.2.2.9.3): an occurrence usage by its keyword
+/// (`succession flow` a SuccessionFlowUsage, 8.2.2.16), or an IndividualUsage or PortionUsage
+/// (8.2.2.9.2) by its prefix. In an interface body, a DefaultInterfaceEnd too (8.2.2.14.1).
+fn follows_then(p: &Parser, n: usize, production: Option<Production>, context: Context) -> bool {
     match production {
         Some(Production::Usage) => {
-            usage_kind(p.peek(n)).is_some_and(|(k, _)| is_occurrence_usage(k))
+            (p.peek(n) == K::SuccessionKw && p.peek(n + 1) == K::FlowKw)
+                || usage_kind(p.peek(n)).is_some_and(|(k, _)| is_occurrence_usage(k))
         }
-        Some(Production::Declaration) => {
-            (0..n).any(|i| matches!(p.peek(i), K::IndividualKw | K::SnapshotKw | K::TimesliceKw))
-        }
+        Some(Production::Declaration) => (0..n).any(|i| match p.peek(i) {
+            K::IndividualKw | K::SnapshotKw | K::TimesliceKw => true,
+            K::EndKw => context == Context::Interface,
+            _ => false,
+        }),
         _ => false,
     }
 }
@@ -546,6 +550,15 @@ fn usage(p: &mut Parser, m: Marker, context: Context) {
         None if prefixes.reference => (K::ReferenceUsage, "SysML 8.2.2.6.3"),
         // IndividualUsage and PortionUsage (8.2.2.9.2).
         None if prefixes.individual || prefixes.portion => (K::OccurrenceUsage, "SysML 8.2.2.9.2"),
+        // InterfaceBodyItem (8.2.2.14.1) has no ExtendedUsage.
+        None if prefixes.extended && context == Context::Interface => {
+            p.error(
+                "syntax::misplaced-member",
+                "an interface body has no usage with only an extension keyword",
+                Some("SysML 8.2.2.14.1"),
+            );
+            (K::Usage, "SysML 8.2.2.14.1")
+        }
         None if prefixes.extended => (K::Usage, "SysML 8.2.2.27"),
         // DefaultInterfaceEnd (8.2.2.14.1): `'end' Usage`.
         None if context == Context::Interface && prefixes.end => (K::PortUsage, "SysML 8.2.2.14.1"),
