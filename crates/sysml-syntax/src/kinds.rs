@@ -546,7 +546,7 @@ syntax_kinds! {
         ItemUsage,
         /// `part def` (SysML 8.2.2.11).
         PartDefinition,
-        /// `part` (SysML 8.2.2.11).
+        /// `part` (SysML 8.2.2.11), and an actor or stakeholder (SysML 8.2.2.21.1).
         PartUsage,
         /// `port def` (SysML 8.2.2.12).
         PortDefinition,
@@ -620,8 +620,62 @@ syntax_kinds! {
         /// `transition`, a target transition in a state body, or a guarded or default succession
         /// in an action body (SysML 8.2.2.17.8, 8.2.2.18.3).
         TransitionUsage,
-        /// `ref`, a usage with no keyword, a variant reference, or a feature of a metadata body
-        /// (SysML 8.2.2.6.3, 8.2.2.27).
+        /// `calc def` (SysML 8.2.2.19).
+        CalculationDefinition,
+        /// `calc` (SysML 8.2.2.19).
+        CalculationUsage,
+        /// `constraint def` (SysML 8.2.2.20).
+        ConstraintDefinition,
+        /// `constraint`, or an assumed or required constraint (SysML 8.2.2.20, 8.2.2.21.1).
+        ConstraintUsage,
+        /// `assert` (SysML 8.2.2.20).
+        AssertConstraintUsage,
+        /// `requirement def` (SysML 8.2.2.21.1).
+        RequirementDefinition,
+        /// `requirement`, a verified requirement or an objective (SysML 8.2.2.21.2, 8.2.2.22,
+        /// 8.2.2.24).
+        RequirementUsage,
+        /// `satisfy` (SysML 8.2.2.21.2).
+        SatisfyRequirementUsage,
+        /// `concern def` (SysML 8.2.2.21.3).
+        ConcernDefinition,
+        /// `concern`, or a framed concern (SysML 8.2.2.21.3).
+        ConcernUsage,
+        /// `case def` (SysML 8.2.2.22).
+        CaseDefinition,
+        /// `case` (SysML 8.2.2.22).
+        CaseUsage,
+        /// `analysis def` (SysML 8.2.2.23).
+        AnalysisCaseDefinition,
+        /// `analysis` (SysML 8.2.2.23).
+        AnalysisCaseUsage,
+        /// `verification def` (SysML 8.2.2.24).
+        VerificationCaseDefinition,
+        /// `verification` (SysML 8.2.2.24).
+        VerificationCaseUsage,
+        /// `use case def` (SysML 8.2.2.25).
+        UseCaseDefinition,
+        /// `use case` (SysML 8.2.2.25).
+        UseCaseUsage,
+        /// `include` (SysML 8.2.2.25).
+        IncludeUseCaseUsage,
+        /// `view def` (SysML 8.2.2.26.1).
+        ViewDefinition,
+        /// `view` (SysML 8.2.2.26.2).
+        ViewUsage,
+        /// `expose` (SysML 8.2.2.26.2).
+        Expose,
+        /// `viewpoint def` (SysML 8.2.2.26.3).
+        ViewpointDefinition,
+        /// `viewpoint` (SysML 8.2.2.26.3).
+        ViewpointUsage,
+        /// `rendering def` (SysML 8.2.2.26.4).
+        RenderingDefinition,
+        /// `rendering`, or a view's rendering (SysML 8.2.2.26.1, 8.2.2.26.4).
+        RenderingUsage,
+        /// `ref`, a usage with no keyword, a variant reference, a feature of a metadata body, a
+        /// subject, or a parameter of an action node (SysML 8.2.2.6.3, 8.2.2.17, 8.2.2.21.1,
+        /// 8.2.2.27).
         ReferenceUsage,
         /// `metadata def` (SysML 8.2.2.27).
         MetadataDefinition,

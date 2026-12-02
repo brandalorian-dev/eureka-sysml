@@ -41,7 +41,7 @@ pub(super) fn members(p: &mut Parser, context: Context) {
             );
             result = false;
         }
-        if context == Context::Function && at_result_expression(p) {
+        if context.has_result() && at_result_expression(p) {
             // ResultExpressionMember: `MemberPrefix OwnedExpression`.
             let before = p.position();
             let m = p.start();
@@ -155,7 +155,29 @@ fn at_result_expression(p: &Parser) -> bool {
         },
         // `@` starts a metadata feature (8.2.5.12) here, not a classification.
         K::At => false,
+        // In SysML, `if` also starts an IfNode (SysML 8.2.2.17.7): a conditional expression has a
+        // `?` before any `{` or `;` (ADR 0026).
+        K::IfKw if p.sysml() => conditional_ahead(p, n + 1),
+        // `not satisfy` is a SatisfyRequirementUsage (SysML 8.2.2.21.2, ADR 0026).
+        K::NotKw if p.sysml() && p.peek(n + 1) == K::SatisfyKw => false,
         _ => at_expression(p, n),
+    }
+}
+
+/// Whether a `?` comes, outside brackets, before a `{`, `;` or `}` from the `n`-th token ahead:
+/// `if c ? a else b` is a conditional expression, `if c { … }` an IfNode.
+fn conditional_ahead(p: &Parser, n: usize) -> bool {
+    let mut depth = 0u32;
+    let mut i = n;
+    loop {
+        match p.peek(i) {
+            K::Question if depth == 0 => return true,
+            K::LParen | K::LBracket => depth += 1,
+            K::RParen | K::RBracket => depth = depth.saturating_sub(1),
+            K::Eof | K::LBrace | K::Semicolon | K::RBrace => return false,
+            _ => {}
+        }
+        i += 1;
     }
 }
 
@@ -530,6 +552,15 @@ pub(super) fn import(p: &mut Parser, m: Marker, visible: bool) {
         );
     }
     p.bump(); // `import`
+    import_part(p);
+    body(p, Context::Relationship, "KerML 8.2.3.4.2");
+    m.complete(p, K::Import);
+}
+
+/// What an import imports (KerML 8.2.3.4.2), after `import`, or what an expose exposes (SysML
+/// 8.2.2.26.2): `'all'?` and a MembershipImport or NamespaceImport, `QualifiedName ( '::' '*' )?
+/// ( '::' '**' )?`, or a FilterPackage, with `[ OwnedExpression ]`s after it.
+pub(super) fn import_part(p: &mut Parser) {
     p.eat(K::AllKw);
     qualified_name(p, "KerML 8.2.3.4.2");
     if p.at(K::ColonColon) && p.nth_at(1, K::Star) {
@@ -544,6 +575,4 @@ pub(super) fn import(p: &mut Parser, m: Marker, visible: bool) {
     while p.at(K::LBracket) {
         kernel::filter_package_member(p);
     }
-    body(p, Context::Relationship, "KerML 8.2.3.4.2");
-    m.complete(p, K::Import);
 }

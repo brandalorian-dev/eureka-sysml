@@ -86,4 +86,30 @@ enum Context {
     /// A state body (SysML 8.2.2.18.1): a definition body that also has entry, do and exit
     /// actions, and transitions.
     State,
+    /// A calculation body (SysML 8.2.2.19): an action body that also has `return` members and
+    /// ends with an optional result expression; also a constraint's.
+    Calculation,
+    /// A requirement body (SysML 8.2.2.21.1): a definition body that also has a subject,
+    /// assumed and required constraints, framed concerns, verified requirements, actors and
+    /// stakeholders; also a concern's and a viewpoint's.
+    Requirement,
+    /// A case body (SysML 8.2.2.22): an action body that also has a subject, actors and an
+    /// objective, and ends with an optional result expression.
+    Case,
+    /// A view definition body (SysML 8.2.2.26.1): a definition body that also has element
+    /// filters and renderings.
+    ViewDefinition,
+    /// A view usage body (SysML 8.2.2.26.2): a view definition body that also has exposes.
+    View,
+}
+
+impl Context {
+    /// The bodies that end with an optional result expression: a function body (KerML
+    /// 8.2.5.7.1), a calculation body (SysML 8.2.2.19) and a case body (8.2.2.22).
+    fn has_result(self) -> bool {
+        matches!(
+            self,
+            Context::Function | Context::Calculation | Context::Case
+        )
+    }
 }

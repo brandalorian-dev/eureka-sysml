@@ -54,6 +54,16 @@ fn definition_kind(keyword: K) -> Option<(K, &'static str)> {
         K::FlowKw => (K::FlowDefinition, "SysML 8.2.2.16"),
         K::ActionKw => (K::ActionDefinition, "SysML 8.2.2.17.1"),
         K::StateKw => (K::StateDefinition, "SysML 8.2.2.18.1"),
+        K::CalcKw => (K::CalculationDefinition, "SysML 8.2.2.19"),
+        K::ConstraintKw => (K::ConstraintDefinition, "SysML 8.2.2.20"),
+        K::RequirementKw => (K::RequirementDefinition, "SysML 8.2.2.21.1"),
+        K::ConcernKw => (K::ConcernDefinition, "SysML 8.2.2.21.3"),
+        K::CaseKw => (K::CaseDefinition, "SysML 8.2.2.22"),
+        K::AnalysisKw => (K::AnalysisCaseDefinition, "SysML 8.2.2.23"),
+        K::VerificationKw => (K::VerificationCaseDefinition, "SysML 8.2.2.24"),
+        K::ViewKw => (K::ViewDefinition, "SysML 8.2.2.26.1"),
+        K::ViewpointKw => (K::ViewpointDefinition, "SysML 8.2.2.26.3"),
+        K::RenderingKw => (K::RenderingDefinition, "SysML 8.2.2.26.4"),
         K::MetadataKw => (K::MetadataDefinition, "SysML 8.2.2.27"),
         _ => return None,
     })
@@ -93,6 +103,20 @@ fn usage_kind(keyword: K) -> Option<(K, &'static str)> {
         K::StateKw => (K::StateUsage, "SysML 8.2.2.18.2"),
         K::ExhibitKw => (K::ExhibitStateUsage, "SysML 8.2.2.18.2"),
         K::TransitionKw => (K::TransitionUsage, "SysML 8.2.2.18.3"),
+        K::CalcKw => (K::CalculationUsage, "SysML 8.2.2.19"),
+        K::ConstraintKw => (K::ConstraintUsage, "SysML 8.2.2.20"),
+        K::AssertKw => (K::AssertConstraintUsage, "SysML 8.2.2.20"),
+        K::RequirementKw => (K::RequirementUsage, "SysML 8.2.2.21.2"),
+        K::SatisfyKw => (K::SatisfyRequirementUsage, "SysML 8.2.2.21.2"),
+        K::ConcernKw => (K::ConcernUsage, "SysML 8.2.2.21.3"),
+        K::CaseKw => (K::CaseUsage, "SysML 8.2.2.22"),
+        K::AnalysisKw => (K::AnalysisCaseUsage, "SysML 8.2.2.23"),
+        K::VerificationKw => (K::VerificationCaseUsage, "SysML 8.2.2.24"),
+        K::UseKw => (K::UseCaseUsage, "SysML 8.2.2.25"),
+        K::IncludeKw => (K::IncludeUseCaseUsage, "SysML 8.2.2.25"),
+        K::ViewKw => (K::ViewUsage, "SysML 8.2.2.26.2"),
+        K::ViewpointKw => (K::ViewpointUsage, "SysML 8.2.2.26.3"),
+        K::RenderingKw => (K::RenderingUsage, "SysML 8.2.2.26.4"),
         _ => return None,
     })
 }
@@ -114,6 +138,20 @@ fn is_occurrence_usage(kind: K) -> bool {
             | K::SuccessionFlowUsage
             | K::StateUsage
             | K::ExhibitStateUsage
+            | K::CalculationUsage
+            | K::ConstraintUsage
+            | K::AssertConstraintUsage
+            | K::RequirementUsage
+            | K::SatisfyRequirementUsage
+            | K::ConcernUsage
+            | K::CaseUsage
+            | K::AnalysisCaseUsage
+            | K::VerificationCaseUsage
+            | K::UseCaseUsage
+            | K::IncludeUseCaseUsage
+            | K::ViewUsage
+            | K::ViewpointUsage
+            | K::RenderingUsage
     ) || is_action_usage(kind)
 }
 
@@ -230,6 +268,10 @@ fn production(p: &Parser, n: usize, prefixed: bool) -> Option<Production> {
         K::FilterKw => P::Filter,
         K::DefKw => P::Definition,
         _ if definition_kind(k).is_some() && next == K::DefKw => P::Definition,
+        // `use case def` (8.2.2.25).
+        K::UseKw if next == K::CaseKw && p.peek(n + 2) == K::DefKw => P::Definition,
+        // `not satisfy` (8.2.2.21.2, ADR 0026).
+        K::NotKw if next == K::SatisfyKw => P::Usage,
         K::MetadataKw | K::At => P::MetadataUsage,
         _ if usage_kind(k).is_some() => P::Usage,
         _ if at_usage_declaration(p, n) => P::Declaration,
@@ -256,6 +298,17 @@ pub(super) fn at_member_start(p: &Parser) -> bool {
                 | K::ExitKw
                 | K::ElseKw
                 | K::TransitionKw
+                | K::ReturnKw
+                | K::SubjectKw
+                | K::ActorKw
+                | K::StakeholderKw
+                | K::AssumeKw
+                | K::RequireKw
+                | K::FrameKw
+                | K::VerifyKw
+                | K::ObjectiveKw
+                | K::RenderKw
+                | K::ExposeKw
         )
         || !matches!(
             production(p, 0, false),
@@ -332,6 +385,19 @@ pub(super) fn member(p: &mut Parser, context: Context) {
         }
         return;
     }
+    // ReturnParameterMember (8.2.2.19): `MemberPrefix? 'return' UsageElement`, in a calculation
+    // body, and in a case body, since a case is a calculation (ADR 0026).
+    let returned = p.at(K::ReturnKw);
+    if returned {
+        if !matches!(context, Context::Calculation | Context::Case) {
+            p.error(
+                "syntax::misplaced-member",
+                "only a calculation or case body has a return parameter",
+                Some("SysML 8.2.2.19"),
+            );
+        }
+        p.bump();
+    }
     // VariantUsageMember (8.2.2.6.1): `MemberPrefix 'variant' VariantUsageElement`.
     let variant = p.at(K::VariantKw);
     if variant {
@@ -347,6 +413,15 @@ pub(super) fn member(p: &mut Parser, context: Context) {
     let (n, prefixed) = deciding(p);
     let k = p.peek(n);
     let production = production(p, n, prefixed);
+    if returned && !matches!(production, Some(P::Usage | P::Declaration)) {
+        p.error(
+            "syntax::expected-member",
+            "expected a usage after `return`",
+            Some("SysML 8.2.2.19"),
+        );
+        recover(p, m);
+        return;
+    }
     if then {
         if production.is_none() {
             p.error(
@@ -367,8 +442,87 @@ pub(super) fn member(p: &mut Parser, context: Context) {
     }
     // The members of action and state bodies that start with a keyword other than a usage's,
     // after their MemberPrefix.
-    if !variant && !prefixed {
+    if !variant && !prefixed && !returned {
         match (context, p.current()) {
+            // SubjectMember (8.2.2.21.1, 8.2.2.22): `MemberPrefix 'subject'
+            // UsageExtensionKeyword* Usage`, a reference usage.
+            (Context::Requirement | Context::Case, K::SubjectKw) => {
+                keyword_usage(p, m, K::ReferenceUsage, "SysML 8.2.2.21.1");
+                return;
+            }
+            // ActorMember and StakeholderMember (8.2.2.21.1): `MemberPrefix ( 'actor' |
+            // 'stakeholder' ) UsageExtensionKeyword* Usage`, part usages.
+            (Context::Requirement | Context::Case, K::ActorKw)
+            | (Context::Requirement, K::StakeholderKw) => {
+                keyword_usage(p, m, K::PartUsage, "SysML 8.2.2.21.1");
+                return;
+            }
+            // RequirementConstraintMember (8.2.2.21.1): `MemberPrefix? ( 'assume' | 'require' )
+            // ( OwnedReferenceSubsetting FeatureSpecializationPart? RequirementBody | (
+            // UsageExtensionKeyword* 'constraint' | UsageExtensionKeyword+ )
+            // ConstraintUsageDeclaration CalculationBody )`.
+            (Context::Requirement, K::AssumeKw | K::RequireKw) => {
+                let clause = "SysML 8.2.2.21.1";
+                p.bump();
+                if referenced_or_declared(p, K::ConstraintKw, clause) {
+                    body(p, Context::Calculation, clause);
+                } else {
+                    body(p, Context::Requirement, clause);
+                }
+                m.complete(p, K::ConstraintUsage);
+                return;
+            }
+            // FramedConcernMember (8.2.2.21.1): `MemberPrefix? 'frame'` and a concern, referenced
+            // or declared, with the body of a concern (ADR 0026).
+            (Context::Requirement, K::FrameKw) => {
+                let clause = "SysML 8.2.2.21.1";
+                p.bump();
+                referenced_or_declared(p, K::ConcernKw, clause);
+                body(p, Context::Requirement, clause);
+                m.complete(p, K::ConcernUsage);
+                return;
+            }
+            // RequirementVerificationMember (8.2.2.24): `MemberPrefix 'verify'` and a requirement,
+            // referenced or declared, and its RequirementBody.
+            (Context::Requirement, K::VerifyKw) => {
+                let clause = "SysML 8.2.2.24";
+                p.bump();
+                referenced_or_declared(p, K::RequirementKw, clause);
+                body(p, Context::Requirement, clause);
+                m.complete(p, K::RequirementUsage);
+                return;
+            }
+            // ObjectiveMember (8.2.2.22): `MemberPrefix 'objective' UsageExtensionKeyword*
+            // ConstraintUsageDeclaration RequirementBody`.
+            (Context::Case, K::ObjectiveKw) => {
+                let clause = "SysML 8.2.2.22";
+                p.bump();
+                prefix_metadata_list(p);
+                usage_declaration(p);
+                feature_value(p);
+                body(p, Context::Requirement, clause);
+                m.complete(p, K::RequirementUsage);
+                return;
+            }
+            // ViewRenderingMember (8.2.2.26.1): `MemberPrefix 'render'` and a rendering, referenced
+            // with a UsageBody, or declared as a Usage.
+            (Context::ViewDefinition | Context::View, K::RenderKw) => {
+                let clause = "SysML 8.2.2.26.1";
+                p.bump();
+                referenced_or_declared(p, K::RenderingKw, clause);
+                body(p, Context::Type, clause);
+                m.complete(p, K::RenderingUsage);
+                return;
+            }
+            // Expose (8.2.2.26.2): `'expose' ( MembershipExpose | NamespaceExpose )
+            // RelationshipBody`, which have the forms of the imports.
+            (Context::View, K::ExposeKw) => {
+                p.bump();
+                super::root::import_part(p);
+                body(p, Context::Relationship, "SysML 8.2.2.26.2");
+                m.complete(p, K::Expose);
+                return;
+            }
             (Context::State, K::EntryKw | K::DoKw | K::ExitKw) => {
                 state_subaction(p, m);
                 return;
@@ -378,11 +532,11 @@ pub(super) fn member(p: &mut Parser, context: Context) {
                 first_member(p, m, context);
                 return;
             }
-            (Context::Action | Context::State, K::IfKw) => {
+            (_, K::IfKw) if behavior_body(context) => {
                 if_member(p, m, context, after_entry);
                 return;
             }
-            (Context::Action, K::ElseKw) => {
+            (_, K::ElseKw) if action_body(context) => {
                 // DefaultTargetSuccession (8.2.2.17.8): `'else' TransitionSuccessionMember`.
                 p.bump();
                 transition_succession_after_then(p);
@@ -498,7 +652,24 @@ pub(super) fn member(p: &mut Parser, context: Context) {
 fn definition_body(context: Context) -> bool {
     matches!(
         context,
-        Context::Type | Context::Interface | Context::Action | Context::State
+        Context::Type
+            | Context::Interface
+            | Context::Action
+            | Context::State
+            | Context::Calculation
+            | Context::Requirement
+            | Context::Case
+            | Context::ViewDefinition
+            | Context::View
+    )
+}
+
+/// The bodies that have the members of an action body, ActionBodyItem (8.2.2.17.1): action,
+/// calculation (8.2.2.19) and case (8.2.2.22) bodies.
+fn action_body(context: Context) -> bool {
+    matches!(
+        context,
+        Context::Action | Context::Calculation | Context::Case
     )
 }
 
@@ -513,7 +684,7 @@ fn restricted_body(context: Context) -> bool {
 
 /// The bodies of actions and states (8.2.2.17.1, 8.2.2.18.1).
 fn behavior_body(context: Context) -> bool {
-    matches!(context, Context::Action | Context::State)
+    action_body(context) || context == Context::State
 }
 
 /// Whether the `n`-th token ahead, after a `then`, starts the target of a succession rather than
@@ -575,6 +746,12 @@ fn definition(p: &mut Parser, m: Marker) {
     let extended = prefix_metadata_list(p);
     misplaced(p, "SysML 8.2.2.6.1");
     let (kind, clause) = match definition_kind(p.current()) {
+        // UseCaseDefinition (8.2.2.25): `'use' 'case' 'def'`.
+        None if p.at(K::UseKw) && p.nth_at(1, K::CaseKw) && p.nth_at(2, K::DefKw) => {
+            p.bump();
+            p.bump();
+            (K::UseCaseDefinition, "SysML 8.2.2.25")
+        }
         Some(found) if p.nth_at(1, K::DefKw) => {
             p.bump();
             found
@@ -604,6 +781,17 @@ fn definition(p: &mut Parser, m: Marker) {
             | K::FlowDefinition
             | K::ActionDefinition
             | K::StateDefinition
+            | K::CalculationDefinition
+            | K::ConstraintDefinition
+            | K::RequirementDefinition
+            | K::ConcernDefinition
+            | K::CaseDefinition
+            | K::AnalysisCaseDefinition
+            | K::VerificationCaseDefinition
+            | K::UseCaseDefinition
+            | K::ViewDefinition
+            | K::ViewpointDefinition
+            | K::RenderingDefinition
     );
     if individual && !allowed_individual {
         p.error(
@@ -642,7 +830,7 @@ fn definition(p: &mut Parser, m: Marker) {
         K::ActionDefinition => body(p, Context::Action, clause),
         // StateDefBody (8.2.2.18.1).
         K::StateDefinition => state_body(p, clause),
-        _ => body(p, Context::Type, clause),
+        _ => body(p, body_context(kind), clause),
     }
     m.complete(p, kind);
 }
@@ -703,6 +891,11 @@ fn usage(p: &mut Parser, m: Marker, context: Context) {
     prefixes.extended = prefix_metadata_list(p);
     misplaced(p, "SysML 8.2.2.6.2");
     let prefixed = p.position() != start;
+    // SatisfyRequirementUsage (8.2.2.21.2): `'assert'? 'not'? 'satisfy'`, as 7.21.4 writes it
+    // (ADR 0026).
+    if p.at(K::NotKw) && p.nth_at(1, K::SatisfyKw) {
+        p.bump();
+    }
     let token = p.current();
     let keyword = usage_kind(token);
     // The places a usage cannot be, reported at its keyword.
@@ -732,7 +925,7 @@ fn usage(p: &mut Parser, m: Marker, context: Context) {
         }
         // A GuardedSuccession (8.2.2.17.8): an `if` before the `then`.
         Some((K::SuccessionAsUsage, _))
-            if context != Context::Action
+            if !action_body(context)
                 && !p.nth_at(1, K::FlowKw)
                 && first_ahead(p, &[K::IfKw, K::ThenKw]) == Some(K::IfKw) =>
         {
@@ -865,6 +1058,47 @@ fn usage(p: &mut Parser, m: Marker, context: Context) {
             }
             kind
         }
+        // AssertConstraintUsage (8.2.2.20): `'assert' 'not'? ( OwnedReferenceSubsetting
+        // FeatureSpecializationPart? | 'constraint' ConstraintUsageDeclaration ) CalculationBody`;
+        // or with `satisfy`, a SatisfyRequirementUsage (8.2.2.21.2).
+        K::AssertConstraintUsage => {
+            p.eat(K::NotKw);
+            if p.eat(K::SatisfyKw) {
+                satisfy_rest(p, clause);
+                K::SatisfyRequirementUsage
+            } else {
+                referenced_or_declared(p, K::ConstraintKw, clause);
+                body(p, Context::Calculation, clause);
+                kind
+            }
+        }
+        K::SatisfyRequirementUsage => {
+            satisfy_rest(p, clause);
+            kind
+        }
+        // UseCaseUsage (8.2.2.25): `'use' 'case' ConstraintUsageDeclaration CaseBody`.
+        K::UseCaseUsage => {
+            p.expect(K::CaseKw, "syntax::expected-token", clause);
+            usage_declaration(p);
+            feature_value(p);
+            body(p, Context::Case, clause);
+            kind
+        }
+        // IncludeUseCaseUsage (8.2.2.25): `'include' ( OwnedReferenceSubsetting
+        // FeatureSpecializationPart? | 'use' 'case' UsageDeclaration ) ValuePart? CaseBody`.
+        K::IncludeUseCaseUsage => {
+            if p.at(K::UseKw) {
+                p.bump();
+                p.expect(K::CaseKw, "syntax::expected-token", clause);
+                usage_declaration(p);
+            } else {
+                owned(p, K::OwnedReferenceSubsetting, true, clause);
+                feature_specialization_part(p);
+            }
+            feature_value(p);
+            body(p, Context::Case, clause);
+            kind
+        }
         // StateUsage (8.2.2.18.2): `'state' ActionUsageDeclaration StateUsageBody`.
         K::StateUsage => {
             usage_declaration(p);
@@ -890,14 +1124,102 @@ fn usage(p: &mut Parser, m: Marker, context: Context) {
             transition_rest(p);
             kind
         }
+        // The other usages: `keyword UsageDeclaration ValuePart?` and their bodies, which
+        // [`body_context`] gives (ViewUsage's declaration is optional, as every
+        // UsageDeclaration's is here).
         _ => {
             usage_declaration(p);
             feature_value(p);
-            body(p, Context::Type, clause);
+            body(p, body_context(kind), clause);
             kind
         }
     };
     m.complete(p, kind);
+}
+
+/// The rest of a SatisfyRequirementUsage (SysML 8.2.2.21.2), after `satisfy`: `(
+/// OwnedReferenceSubsetting FeatureSpecializationPart? | 'requirement' UsageDeclaration )
+/// ValuePart? ( 'by' SatisfactionSubjectMember )? RequirementBody`, where the satisfaction
+/// subject is a reference usage whose value is a feature reference to a FeatureChainMember.
+fn satisfy_rest(p: &mut Parser, clause: &'static str) {
+    if p.eat(K::RequirementKw) {
+        usage_declaration(p);
+    } else {
+        owned(p, K::OwnedReferenceSubsetting, true, clause);
+        feature_specialization_part(p);
+    }
+    feature_value(p);
+    if p.eat(K::ByKw) {
+        let subject = p.start();
+        let value = p.start();
+        let reference = p.start();
+        qualified_name_or_chain(p, clause);
+        reference.complete(p, K::FeatureReferenceExpression);
+        value.complete(p, K::FeatureValue);
+        subject.complete(p, K::ReferenceUsage);
+    }
+    body(p, Context::Requirement, clause);
+}
+
+/// `OwnedReferenceSubsetting FeatureSpecializationPart?`, or `keyword UsageDeclaration
+/// ValuePart?`: the two forms of an AssertConstraintUsage (8.2.2.20), and of the usages that
+/// requirement, case and view bodies own, whose keyword may also be replaced by prefix metadata
+/// (`UsageExtensionKeyword* keyword | UsageExtensionKeyword+`, 8.2.2.21.1, 8.2.2.24,
+/// 8.2.2.26.1). Returns whether it was a declaration.
+fn referenced_or_declared(p: &mut Parser, keyword: K, clause: &'static str) -> bool {
+    let extended = prefix_metadata_list(p);
+    if p.eat(keyword) || extended {
+        usage_declaration(p);
+        feature_value(p);
+        true
+    } else {
+        owned(p, K::OwnedReferenceSubsetting, true, clause);
+        feature_specialization_part(p);
+        false
+    }
+}
+
+/// A usage after its own keyword, which its membership gives (SysML 8.2.2.21.1): `keyword
+/// UsageExtensionKeyword* Usage`, a subject, actor or stakeholder.
+fn keyword_usage(p: &mut Parser, m: Marker, kind: K, clause: &'static str) {
+    p.bump();
+    prefix_metadata_list(p);
+    usage_declaration(p);
+    feature_value(p);
+    body(p, Context::Type, clause);
+    m.complete(p, kind);
+}
+
+/// The body of a definition or usage of `kind`, other than an enumeration's, an interface's and a
+/// state's: CalculationBody (8.2.2.19), RequirementBody (8.2.2.21.1), CaseBody (8.2.2.22),
+/// ViewDefinitionBody and ViewBody (8.2.2.26), or a definition or usage body.
+fn body_context(kind: K) -> Context {
+    match kind {
+        K::CalculationDefinition
+        | K::CalculationUsage
+        | K::ConstraintDefinition
+        | K::ConstraintUsage
+        | K::AssertConstraintUsage => Context::Calculation,
+        K::RequirementDefinition
+        | K::RequirementUsage
+        | K::SatisfyRequirementUsage
+        | K::ConcernDefinition
+        | K::ConcernUsage
+        | K::ViewpointDefinition
+        | K::ViewpointUsage => Context::Requirement,
+        K::CaseDefinition
+        | K::CaseUsage
+        | K::AnalysisCaseDefinition
+        | K::AnalysisCaseUsage
+        | K::VerificationCaseDefinition
+        | K::VerificationCaseUsage
+        | K::UseCaseDefinition
+        | K::UseCaseUsage
+        | K::IncludeUseCaseUsage => Context::Case,
+        K::ViewDefinition => Context::ViewDefinition,
+        K::ViewUsage => Context::View,
+        _ => Context::Type,
+    }
 }
 
 /// The control nodes (SysML 8.2.2.17.3).
@@ -1140,7 +1462,7 @@ fn state_accept(p: &mut Parser, m: Marker) {
 /// initial node and guarded successions.
 fn first_member(p: &mut Parser, m: Marker, context: Context) {
     // Reported at `first`: the member is a succession only if a `then` comes before any `if`.
-    if context != Context::Action && first_ahead(p, &[K::IfKw, K::ThenKw]) != Some(K::ThenKw) {
+    if !action_body(context) && first_ahead(p, &[K::IfKw, K::ThenKw]) != Some(K::ThenKw) {
         p.error(
             "syntax::misplaced-member",
             "only an action body has an initial node or a guarded succession",

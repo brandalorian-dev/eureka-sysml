@@ -17,6 +17,8 @@ rowan.workspace = true
 
 [dev-dependencies]
 sysml-corpus.workspace = true
+# Synthetic SysML models of any size, which must parse and round-trip (step 1b.1).
+sysml-synth.workspace = true
 # Inline tree snapshots for the grammar tests; `UPDATE_EXPECT=1` rewrites them (step 1a.3).
 expect-test.workspace = true
 

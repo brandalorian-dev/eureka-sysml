@@ -40,10 +40,13 @@ pub(super) fn package(p: &mut Parser, m: Marker) {
 }
 
 /// ElementFilterMember (KerML 8.2.5.13): `MemberPrefix 'filter' OwnedExpression ';'`, in a
-/// package body.
+/// package body, or in SysML a view's (SysML 8.2.2.26).
 pub(super) fn element_filter(p: &mut Parser, m: Marker, context: Context) {
     misplaced_prefixes(p, "KerML 8.2.5.13");
-    if context != Context::Package {
+    if !matches!(
+        context,
+        Context::Package | Context::ViewDefinition | Context::View
+    ) {
         p.error(
             "syntax::misplaced-member",
             "only a package can have an element filter",

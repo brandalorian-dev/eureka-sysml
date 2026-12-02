@@ -1082,63 +1082,7 @@ fn misplaced_prefixes_are_reported() {
     );
 }
 
-// The corpus.
-
-/// The SysML library files whose text uses only the clauses parsed so far in step 1b.1:
-/// 8.2.2.1–8.2.2.18 and the metadata of 8.2.2.27. The rest join as their clauses do; by the end
-/// of the step, every SysML source of the corpus.
-const LIBRARY_FILES: &[&str] = &[
-    "SysML Analysis Library/AnalysisTooling.sysml",
-    "SysML Cause and Effect Library/CauseAndEffect.sysml",
-    "SysML Metadata Library/ImageMetadata.sysml",
-    "SysML Metadata Library/ModelingMetadata.sysml",
-    "SysML Metadata Library/ParametersOfInterestMetadata.sysml",
-    "SysML Quantities and Units Library/ISQ.sysml",
-    "SysML Quantities and Units Library/ISQAcoustics.sysml",
-    "SysML Quantities and Units Library/ISQAtomicNuclear.sysml",
-    "SysML Quantities and Units Library/ISQBase.sysml",
-    "SysML Quantities and Units Library/ISQCharacteristicNumbers.sysml",
-    "SysML Quantities and Units Library/ISQChemistryMolecular.sysml",
-    "SysML Quantities and Units Library/ISQCondensedMatter.sysml",
-    "SysML Quantities and Units Library/ISQElectromagnetism.sysml",
-    "SysML Quantities and Units Library/ISQInformation.sysml",
-    "SysML Quantities and Units Library/ISQLight.sysml",
-    "SysML Quantities and Units Library/ISQMechanics.sysml",
-    "SysML Quantities and Units Library/ISQSpaceTime.sysml",
-    "SysML Quantities and Units Library/ISQThermodynamics.sysml",
-    "SysML Quantities and Units Library/SI.sysml",
-    "SysML Quantities and Units Library/SIPrefixes.sysml",
-    "SysML Quantities and Units Library/USCustomaryUnits.sysml",
-    "SysML Requirement Derivation Library/RequirementDerivation.sysml",
-    "SysML Systems Library/Actions.sysml",
-    "SysML Systems Library/Allocations.sysml",
-    "SysML Systems Library/Attributes.sysml",
-    "SysML Systems Library/Connections.sysml",
-    "SysML Systems Library/Flows.sysml",
-    "SysML Systems Library/Metadata.sysml",
-    "SysML Systems Library/Parts.sysml",
-    "SysML Systems Library/Ports.sysml",
-    "SysML Systems Library/SysML.sysml",
-];
-
-#[test]
-fn the_library_files_of_these_clauses_parse_without_diagnostics() {
-    // 31 of the 58 SysML library files, which round-trip byte for byte
-    let corpus = sysml_corpus::Corpus::load().unwrap();
-    for id in LIBRARY_FILES {
-        let s = corpus
-            .sources()
-            .find(|s| s.id == *id)
-            .unwrap_or_else(|| panic!("no {id} in the corpus"));
-        let p = sysml_syntax::parse(Language::SysML, &s.text);
-        assert_eq!(p.syntax().text().to_string(), s.text, "{id}");
-        if let Some(d) = p.diagnostics().first() {
-            let line = s.text[..usize::from(d.range.start())].matches('\n').count() + 1;
-            panic!("{id}:{line}: {} {}", d.code, d.message);
-        }
-    }
-    assert_eq!(LIBRARY_FILES.len(), 31);
-}
+// Robustness. The corpus is in `sysml_corpus.rs`.
 
 #[test]
 fn sysml_token_soup_never_sticks_and_stays_lossless() {

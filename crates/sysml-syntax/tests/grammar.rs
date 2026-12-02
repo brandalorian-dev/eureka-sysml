@@ -1760,7 +1760,7 @@ fn different_errors_at_the_same_token_are_both_reported() {
 fn the_kerml_spec_snippets_parse_as_expected() {
     // Step 1a.5 (ADR 0016): every KerML snippet marked valid parses with zero diagnostics, every
     // one marked invalid has at least one, and every snippet parses losslessly. The SysML
-    // snippets must parse by step 1b.1.
+    // snippets are checked in `sysml_corpus.rs` (step 1b.1).
     use sysml_corpus::Expectation;
     let mut valid = 0;
     for s in sysml_corpus::snippets().unwrap() {
