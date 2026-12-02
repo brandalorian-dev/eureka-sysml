@@ -12,7 +12,7 @@ The SysML metaclasses' stored attributes come from `SysML.xmi`, read with `KerML
 
 The lowering takes the language of the file: the same syntax lowers differently in SysML (prefix metadata is a MetadataUsage, a cross feature or a connector end a ReferenceUsage).
 
-Some productions cannot be applied as written, and in places the pilot builds what no production says. This ADR records how each case is read. Step 1b.2 is done in four parts by clause group, as step 1b.1 was; each part adds to this record. Library files that need a later part are listed, with that part, in the oracle test (`PENDING`).
+Some productions cannot be applied as written, and in places the pilot builds what no production says. This ADR records how each case is read. Step 1b.2 is done in four parts by clause group, as step 1b.1 was; each part adds to this record. The second part (8.2.2.13–16: connections, interfaces, allocations, flows and messages) needed no new reading beyond the message events of decision 2. Library files that need a later part are listed, with that part, in the oracle test (`PENDING`).
 
 ## Decisions
 
@@ -28,7 +28,7 @@ As in KerML (ADR 0018), the lowering sets the stored values that a validation co
    - a port usage is composite only in a port definition or usage, and nothing else there is (8.3.12.5 validatePortDefinitionOwnedUsagesNotComposite, 8.3.12.6 validatePortUsageIsReference and validatePortUsageNestedUsagesNotComposite).
 
    A definition is never composite.
-2. **Parameter directions.** The usage of a SubjectMembership, ActorMembership or StakeholderMembership is a parameter, with direction `in`, and the usage of a ReturnParameterMembership has `out` (KerML 8.3.4.6.4, validateParameterMembershipParameterDirection), unless a direction is written.
+2. **Parameter directions.** The usage of a SubjectMembership, ActorMembership or StakeholderMembership, and the event of a MessageEventMember (8.2.2.16), is a parameter, with direction `in`, and the usage of a ReturnParameterMembership has `out` (KerML 8.3.4.6.4, validateParameterMembershipParameterDirection), unless a direction is written.
 3. **The subject of a requirement or a case.** A requirement and a case (and so a concern, a viewpoint, and an analysis, verification or use case) have exactly one `subjectParameter` (8.3.21.8–9, 8.3.22.2–3: multiplicity 1), which must be the first input (validate…SubjectParameterPosition). When the text writes no `subject` member, the lowering adds an empty one: a SubjectMembership owning a ReferenceUsage with direction `in`, as the first owned relationship, as the pilot builds it.
 4. **An expose is protected and imports all.** An Expose always has protected visibility and `isImportAll` (8.3.26.2, validateExposeVisibility and validateExposeIsImportAll), which its production does not write (8.2.2.26.2).
 5. **An owned annotation annotates its owner.** `annotatedElement` is stored and required, and `owningAnnotatedElement` subsets it (KerML 8.3.2.3.3). So an OwnedAnnotation in a relationship body (8.2.2.2), metadata (`@M;`) included, and a PrefixMetadataAnnotation of a dependency (8.2.2.27), have their owner as their annotatedElement. This applies to KerML as well (KerML 8.2.3.1, 8.2.5.12); the KerML libraries do not use either.
@@ -51,7 +51,7 @@ The pilot builds some elements that no production synthesizes: the semantics imp
 | An empty Multiplicity on an attribute, item, part or port usage that a type owns and that has no owned subsetting or redefinition (90 in the libraries), and on every connector end without a written multiplicity | SysML 7.6.3: "a tighter default of [1..1] is implicitly declared for the usage"; the Multiplicity's Subsetting of `Base::exactlyOne` is implied, so the XMI shows it empty. A connector end has the same default. |
 | An empty objective (an ObjectiveMembership of a RequirementUsage with only its subject) in a case without one | `objectiveRequirement` is [0..1], so a case need not have one; checkRequirementUsageObjectiveRedefinition (8.3.21.9) implies it, to redefine the objective of the case it specializes. |
 
-Also left to step 1b.3: 8.2.2.6.2, Note 1, an end usage that may time vary must have `isConstant`. `mayTimeVary` depends on what the owning type specializes in the libraries (8.3.6.4), so it is not known when lowering. The pilot does not set it either (`Flows.sysml`, `end occurrence source`).
+Also left to step 1b.3: 8.2.2.16, Note 1, the direction of a flow feature is that of the feature it redefines, relative to its flow end (`owningType.directionOf(…)`), which needs resolution. And 8.2.2.6.2, Note 1, an end usage that may time vary must have `isConstant`. `mayTimeVary` depends on what the owning type specializes in the libraries (8.3.6.4), so it is not known when lowering. The pilot does not set it either (`Flows.sysml`, `end occurrence source`).
 
 ### Differences from the pilot
 
