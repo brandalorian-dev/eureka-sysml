@@ -80,4 +80,10 @@ enum Context {
     /// An interface body (SysML 8.2.2.14.1): a definition body whose usages without a keyword
     /// are ends, `end x : P;` a port usage.
     Interface,
+    /// An action body (SysML 8.2.2.17.1): a definition body that also has action nodes, an
+    /// initial node, and successions to targets and guarded ones.
+    Action,
+    /// A state body (SysML 8.2.2.18.1): a definition body that also has entry, do and exit
+    /// actions, and transitions.
+    State,
 }

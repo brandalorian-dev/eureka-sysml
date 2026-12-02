@@ -8,15 +8,16 @@
 //! any left over are reported. Readings of the grammar are in ADR 0026.
 
 use super::core::{at_typed_by, feature_specialization_part};
+use super::expressions::{expression, non_feature_chain_primary};
 use super::kernel::{
     connector_end, feature_value, first_ahead, flow_end, keyword, metadata_feature,
-    payload_feature, prefix_metadata_list,
+    payload_feature, payload_parameter, prefix_metadata_list,
 };
-use super::names::{body, identification, owned, owned_list};
+use super::names::{body, identification, owned, owned_list, qualified_name_or_chain};
 use super::root::{
     alias_member, comment, dependency, documentation, import, recover, textual_representation,
 };
-use super::{is_name, kernel, Context, VISIBILITY};
+use super::{at_qualified_name, is_name, kernel, Context, VISIBILITY};
 use crate::kinds::SyntaxKind as K;
 use crate::parser::{Marker, Parser};
 
@@ -51,6 +52,8 @@ fn definition_kind(keyword: K) -> Option<(K, &'static str)> {
         K::InterfaceKw => (K::InterfaceDefinition, "SysML 8.2.2.14.1"),
         K::AllocationKw => (K::AllocationDefinition, "SysML 8.2.2.15"),
         K::FlowKw => (K::FlowDefinition, "SysML 8.2.2.16"),
+        K::ActionKw => (K::ActionDefinition, "SysML 8.2.2.17.1"),
+        K::StateKw => (K::StateDefinition, "SysML 8.2.2.18.1"),
         K::MetadataKw => (K::MetadataDefinition, "SysML 8.2.2.27"),
         _ => return None,
     })
@@ -74,6 +77,22 @@ fn usage_kind(keyword: K) -> Option<(K, &'static str)> {
         K::InterfaceKw => (K::InterfaceUsage, "SysML 8.2.2.14.2"),
         K::AllocationKw | K::AllocateKw => (K::AllocationUsage, "SysML 8.2.2.15"),
         K::FlowKw | K::MessageKw => (K::FlowUsage, "SysML 8.2.2.16"),
+        K::ActionKw => (K::ActionUsage, "SysML 8.2.2.17.2"),
+        K::PerformKw => (K::PerformActionUsage, "SysML 8.2.2.17.2"),
+        K::MergeKw => (K::MergeNode, "SysML 8.2.2.17.3"),
+        K::DecideKw => (K::DecisionNode, "SysML 8.2.2.17.3"),
+        K::JoinKw => (K::JoinNode, "SysML 8.2.2.17.3"),
+        K::ForkKw => (K::ForkNode, "SysML 8.2.2.17.3"),
+        K::AcceptKw => (K::AcceptActionUsage, "SysML 8.2.2.17.4"),
+        K::SendKw => (K::SendActionUsage, "SysML 8.2.2.17.4"),
+        K::AssignKw => (K::AssignmentActionUsage, "SysML 8.2.2.17.5"),
+        K::TerminateKw => (K::TerminateActionUsage, "SysML 8.2.2.17.6"),
+        K::IfKw => (K::IfActionUsage, "SysML 8.2.2.17.7"),
+        K::WhileKw | K::LoopKw => (K::WhileLoopActionUsage, "SysML 8.2.2.17.7"),
+        K::ForKw => (K::ForLoopActionUsage, "SysML 8.2.2.17.7"),
+        K::StateKw => (K::StateUsage, "SysML 8.2.2.18.2"),
+        K::ExhibitKw => (K::ExhibitStateUsage, "SysML 8.2.2.18.2"),
+        K::TransitionKw => (K::TransitionUsage, "SysML 8.2.2.18.3"),
         _ => return None,
     })
 }
@@ -93,6 +112,32 @@ fn is_occurrence_usage(kind: K) -> bool {
             | K::AllocationUsage
             | K::FlowUsage
             | K::SuccessionFlowUsage
+            | K::StateUsage
+            | K::ExhibitStateUsage
+    ) || is_action_usage(kind)
+}
+
+/// The action usages that are ActionBehaviorMembers or ActionNodeMembers (SysML 8.2.2.17).
+fn is_action_usage(kind: K) -> bool {
+    kind == K::ActionUsage || kind == K::PerformActionUsage || is_action_node(kind)
+}
+
+/// The ActionNodes (SysML 8.2.2.17.2), which only action bodies have, and state bodies as the
+/// specification's examples write them (ADR 0026).
+fn is_action_node(kind: K) -> bool {
+    matches!(
+        kind,
+        K::MergeNode
+            | K::DecisionNode
+            | K::JoinNode
+            | K::ForkNode
+            | K::AcceptActionUsage
+            | K::SendActionUsage
+            | K::AssignmentActionUsage
+            | K::TerminateActionUsage
+            | K::IfActionUsage
+            | K::WhileLoopActionUsage
+            | K::ForLoopActionUsage
     )
 }
 
@@ -201,7 +246,17 @@ pub(super) fn at_member_start(p: &Parser) -> bool {
     let k = p.current();
     VISIBILITY.contains(&k)
         || PREFIX.contains(&k)
-        || matches!(k, K::Hash | K::ThenKw | K::VariantKw)
+        || matches!(
+            k,
+            K::Hash
+                | K::ThenKw
+                | K::VariantKw
+                | K::EntryKw
+                | K::DoKw
+                | K::ExitKw
+                | K::ElseKw
+                | K::TransitionKw
+        )
         || !matches!(
             production(p, 0, false),
             None | Some(Production::Declaration)
@@ -213,11 +268,35 @@ pub(super) fn at_member_start(p: &Parser) -> bool {
 /// a relationship body (8.2.2.2). Consumes a token unless it is at the `}` that closes the body.
 pub(super) fn member(p: &mut Parser, context: Context) {
     use Production as P;
+    let after_entry = p.after_entry();
+    p.set_after_entry(false);
+    // A `then` with no member after it: in an action body, ActionTargetSuccession's
+    // TargetSuccession (8.2.2.17.8); in a state body, an EntryTransitionMember after the entry
+    // action (8.2.2.18.1), or else a TargetTransitionUsage (8.2.2.18.3).
+    if p.at(K::ThenKw) && behavior_body(context) && at_target(p, 1) {
+        let m = p.start();
+        p.bump();
+        if context == Context::State && !after_entry {
+            transition_succession_after_then(p);
+            body(p, Context::Action, "SysML 8.2.2.18.3");
+            m.complete(p, K::TransitionUsage);
+        } else {
+            connector_end(p, "SysML 8.2.2.17.8");
+            if context == Context::State {
+                p.expect(K::Semicolon, "syntax::expected-token", "SysML 8.2.2.18.1");
+                p.set_after_entry(true);
+            } else {
+                body(p, Context::Type, "SysML 8.2.2.17.8");
+            }
+            m.complete(p, K::SuccessionAsUsage);
+        }
+        return;
+    }
     // SourceSuccessionMember (8.2.2.9.3): `then` before an occurrence usage member.
     let then = p.at(K::ThenKw);
     if then {
         let s = p.start();
-        if !matches!(context, Context::Type | Context::Interface) {
+        if !definition_body(context) {
             p.error(
                 "syntax::misplaced-member",
                 "only a definition or usage body can have `then`",
@@ -251,7 +330,7 @@ pub(super) fn member(p: &mut Parser, context: Context) {
     // VariantUsageMember (8.2.2.6.1): `MemberPrefix 'variant' VariantUsageElement`.
     let variant = p.at(K::VariantKw);
     if variant {
-        if !matches!(context, Context::Type | Context::Interface) {
+        if !definition_body(context) {
             p.error(
                 "syntax::misplaced-member",
                 "only a definition or usage body can have a variant",
@@ -279,6 +358,48 @@ pub(super) fn member(p: &mut Parser, context: Context) {
                 "only an occurrence usage can follow `then`",
                 Some("SysML 8.2.2.9.3"),
             );
+        }
+    }
+    // The members of action and state bodies that start with a keyword other than a usage's,
+    // after their MemberPrefix.
+    if !variant && !prefixed {
+        match (context, p.current()) {
+            (Context::State, K::EntryKw | K::DoKw | K::ExitKw) => {
+                state_subaction(p, m);
+                return;
+            }
+            (_, K::FirstKw) => {
+                first_member(p, m, context);
+                return;
+            }
+            (Context::Action, K::IfKw) => {
+                if_member(p, m);
+                return;
+            }
+            (Context::Action, K::ElseKw) => {
+                // DefaultTargetSuccession (8.2.2.17.8): `'else' TransitionSuccessionMember`.
+                p.bump();
+                transition_succession_after_then(p);
+                body(p, Context::Type, "SysML 8.2.2.17.8");
+                m.complete(p, K::TransitionUsage);
+                return;
+            }
+            (Context::State, K::IfKw | K::AcceptKw) => {
+                target_transition(p, m, after_entry);
+                return;
+            }
+            (_, K::TransitionKw) => {
+                if context != Context::State {
+                    p.error(
+                        "syntax::misplaced-member",
+                        "only a state body has transitions",
+                        Some("SysML 8.2.2.18.1"),
+                    );
+                }
+                transition_usage(p, m);
+                return;
+            }
+            _ => {}
         }
     }
     match (context, production) {
@@ -366,6 +487,32 @@ pub(super) fn member(p: &mut Parser, context: Context) {
     }
 }
 
+/// The bodies of definitions and usages, which have the members of DefinitionBodyItem
+/// (8.2.2.6.1): `then`, variants.
+fn definition_body(context: Context) -> bool {
+    matches!(
+        context,
+        Context::Type | Context::Interface | Context::Action | Context::State
+    )
+}
+
+/// The bodies of actions and states (8.2.2.17.1, 8.2.2.18.1).
+fn behavior_body(context: Context) -> bool {
+    matches!(context, Context::Action | Context::State)
+}
+
+/// Whether the `n`-th token ahead, after a `then`, starts the target of a succession rather than
+/// a member: it is neither a MemberPrefix, a prefix, prefix metadata nor the keyword of a usage
+/// (SysML 8.2.2.17.8). `then a;` is a succession to `a`, `then action a;` a member after a
+/// SourceSuccessionMember (ADR 0026).
+fn at_target(p: &Parser, n: usize) -> bool {
+    let k = p.peek(n);
+    !(VISIBILITY.contains(&k)
+        || PREFIX.contains(&k)
+        || matches!(k, K::Hash | K::At | K::VariantKw | K::RBrace | K::Eof)
+        || usage_kind(k).is_some())
+}
+
 /// Whether the member whose deciding token is the `n`-th ahead is an OccurrenceUsageElement, which
 /// a SourceSuccessionMember precedes (SysML 8.2.2.9.3): an occurrence usage by its keyword
 /// (`succession flow` a SuccessionFlowUsage, 8.2.2.16), or an IndividualUsage or PortionUsage
@@ -440,6 +587,8 @@ fn definition(p: &mut Parser, m: Marker) {
             | K::InterfaceDefinition
             | K::AllocationDefinition
             | K::FlowDefinition
+            | K::ActionDefinition
+            | K::StateDefinition
     );
     if individual && !allowed_individual {
         p.error(
@@ -470,13 +619,16 @@ fn definition(p: &mut Parser, m: Marker) {
         p.bump();
         owned_list(p, K::OwnedSubclassification, false, "SysML 8.2.2.6.5");
     }
-    let context = match kind {
-        K::EnumerationDefinition => Context::Enumeration,
+    match kind {
+        K::EnumerationDefinition => body(p, Context::Enumeration, clause),
         // InterfaceBody (8.2.2.14.1).
-        K::InterfaceDefinition => Context::Interface,
-        _ => Context::Type,
-    };
-    body(p, context, clause);
+        K::InterfaceDefinition => body(p, Context::Interface, clause),
+        // ActionBody (8.2.2.17.1).
+        K::ActionDefinition => body(p, Context::Action, clause),
+        // StateDefBody (8.2.2.18.1).
+        K::StateDefinition => state_body(p, clause),
+        _ => body(p, Context::Type, clause),
+    }
     m.complete(p, kind);
 }
 
@@ -581,7 +733,14 @@ fn usage(p: &mut Parser, m: Marker, context: Context) {
             Some(clause),
         );
     }
-    match kind {
+    if is_action_node(kind) && !behavior_body(context) {
+        p.error(
+            "syntax::misplaced-member",
+            "only an action or state body has action nodes",
+            Some("SysML 8.2.2.17.1"),
+        );
+    }
+    let kind = match kind {
         K::EventOccurrenceUsage => {
             if p.eat(K::OccurrenceKw) {
                 usage_declaration(p);
@@ -590,6 +749,8 @@ fn usage(p: &mut Parser, m: Marker, context: Context) {
                 feature_specialization_part(p);
             }
             feature_value(p);
+            body(p, Context::Type, clause);
+            kind
         }
         K::ConnectionUsage
         | K::BindingConnectorAsUsage
@@ -597,20 +758,525 @@ fn usage(p: &mut Parser, m: Marker, context: Context) {
         | K::InterfaceUsage
         | K::AllocationUsage
         | K::FlowUsage
-        | K::SuccessionFlowUsage => connector_usage(p, token, kind, clause),
+        | K::SuccessionFlowUsage => {
+            let kind = connector_usage(p, token, kind, clause);
+            // InterfaceBody (8.2.2.14.1).
+            let context = if kind == K::InterfaceUsage {
+                Context::Interface
+            } else {
+                Context::Type
+            };
+            body(p, context, clause);
+            kind
+        }
+        // ActionUsage (8.2.2.17.2): `'action' ActionUsageDeclaration ActionBody`, or an ActionNode
+        // after its ActionNodeUsageDeclaration, `'action' UsageDeclaration?` (8.2.2.17.2).
+        K::ActionUsage => {
+            usage_declaration(p);
+            match usage_kind(p.current()) {
+                Some((node, node_clause)) if is_action_node(node) && !is_control_node(node) => {
+                    if !behavior_body(context) {
+                        p.error(
+                            "syntax::misplaced-member",
+                            "only an action or state body has action nodes",
+                            Some("SysML 8.2.2.17.1"),
+                        );
+                    }
+                    let token = p.current();
+                    p.bump();
+                    action_node(p, token, node_clause)
+                }
+                _ => {
+                    feature_value(p);
+                    body(p, Context::Action, clause);
+                    kind
+                }
+            }
+        }
+        // PerformActionUsage (8.2.2.17.2) and ExhibitStateUsage (8.2.2.18.2): `(
+        // OwnedReferenceSubsetting FeatureSpecializationPart? | keyword UsageDeclaration )
+        // ValuePart?` and their bodies.
+        K::PerformActionUsage | K::ExhibitStateUsage => {
+            let keyword = if kind == K::PerformActionUsage {
+                K::ActionKw
+            } else {
+                K::StateKw
+            };
+            if p.eat(keyword) {
+                usage_declaration(p);
+            } else {
+                owned(p, K::OwnedReferenceSubsetting, true, clause);
+                feature_specialization_part(p);
+            }
+            feature_value(p);
+            if kind == K::PerformActionUsage {
+                body(p, Context::Action, clause);
+            } else {
+                state_body(p, clause);
+            }
+            kind
+        }
+        // StateUsage (8.2.2.18.2): `'state' ActionUsageDeclaration StateUsageBody`.
+        K::StateUsage => {
+            usage_declaration(p);
+            feature_value(p);
+            state_body(p, clause);
+            kind
+        }
+        // ControlNodes (8.2.2.17.3): `keyword UsageDeclaration ActionBody`.
+        _ if is_control_node(kind) => {
+            if prefixes.end || prefixes.reference {
+                p.error(
+                    "syntax::misplaced-prefix",
+                    "a control node cannot be `end` or `ref`",
+                    Some(clause),
+                );
+            }
+            usage_declaration(p);
+            body(p, Context::Action, clause);
+            kind
+        }
+        _ if is_action_node(kind) => action_node(p, token, clause),
+        K::TransitionUsage => {
+            p.error(
+                "syntax::misplaced-prefix",
+                "a transition has no prefixes",
+                Some(clause),
+            );
+            transition_rest(p);
+            kind
+        }
         _ => {
             usage_declaration(p);
             feature_value(p);
+            body(p, Context::Type, clause);
+            kind
+        }
+    };
+    m.complete(p, kind);
+}
+
+/// The control nodes (SysML 8.2.2.17.3).
+fn is_control_node(kind: K) -> bool {
+    matches!(
+        kind,
+        K::MergeNode | K::DecisionNode | K::JoinNode | K::ForkNode
+    )
+}
+
+/// An ActionNode after its `keyword` (SysML 8.2.2.17.4–8.2.2.17.7), up to its end: an accept,
+/// send, assignment or terminate node and its ActionBody, or an `if`, `while`, `loop` or `for`,
+/// which end with their ActionBodyParameter. Returns the node's kind.
+fn action_node(p: &mut Parser, keyword: K, clause: &'static str) -> K {
+    match keyword {
+        K::AcceptKw => {
+            accept_parameter_part(p);
+            body(p, Context::Action, clause);
+            K::AcceptActionUsage
+        }
+        K::SendKw => {
+            send_part(p);
+            body(p, Context::Action, clause);
+            K::SendActionUsage
+        }
+        K::AssignKw => {
+            assignment_part(p);
+            body(p, Context::Action, clause);
+            K::AssignmentActionUsage
+        }
+        // TerminateNode (8.2.2.17.6): `'terminate' NodeParameterMember? ActionBody`.
+        K::TerminateKw => {
+            if !(p.at(K::Semicolon) || p.at(K::LBrace)) {
+                node_parameter(p);
+            }
+            body(p, Context::Action, clause);
+            K::TerminateActionUsage
+        }
+        K::IfKw => {
+            if_part(p);
+            K::IfActionUsage
+        }
+        // WhileLoopNode (8.2.2.17.7): `( 'while' ExpressionParameterMember | 'loop' )
+        // ActionBodyParameterMember ( 'until' ExpressionParameterMember ';' )?`.
+        K::WhileKw | K::LoopKw => {
+            if keyword == K::WhileKw {
+                expression(p);
+            }
+            action_body_parameter(p);
+            if p.eat(K::UntilKw) {
+                expression(p);
+                p.expect(K::Semicolon, "syntax::expected-token", clause);
+            }
+            K::WhileLoopActionUsage
+        }
+        // ForLoopNode (8.2.2.17.7): `'for' ForVariableDeclarationMember 'in' NodeParameterMember
+        // ActionBodyParameterMember`.
+        _ => {
+            let variable = p.start();
+            usage_declaration(p);
+            variable.complete(p, K::ReferenceUsage);
+            p.expect(K::InKw, "syntax::expected-token", clause);
+            node_parameter(p);
+            action_body_parameter(p);
+            K::ForLoopActionUsage
         }
     }
-    // InterfaceBody (8.2.2.14.1).
-    let context = if kind == K::InterfaceUsage {
-        Context::Interface
+}
+
+/// AcceptParameterPart (SysML 8.2.2.17.4): `PayloadParameterMember ( 'via' NodeParameterMember
+/// )?`.
+fn accept_parameter_part(p: &mut Parser) {
+    payload_parameter(p);
+    if p.eat(K::ViaKw) {
+        node_parameter(p);
+    }
+}
+
+/// The parameters of a SendNode (SysML 8.2.2.17.4), after `send`, which has an
+/// ActionNodeUsageDeclaration before it as the other action nodes do (ADR 0026): `( NodeParameterMember
+/// SenderReceiverPart? | SenderReceiverPart )?`, where SenderReceiverPart is `'via'
+/// NodeParameterMember ( 'to' NodeParameterMember )? | 'to' NodeParameterMember`.
+fn send_part(p: &mut Parser) {
+    if !matches!(
+        p.current(),
+        K::ViaKw | K::ToKw | K::Semicolon | K::LBrace | K::ThenKw | K::RBrace
+    ) {
+        node_parameter(p);
+    }
+    if p.eat(K::ViaKw) {
+        node_parameter(p);
+        if p.eat(K::ToKw) {
+            node_parameter(p);
+        }
+    } else if p.eat(K::ToKw) {
+        node_parameter(p);
+    }
+}
+
+/// The parameters of an AssignmentNode (SysML 8.2.2.17.5), after `assign`:
+/// `AssignmentTargetMember FeatureChainMember ':=' NodeParameterMember`, where the target is
+/// `( NonFeatureChainPrimaryExpression '.' )?`. A qualified name with no `.` after it is the
+/// referent; otherwise what comes before the first `.` is the target, as in `assign
+/// sim.vehicle.position := …`, whose target is `sim` (7.17.9, ADR 0026).
+fn assignment_part(p: &mut Parser) {
+    let clause = "SysML 8.2.2.17.5";
+    let bare =
+        at_qualified_name(p, 0) && p.peek(super::expressions::qualified_name_len(p, 0)) != K::Dot;
+    if bare {
+        qualified_name_or_chain(p, clause);
     } else {
-        Context::Type
-    };
-    body(p, context, clause);
+        let target = p.start();
+        let value = p.start();
+        non_feature_chain_primary(p);
+        value.complete(p, K::FeatureValue);
+        p.expect(K::Dot, "syntax::expected-token", clause);
+        target.complete(p, K::ReferenceUsage);
+        qualified_name_or_chain(p, clause);
+    }
+    if p.expect(K::ColonEq, "syntax::expected-token", clause) {
+        node_parameter(p);
+    }
+}
+
+/// NodeParameterMember (SysML 8.2.2.17.4): a reference usage whose FeatureBinding is an
+/// expression.
+fn node_parameter(p: &mut Parser) {
+    let m = p.start();
+    let value = p.start();
+    expression(p);
+    value.complete(p, K::FeatureValue);
+    m.complete(p, K::ReferenceUsage);
+}
+
+/// IfNode (SysML 8.2.2.17.7), after `if`: `ExpressionParameterMember ActionBodyParameterMember (
+/// 'else' ( ActionBodyParameterMember | IfNodeParameterMember ) )?`.
+fn if_part(p: &mut Parser) {
+    expression(p);
+    action_body_parameter(p);
+    if p.eat(K::ElseKw) {
+        if p.at(K::IfKw) {
+            let m = p.start();
+            p.bump();
+            if_part(p);
+            m.complete(p, K::IfActionUsage);
+        } else {
+            action_body_parameter(p);
+        }
+    }
+}
+
+/// ActionBodyParameter (SysML 8.2.2.17.7): `( 'action' UsageDeclaration? )? '{' ActionBodyItem*
+/// '}'`.
+fn action_body_parameter(p: &mut Parser) {
+    let m = p.start();
+    if p.eat(K::ActionKw) {
+        usage_declaration(p);
+    }
+    if p.at(K::LBrace) {
+        body(p, Context::Action, "SysML 8.2.2.17.7");
+    } else {
+        p.error(
+            "syntax::expected-token",
+            "expected `{`",
+            Some("SysML 8.2.2.17.7"),
+        );
+    }
+    m.complete(p, K::ActionUsage);
+}
+
+/// `if` in an action body, after its MemberPrefix: an IfNode (8.2.2.17.7), or a
+/// GuardedTargetSuccession (8.2.2.17.8), `GuardExpressionMember 'then'
+/// TransitionSuccessionMember UsageBody`, when `then` follows the expression (ADR 0026).
+fn if_member(p: &mut Parser, m: Marker) {
+    p.bump();
+    expression(p);
+    if p.at(K::ThenKw) {
+        transition_succession(p);
+        body(p, Context::Type, "SysML 8.2.2.17.8");
+        m.complete(p, K::TransitionUsage);
+        return;
+    }
+    action_body_parameter(p);
+    if p.eat(K::ElseKw) {
+        if p.at(K::IfKw) {
+            let nested = p.start();
+            p.bump();
+            if_part(p);
+            nested.complete(p, K::IfActionUsage);
+        } else {
+            action_body_parameter(p);
+        }
+    }
+    m.complete(p, K::IfActionUsage);
+}
+
+/// `first`, after its MemberPrefix: an InitialNodeMember, `'first' [QualifiedName]
+/// RelationshipBody` (8.2.2.17.1); a SuccessionAsUsage, `'first' ConnectorEndMember 'then'
+/// ConnectorEndMember UsageBody` (8.2.2.13.3); or a GuardedSuccession, `'first'
+/// FeatureChainMember GuardExpressionMember 'then' TransitionSuccessionMember UsageBody`
+/// (8.2.2.17.8). What follows the first end decides (ADR 0026). Only an action body has the
+/// initial node and guarded successions.
+fn first_member(p: &mut Parser, m: Marker, context: Context) {
+    p.bump();
+    let kind = first_part(p, true);
+    if kind != K::SuccessionAsUsage && context != Context::Action {
+        p.error(
+            "syntax::misplaced-member",
+            "only an action body has an initial node or a guarded succession",
+            Some("SysML 8.2.2.17.1"),
+        );
+    }
+    if kind == K::InitialNodeMember {
+        body(p, Context::Relationship, "SysML 8.2.2.17.1");
+    } else {
+        body(p, Context::Type, "SysML 8.2.2.13.3");
+    }
     m.complete(p, kind);
+}
+
+/// After `first`, up to the body: the first end and what follows it. Returns SuccessionAsUsage,
+/// TransitionUsage for a guarded succession, or InitialNodeMember if `initial` and neither `then`
+/// nor `if` follows.
+fn first_part(p: &mut Parser, initial: bool) -> K {
+    let clause = "SysML 8.2.2.13.3";
+    // A cross multiplicity or a name before `::>` or `references` is only in a ConnectorEnd.
+    let end_only = p.at(K::LBracket)
+        || (is_name(p.current()) && matches!(p.nth(1), K::ColonColonGt | K::ReferencesKw));
+    if end_only || !at_qualified_name(p, 0) {
+        connector_end(p, clause);
+        if keyword(p, K::ThenKw, clause) {
+            connector_end(p, clause);
+        }
+        return K::SuccessionAsUsage;
+    }
+    let end = p.start();
+    let subsetting = p.start();
+    qualified_name_or_chain(p, clause);
+    match p.current() {
+        K::IfKw => {
+            subsetting.abandon(p);
+            end.abandon(p);
+            p.bump();
+            expression(p);
+            transition_succession(p);
+            K::TransitionUsage
+        }
+        K::Semicolon | K::LBrace if initial => {
+            subsetting.abandon(p);
+            end.abandon(p);
+            K::InitialNodeMember
+        }
+        _ => {
+            subsetting.complete(p, K::OwnedReferenceSubsetting);
+            end.complete(p, K::ConnectorEnd);
+            if keyword(p, K::ThenKw, clause) {
+                connector_end(p, clause);
+            }
+            K::SuccessionAsUsage
+        }
+    }
+}
+
+/// `'then' TransitionSuccessionMember` (SysML 8.2.2.18.3): `then`, and the succession to the
+/// target, whose ConnectorEndMember is the target.
+fn transition_succession(p: &mut Parser) {
+    if keyword(p, K::ThenKw, "SysML 8.2.2.18.3") {
+        transition_succession_after_then(p);
+    }
+}
+
+/// TransitionSuccession (SysML 8.2.2.18.3): `EmptyEndMember ConnectorEndMember`, a Succession
+/// whose source end is empty.
+fn transition_succession_after_then(p: &mut Parser) {
+    let m = p.start();
+    connector_end(p, "SysML 8.2.2.18.3");
+    m.complete(p, K::Succession);
+}
+
+/// StateDefBody and StateUsageBody (SysML 8.2.2.18.1, 8.2.2.18.2): `';' | 'parallel'? '{'
+/// StateBodyItem* '}'`.
+fn state_body(p: &mut Parser, clause: &'static str) {
+    if p.eat(K::ParallelKw) && !p.at(K::LBrace) {
+        p.error("syntax::expected-token", "expected `{`", Some(clause));
+    }
+    body(p, Context::State, clause);
+}
+
+/// An EntryActionMember, DoActionMember or ExitActionMember (SysML 8.2.2.18.1), after its
+/// MemberPrefix: `entry`, `do` or `exit` and a StateActionUsage, `EmptyActionUsage ';'` or a
+/// perform, accept, send or assignment action declaration and its ActionBody.
+fn state_subaction(p: &mut Parser, m: Marker) {
+    let entry = p.at(K::EntryKw);
+    p.bump();
+    let kind = if p.at(K::Semicolon) {
+        body(p, Context::Action, "SysML 8.2.2.18.1");
+        K::ActionUsage
+    } else {
+        let kind = behavior_declaration(p);
+        body(p, Context::Action, "SysML 8.2.2.18.1");
+        kind
+    };
+    m.complete(p, kind);
+    p.set_after_entry(entry);
+}
+
+/// The declaration of a state's subaction or a transition's effect (SysML 8.2.2.18.1,
+/// 8.2.2.18.3): PerformActionUsageDeclaration, `( OwnedReferenceSubsetting
+/// FeatureSpecializationPart? | 'action' UsageDeclaration ) ValuePart?`, or an AcceptNode,
+/// SendNode or AssignmentNode declaration, `ActionNodeUsageDeclaration? keyword …`. Returns the
+/// action's kind.
+fn behavior_declaration(p: &mut Parser) -> K {
+    let declared = p.eat(K::ActionKw);
+    if declared {
+        usage_declaration(p);
+    }
+    let node = match p.current() {
+        K::AcceptKw => Some(K::AcceptActionUsage),
+        K::SendKw => Some(K::SendActionUsage),
+        K::AssignKw => Some(K::AssignmentActionUsage),
+        _ => None,
+    };
+    match node {
+        Some(kind) => {
+            let keyword = p.current();
+            p.bump();
+            match keyword {
+                K::AcceptKw => accept_parameter_part(p),
+                K::SendKw => send_part(p),
+                _ => assignment_part(p),
+            }
+            kind
+        }
+        None => {
+            if !declared {
+                owned(p, K::OwnedReferenceSubsetting, true, "SysML 8.2.2.17.2");
+                feature_specialization_part(p);
+            }
+            feature_value(p);
+            K::PerformActionUsage
+        }
+    }
+}
+
+/// TransitionUsage (SysML 8.2.2.18.3), after its MemberPrefix: `'transition' ( UsageDeclaration
+/// 'first' )? FeatureChainMember` and the rest of a transition; or, in a state body, the
+/// `'transition'` form of a TargetTransitionUsage, which has no source.
+fn transition_usage(p: &mut Parser, m: Marker) {
+    p.bump();
+    transition_rest(p);
+    m.complete(p, K::TransitionUsage);
+}
+
+/// After `transition`: the source, unless a trigger, guard, effect or `then` comes first, and the
+/// rest. The declaration is there when a `first` comes before them (ADR 0026).
+fn transition_rest(p: &mut Parser) {
+    let clause = "SysML 8.2.2.18.3";
+    if !matches!(p.current(), K::AcceptKw | K::IfKw | K::DoKw | K::ThenKw) {
+        let ahead = first_ahead(p, &[K::FirstKw, K::AcceptKw, K::IfKw, K::DoKw, K::ThenKw]);
+        if ahead == Some(K::FirstKw) {
+            usage_declaration(p);
+            p.bump();
+        }
+        qualified_name_or_chain(p, clause);
+    }
+    transition_tail(p);
+    body(p, Context::Action, clause);
+}
+
+/// The trigger, guard, effect and target of a transition (SysML 8.2.2.18.3): `(
+/// TriggerActionMember )? ( GuardExpressionMember )? ( EffectBehaviorMember )? 'then'
+/// TransitionSuccessionMember`.
+fn transition_tail(p: &mut Parser) {
+    if p.at(K::AcceptKw) {
+        // TriggerActionMember: `'accept' TriggerAction`, an AcceptActionUsage.
+        let trigger = p.start();
+        p.bump();
+        accept_parameter_part(p);
+        trigger.complete(p, K::AcceptActionUsage);
+    }
+    if p.eat(K::IfKw) {
+        expression(p);
+    }
+    if p.at(K::DoKw) {
+        effect(p);
+    }
+    transition_succession(p);
+}
+
+/// EffectBehaviorMember (SysML 8.2.2.18.3): `'do'` and an EffectBehaviorUsage, which is empty, or
+/// a perform, accept, send or assignment action declaration with an optional `'{'
+/// ActionBodyItem* '}'`.
+fn effect(p: &mut Parser) {
+    let m = p.start();
+    p.bump();
+    let kind = if p.at(K::ThenKw) {
+        K::ActionUsage
+    } else {
+        let kind = behavior_declaration(p);
+        if p.at(K::LBrace) {
+            body(p, Context::Action, "SysML 8.2.2.18.3");
+        }
+        kind
+    };
+    m.complete(p, kind);
+}
+
+/// A TargetTransitionUsage in a state body (SysML 8.2.2.18.3), at its trigger or guard; or, right
+/// after the entry action, a GuardedTargetSuccession, which is an EntryTransitionMember ending
+/// with `;` (8.2.2.18.1).
+fn target_transition(p: &mut Parser, m: Marker, after_entry: bool) {
+    if after_entry && p.at(K::IfKw) {
+        p.bump();
+        expression(p);
+        transition_succession(p);
+        p.expect(K::Semicolon, "syntax::expected-token", "SysML 8.2.2.18.1");
+        m.complete(p, K::TransitionUsage);
+        p.set_after_entry(true);
+        return;
+    }
+    transition_tail(p);
+    body(p, Context::Action, "SysML 8.2.2.18.3");
+    m.complete(p, K::TransitionUsage);
 }
 
 /// The declaration of a connection, binding, succession, interface, allocation, flow or message
@@ -625,7 +1291,7 @@ fn usage(p: &mut Parser, m: Marker, context: Context) {
 /// 'message' MessageDeclaration
 /// 'flow' FlowDeclaration           'succession' 'flow' FlowDeclaration
 /// ```
-fn connector_usage(p: &mut Parser, keyword_token: K, kind: K, clause: &'static str) {
+fn connector_usage(p: &mut Parser, keyword_token: K, kind: K, clause: &'static str) -> K {
     match keyword_token {
         K::ConnectionKw => {
             usage_declaration(p);
@@ -648,13 +1314,14 @@ fn connector_usage(p: &mut Parser, keyword_token: K, kind: K, clause: &'static s
             }
         }
         K::BindKw => ends(p, K::Eq, clause),
+        // A GuardedSuccession (8.2.2.17.8) when `if` follows the first end.
         K::SuccessionKw if kind == K::SuccessionAsUsage => {
             usage_declaration(p);
             if keyword(p, K::FirstKw, clause) {
-                ends(p, K::ThenKw, clause);
+                return first_part(p, false);
             }
         }
-        K::FirstKw => ends(p, K::ThenKw, clause),
+        K::FirstKw => return first_part(p, false),
         K::InterfaceKw => {
             // InterfaceUsageDeclaration (8.2.2.14.2): the InterfacePart alone if its `to` or `(`
             // comes before anything else that ends a declaration.
@@ -683,6 +1350,7 @@ fn connector_usage(p: &mut Parser, keyword_token: K, kind: K, clause: &'static s
         // `flow`, and `succession flow`.
         _ => flow_declaration(p, false, clause),
     }
+    kind
 }
 
 /// ConnectorPart (SysML 8.2.2.13.1), and InterfacePart (8.2.2.14.2) whose ends are interface ends:

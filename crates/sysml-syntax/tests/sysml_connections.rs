@@ -263,7 +263,8 @@ fn successions() {
         "#]],
     );
     assert_eq!(codes("succession s;"), ["syntax::expected-token"]);
-    assert_eq!(codes("first a;"), ["syntax::expected-token"]);
+    // Outside an action body, `first a;` is an initial node there is no place for (8.2.2.17.1).
+    assert_eq!(codes("first a;"), ["syntax::misplaced-member"]);
 }
 
 #[test]
