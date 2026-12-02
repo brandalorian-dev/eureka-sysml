@@ -1084,8 +1084,9 @@ fn misplaced_prefixes_are_reported() {
 
 // The corpus.
 
-/// The SysML library files whose text uses only the clauses of this part of step 1b.1. The rest
-/// join as their clauses do; by the end of the step, every SysML source of the corpus.
+/// The SysML library files whose text uses only the clauses parsed so far in step 1b.1:
+/// 8.2.2.1–8.2.2.16 and the metadata of 8.2.2.27. The rest join as their clauses do; by the end
+/// of the step, every SysML source of the corpus.
 const LIBRARY_FILES: &[&str] = &[
     "SysML Analysis Library/AnalysisTooling.sysml",
     "SysML Cause and Effect Library/CauseAndEffect.sysml",
@@ -1109,7 +1110,9 @@ const LIBRARY_FILES: &[&str] = &[
     "SysML Quantities and Units Library/SIPrefixes.sysml",
     "SysML Quantities and Units Library/USCustomaryUnits.sysml",
     "SysML Requirement Derivation Library/RequirementDerivation.sysml",
+    "SysML Systems Library/Allocations.sysml",
     "SysML Systems Library/Attributes.sysml",
+    "SysML Systems Library/Connections.sysml",
     "SysML Systems Library/Metadata.sysml",
     "SysML Systems Library/Ports.sysml",
     "SysML Systems Library/SysML.sysml",
@@ -1117,7 +1120,7 @@ const LIBRARY_FILES: &[&str] = &[
 
 #[test]
 fn the_library_files_of_these_clauses_parse_without_diagnostics() {
-    // 26 of the 58 SysML library files, which round-trip byte for byte
+    // 28 of the 58 SysML library files, which round-trip byte for byte
     let corpus = sysml_corpus::Corpus::load().unwrap();
     for id in LIBRARY_FILES {
         let s = corpus
@@ -1131,7 +1134,7 @@ fn the_library_files_of_these_clauses_parse_without_diagnostics() {
             panic!("{id}:{line}: {} {}", d.code, d.message);
         }
     }
-    assert_eq!(LIBRARY_FILES.len(), 26);
+    assert_eq!(LIBRARY_FILES.len(), 28);
 }
 
 #[test]

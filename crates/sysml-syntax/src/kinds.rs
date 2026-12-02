@@ -461,7 +461,9 @@ syntax_kinds! {
         Flow,
         /// `succession flow` (KerML 8.2.5.9.2).
         SuccessionFlow,
-        /// A connector end: `[m] name references feature` (KerML 8.2.5.5.1).
+        /// A connector end: `[m] name references feature` (KerML 8.2.5.5.1); in SysML, also the
+        /// end of a connection, binding, succession, allocation or interface (SysML 8.2.2.13.1,
+        /// InterfaceEnd 8.2.2.14.2).
         ConnectorEnd,
         /// A flow end: `feature.flowFeature` (KerML 8.2.5.9.2).
         FlowEnd,
@@ -533,7 +535,7 @@ syntax_kinds! {
         OccurrenceDefinition,
         /// `occurrence`, and an individual or portion usage (SysML 8.2.2.9.2).
         OccurrenceUsage,
-        /// `event` (SysML 8.2.2.9.2).
+        /// `event` (SysML 8.2.2.9.2), and the event at each end of a message (SysML 8.2.2.16).
         EventOccurrenceUsage,
         /// `then` before an occurrence usage: a succession from the usage before it (SysML
         /// 8.2.2.9.3).
@@ -548,10 +550,33 @@ syntax_kinds! {
         PartUsage,
         /// `port def` (SysML 8.2.2.12).
         PortDefinition,
-        /// `port` (SysML 8.2.2.12).
+        /// `port` (SysML 8.2.2.12), and an `end` without a keyword in an interface body
+        /// (DefaultInterfaceEnd, SysML 8.2.2.14.1).
         PortUsage,
         /// `~P` in a typing: the conjugate of a port definition (SysML 8.2.2.12).
         ConjugatedPortTyping,
+        /// `connection def` (SysML 8.2.2.13.1).
+        ConnectionDefinition,
+        /// `connection`, or `connect` (SysML 8.2.2.13.1).
+        ConnectionUsage,
+        /// `binding`, or `bind` (SysML 8.2.2.13.2).
+        BindingConnectorAsUsage,
+        /// `succession`, or `first` (SysML 8.2.2.13.3).
+        SuccessionAsUsage,
+        /// `interface def` (SysML 8.2.2.14.1).
+        InterfaceDefinition,
+        /// `interface` (SysML 8.2.2.14.2).
+        InterfaceUsage,
+        /// `allocation def` (SysML 8.2.2.15).
+        AllocationDefinition,
+        /// `allocation`, or `allocate` (SysML 8.2.2.15).
+        AllocationUsage,
+        /// `flow def` (SysML 8.2.2.16).
+        FlowDefinition,
+        /// `flow`, or `message` (SysML 8.2.2.16).
+        FlowUsage,
+        /// `succession flow` (SysML 8.2.2.16).
+        SuccessionFlowUsage,
         /// `ref`, a usage with no keyword, a variant reference, or a feature of a metadata body
         /// (SysML 8.2.2.6.3, 8.2.2.27).
         ReferenceUsage,

@@ -351,7 +351,7 @@ pub(super) fn kernel_feature(p: &mut Parser, m: Marker) {
 /// at `;`, `{` or `}`: it decides between the forms of a connector, binding, succession or flow.
 /// The end counts inside brackets too, since none of them is valid there: an unclosed `[` must
 /// not make the scan run on to the end of the file.
-fn first_ahead(p: &Parser, targets: &[K]) -> Option<K> {
+pub(super) fn first_ahead(p: &Parser, targets: &[K]) -> Option<K> {
     let mut depth = 0u32;
     let mut n = 0;
     loop {
@@ -399,25 +399,25 @@ fn connector_declaration(p: &mut Parser) {
                 feature_declaration(p, false);
             }
             keyword(p, K::FromKw, clause);
-            connector_end(p);
+            connector_end(p, clause);
             if keyword(p, K::ToKw, clause) {
-                connector_end(p);
+                connector_end(p, clause);
             }
         }
         Some(K::ToKw) => {
             p.eat(K::AllKw);
-            connector_end(p);
+            connector_end(p, clause);
             keyword(p, K::ToKw, clause);
-            connector_end(p);
+            connector_end(p, clause);
         }
         Some(K::LParen) => {
             feature_declaration(p, false);
             keyword(p, K::LParen, clause);
-            connector_end(p);
+            connector_end(p, clause);
             p.expect(K::Comma, "syntax::expected-token", clause);
-            connector_end(p);
+            connector_end(p, clause);
             while p.eat(K::Comma) {
-                connector_end(p);
+                connector_end(p, clause);
             }
             p.expect(K::RParen, "syntax::expected-token", clause);
         }
@@ -444,16 +444,16 @@ fn ends_declaration(p: &mut Parser, opener: K, separator: K, clause: &'static st
                 feature_declaration(p, false);
             }
             keyword(p, opener, clause);
-            connector_end(p);
+            connector_end(p, clause);
             if keyword(p, separator, clause) {
-                connector_end(p);
+                connector_end(p, clause);
             }
         }
         Some(_) => {
             p.eat(K::AllKw);
-            connector_end(p);
+            connector_end(p, clause);
             keyword(p, separator, clause);
-            connector_end(p);
+            connector_end(p, clause);
         }
         None => feature_declaration(p, false),
     }
@@ -462,7 +462,7 @@ fn ends_declaration(p: &mut Parser, opener: K, separator: K, clause: &'static st
 /// The keyword that `first_ahead` found, or that separates two ends: bump it. Any tokens before
 /// it are reported, once, and kept in an `Error` node, so that the keyword is never taken for
 /// what precedes it. Stops without it at `;`, `{` or `}`; returns whether it was found.
-fn keyword(p: &mut Parser, kind: K, clause: &'static str) -> bool {
+pub(super) fn keyword(p: &mut Parser, kind: K, clause: &'static str) -> bool {
     if p.eat(kind) {
         return true;
     }
@@ -482,9 +482,10 @@ fn keyword(p: &mut Parser, kind: K, clause: &'static str) -> bool {
     p.eat(kind)
 }
 
-/// ConnectorEnd (KerML 8.2.5.5.1): `OwnedCrossMultiplicity? ( NAME REFERENCES )?
-/// OwnedReferenceSubsetting`, where the cross multiplicity is an OwnedMultiplicity.
-fn connector_end(p: &mut Parser) {
+/// ConnectorEnd (KerML 8.2.5.5.1; SysML 8.2.2.13.1, InterfaceEnd 8.2.2.14.2):
+/// `OwnedCrossMultiplicity? ( NAME REFERENCES )? OwnedReferenceSubsetting`, where the cross
+/// multiplicity is an OwnedMultiplicity.
+pub(super) fn connector_end(p: &mut Parser, clause: &'static str) {
     let m = p.start();
     if p.at(K::LBracket) {
         multiplicity_bounds(p);
@@ -493,7 +494,7 @@ fn connector_end(p: &mut Parser) {
         p.bump();
         p.bump();
     }
-    owned(p, K::OwnedReferenceSubsetting, true, "KerML 8.2.5.5.1");
+    owned(p, K::OwnedReferenceSubsetting, true, clause);
     m.complete(p, K::ConnectorEnd);
 }
 
@@ -512,9 +513,9 @@ fn flow_declaration(p: &mut Parser) {
     ) == Some(K::ToKw)
     {
         p.eat(K::AllKw);
-        flow_end(p);
+        flow_end(p, clause);
         keyword(p, K::ToKw, clause);
-        flow_end(p);
+        flow_end(p, clause);
         return;
     }
     feature_declaration(p, false);
@@ -523,22 +524,23 @@ fn flow_declaration(p: &mut Parser) {
         payload_feature(p);
     }
     if p.eat(K::FromKw) {
-        flow_end(p);
+        flow_end(p, clause);
         if keyword(p, K::ToKw, clause) {
-            flow_end(p);
+            flow_end(p, clause);
         }
     }
 }
 
-/// FlowEnd (KerML 8.2.5.9.2): `( OwnedReferenceSubsetting '.' )? FlowFeatureMember`, written as
-/// one qualified name or feature chain whose last segment is the flow feature.
-fn flow_end(p: &mut Parser) {
+/// FlowEnd (KerML 8.2.5.9.2; SysML 8.2.2.16): `( OwnedReferenceSubsetting '.' )?
+/// FlowFeatureMember`, written as one qualified name or feature chain whose last segment is the
+/// flow feature.
+pub(super) fn flow_end(p: &mut Parser, clause: &'static str) {
     if !at_qualified_name(p, 0) {
-        qualified_name(p, "KerML 8.2.5.9.2"); // reports the error
+        qualified_name(p, clause); // reports the error
         return;
     }
     let m = p.start();
-    qualified_name_or_chain(p, "KerML 8.2.5.9.2");
+    qualified_name_or_chain(p, clause);
     m.complete(p, K::FlowEnd);
 }
 
@@ -552,26 +554,25 @@ fn flow_end(p: &mut Parser) {
 ///
 /// A name followed by a specialization or a value is the payload's identification; otherwise it
 /// is the payload's type.
-fn payload_feature(p: &mut Parser) {
+pub(super) fn payload_feature(p: &mut Parser) {
     let m = p.start();
     let identified = p.at(K::Lt)
         || (is_name(p.current())
-            && matches!(
-                p.nth(1),
-                K::Colon
-                    | K::TypedKw
-                    | K::ColonGt
-                    | K::SubsetsKw
-                    | K::ColonColonGt
-                    | K::ReferencesKw
-                    | K::FatArrow
-                    | K::CrossesKw
-                    | K::ColonGtGt
-                    | K::RedefinesKw
-                    | K::Eq
-                    | K::ColonEq
-                    | K::DefaultKw
-            ));
+            && (at_typed_by(p, 1)
+                || matches!(
+                    p.nth(1),
+                    K::ColonGt
+                        | K::SubsetsKw
+                        | K::ColonColonGt
+                        | K::ReferencesKw
+                        | K::FatArrow
+                        | K::CrossesKw
+                        | K::ColonGtGt
+                        | K::RedefinesKw
+                        | K::Eq
+                        | K::ColonEq
+                        | K::DefaultKw
+                )));
     if identified {
         identification(p);
         feature_specialization_part(p);

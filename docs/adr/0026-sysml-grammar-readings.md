@@ -36,8 +36,10 @@ MetadataUsageDeclaration (8.2.2.27) is printed `( Identification ( ':' | 'typed'
 
 - **The KerML keywords that SysML does not reserve are names.** `feature`, `class`, `typed` and the like are lexed as names in SysML text (8.2.2.1.2), so `feature : class;` is a usage named `feature`.
 - **`variant` with a qualified name is a VariantReference** (8.2.2.6.3): `variant a::b;` refers to an existing usage. A variant that declares a new usage has a keyword or prefix: `variant part v;`, `variant ref r;`.
+- **A binding or succession usage needs its ends** (8.2.2.13.2, 8.2.2.13.3). Unlike KerML's `binding` and `succession` (KerML 8.2.5.5.2, 8.2.5.5.3), `binding b;` and `succession s;` are not SysML: `bind` or `first` and both ends are required.
+- **An interface body has no usage without a keyword or `end`.** InterfaceBodyItem (8.2.2.14.1) allows ReferenceUsage, which has `ref`, but not DefaultReferenceUsage; `x : T;` there is reported. `end x : T;` is a DefaultInterfaceEnd, a port usage, in the body of an interface usage as of an interface definition, since both have an InterfaceBody.
 
 ## Consequences
 
-- `crates/sysml-syntax` implements both readings in `grammar/sysml.rs`, citing this ADR. The tests `an_end_usage_and_its_cross_feature` and `a_metadata_usage_is_defined_by_its_definition` pin them.
+- `crates/sysml-syntax` implements both readings in `grammar/sysml.rs`, citing this ADR. The tests `an_end_usage_and_its_cross_feature` and `a_metadata_usage_is_defined_by_its_definition` pin them; `binding_connectors`, `successions` and `an_interface_body_has_no_usage_without_a_keyword_or_end` (`tests/sysml_connections.rs`) pin the confirmations.
 - If the OMG corrects either production, the corresponding test changes and this ADR is amended.
