@@ -14,6 +14,7 @@ use sysml_model::{
 use sysml_syntax::{Diagnostic, Language, SyntaxElement, SyntaxKind as K, SyntaxNode, SyntaxToken};
 use uuid::Uuid;
 
+mod actions;
 mod sysml;
 
 /// The elements lowered from one file. The library snapshot holds it without its diagnostics,
@@ -126,6 +127,7 @@ fn is_expression(kind: K) -> bool {
             | K::InvocationExpression
             | K::ConstructorExpression
             | K::BodyExpression
+            | K::TriggerInvocationExpression
             | K::FeatureReferenceExpression
             | K::LiteralBoolean
             | K::LiteralString
@@ -643,8 +645,12 @@ impl Lowerer<'_> {
     fn declaration(&mut self, e: ElementIx, n: &SyntaxNode, body: Context) {
         let m = self.g.metaclass(e);
         let mut chains = false;
+        let mut parts = self.parts(e, n);
         for c in n.children_with_tokens() {
             match c {
+                SyntaxElement::Token(t)
+                    if self.sysml && self.action_token(e, n, &t, &mut parts) => {}
+                SyntaxElement::Node(c) if self.sysml && self.action_part(e, n, &c, &mut parts) => {}
                 SyntaxElement::Token(t) => match t.kind() {
                     K::AbstractKw => self.set_bool(e, Attr::IsAbstract, true),
                     K::AllKw => self.set_bool(e, Attr::IsSufficient, true),
@@ -1281,7 +1287,7 @@ impl Lowerer<'_> {
                 let mut refs =
                     nodes(x).filter(|c| matches!(c.kind(), K::QualifiedName | K::FeatureChain));
                 if let Some(function) = refs.next() {
-                    self.instantiated_type(e, &function);
+                    self.feature_chain_member(e, &function);
                 }
                 if let Some(function) = refs.next() {
                     // FunctionReferenceArgumentMember (KerML 8.2.5.8.2)
@@ -1342,7 +1348,7 @@ impl Lowerer<'_> {
                 if let Some(t) =
                     nodes(x).find(|c| matches!(c.kind(), K::QualifiedName | K::FeatureChain))
                 {
-                    self.instantiated_type(e, &t);
+                    self.feature_chain_member(e, &t);
                 }
                 if let Some(args) = child(x, K::ArgumentList) {
                     self.arguments(e, &args);
@@ -1357,7 +1363,7 @@ impl Lowerer<'_> {
                 if let Some(t) =
                     nodes(x).find(|c| matches!(c.kind(), K::QualifiedName | K::FeatureChain))
                 {
-                    self.instantiated_type(e, &t);
+                    self.feature_chain_member(e, &t);
                 }
                 let r = self.rel(e, M::ReturnParameterMembership, x);
                 let result = self.related(r, M::Feature, x);
@@ -1366,6 +1372,39 @@ impl Lowerer<'_> {
                 if let Some(args) = child(x, K::ArgumentList) {
                     self.arguments(result, &args);
                 }
+                e
+            }
+            K::TriggerInvocationExpression => {
+                // TriggerExpression : TriggerInvocationExpression (SysML 8.2.2.17.4): `kind =
+                // ( 'at' | 'after' ) ArgumentMember` or `kind = 'when' ArgumentExpressionMember`.
+                let e = self.related(rel, M::TriggerInvocationExpression, x);
+                let kind = tokens(x).find_map(|t| match t.kind() {
+                    K::AtKw => Some("at"),
+                    K::AfterKw => Some("after"),
+                    K::WhenKw => Some("when"),
+                    _ => None,
+                });
+                if let Some(k) = kind {
+                    self.g.set(e, Attr::Kind, Value::Enumeration(k));
+                }
+                if let Some(a) = expressions(x).next() {
+                    if kind == Some("when") {
+                        // ArgumentExpressionMember : ParameterMembership, ArgumentExpression :
+                        // Feature = ArgumentExpressionValue, a FeatureValue of an
+                        // OwnedExpressionReference : FeatureReferenceExpression =
+                        // OwnedExpressionMember : FeatureMembership (KerML 8.2.5.8.1, 8.2.5.8.3).
+                        let f = self.parameter(e, &a);
+                        let v = self.rel(f, M::FeatureValue, &a);
+                        let r = self.related(v, M::FeatureReferenceExpression, &a);
+                        let m = self.rel(r, M::FeatureMembership, &a);
+                        self.expression(m, &a);
+                        self.empty_result(r, &a);
+                    } else {
+                        self.argument(e, &a);
+                    }
+                }
+                // An InvocationExpression has its EmptyResultMember (ADR 0018, 2).
+                self.empty_result(e, x);
                 e
             }
             K::BodyExpression => {
@@ -1421,9 +1460,9 @@ impl Lowerer<'_> {
         self.sequence(v, x, items);
     }
 
-    /// InstantiatedTypeMember (KerML 8.2.5.8.3): a Membership of the type named, or an
-    /// OwnedFeatureChainMember.
-    fn instantiated_type(&mut self, e: ElementIx, t: &SyntaxNode) {
+    /// InstantiatedTypeMember (KerML 8.2.5.8.3) and FeatureChainMember (SysML 8.2.2.17.5): a
+    /// Membership of the element named, or an OwnedFeatureChainMember.
+    fn feature_chain_member(&mut self, e: ElementIx, t: &SyntaxNode) {
         if t.kind() == K::QualifiedName {
             let m = self.rel(e, M::Membership, t);
             let end = self.name(t);
