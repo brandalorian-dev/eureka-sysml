@@ -66,7 +66,6 @@ Also left to step 1b.3: 8.2.2.16, Note 1, the direction of a flow feature is tha
 | The pilot | The lowering | Why |
 |---|---|---|
 | Some features of attribute definitions and usages are composite: `assert constraint` usages (`Quantities.sysml`, `MeasurementReferences.sysml`), a calculation (`Time.sysml`), `item :>> elements` (`SpatialItems.sysml`) | Not composite | 8.3.7.2 validateAttributeDefinitionFeatures and 8.3.7.3 validateAttributeUsageFeatures: "All features of an AttributeDefinition must be non-composite", and of an AttributeUsage. Composite ones would make the standard libraries invalid. |
-
 | The succession of a transition usage is a SuccessionAsUsage | A Succession | TransitionSuccession : Succession (8.2.2.18.3), and 8.4.14.3: "a Succession whose targetFeature is the target of the TransitionUsage". |
 | The payload parameter of a transition usage declares the payload's name | No declared name | Decision 13. |
 | A transition usage ends with a FeatureMembership of an empty ReferenceUsage | Not built | No production of 8.2.2.18.3 synthesizes it, and no constraint of 8.3.18.9 implies it. |

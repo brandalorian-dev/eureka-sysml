@@ -668,10 +668,11 @@ fn transition_usages() {
     // EmptyParameterMember ( EmptyParameterMember TriggerActionMember )? GuardExpressionMember?
     // EffectBehaviorMember? 'then' TransitionSuccessionMember`. TriggerActionMember and
     // EffectBehaviorMember : TransitionFeatureMembership (kinds trigger and effect). The payload
-    // parameter declares no name: its effective name is the trigger's payload's (8.4.14.3).
+    // parameter declares no name: its effective name is the trigger's payload's (8.4.14.3). An
+    // accept after `do` is an effect, with no payload parameter.
     check(
         "state def S { transition t first s1 accept x : T via r if g do action e { } then s2; \
-         transition first s1 then s2; }",
+         transition first s1 then s2; transition first s1 do accept y then s2; }",
         expect![[r#"
             OwningMembership
               · StateDefinition declaredName="S"
@@ -713,6 +714,23 @@ fn transition_usages() {
                     Membership memberElement->s1
                     ParameterMembership
                       · ReferenceUsage direction=in
+                    OwningMembership
+                      · Succession
+                        EndFeatureMembership
+                          · ReferenceUsage isEnd=true
+                        EndFeatureMembership
+                          · ReferenceUsage isEnd=true
+                            ReferenceSubsetting referencedFeature->s2
+                FeatureMembership
+                  · TransitionUsage isComposite=true
+                    Membership memberElement->s1
+                    ParameterMembership
+                      · ReferenceUsage direction=in
+                    TransitionFeatureMembership kind=effect
+                      · AcceptActionUsage isComposite=true
+                        ParameterMembership
+                          · ReferenceUsage direction=in
+                            FeatureTyping typedFeature->owner type->y
                     OwningMembership
                       · Succession
                         EndFeatureMembership

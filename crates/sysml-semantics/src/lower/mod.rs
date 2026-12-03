@@ -1389,16 +1389,8 @@ impl Lowerer<'_> {
                 }
                 if let Some(a) = expressions(x).next() {
                     if kind == Some("when") {
-                        // ArgumentExpressionMember : ParameterMembership, ArgumentExpression :
-                        // Feature = ArgumentExpressionValue, a FeatureValue of an
-                        // OwnedExpressionReference : FeatureReferenceExpression =
-                        // OwnedExpressionMember : FeatureMembership (KerML 8.2.5.8.1, 8.2.5.8.3).
-                        let f = self.parameter(e, &a);
-                        let v = self.rel(f, M::FeatureValue, &a);
-                        let r = self.related(v, M::FeatureReferenceExpression, &a);
-                        let m = self.rel(r, M::FeatureMembership, &a);
-                        self.expression(m, &a);
-                        self.empty_result(r, &a);
+                        // ArgumentExpressionMember (KerML 8.2.5.8.1)
+                        self.argument_expression(e, &a);
                     } else {
                         self.argument(e, &a);
                     }
