@@ -775,10 +775,8 @@ impl Lowerer<'_> {
                         // MessageEventMember : ParameterMembership, MessageEvent :
                         // EventOccurrenceUsage = OwnedReferenceSubsetting (SysML 8.2.2.16): an
                         // input parameter (KerML 8.3.4.6.4; ADR 0027, 2).
-                        let r = self.rel(e, M::ParameterMembership, &c);
-                        let ev = self.related(r, M::EventOccurrenceUsage, &c);
+                        let ev = self.parameter_of(e, &c, M::EventOccurrenceUsage);
                         self.declaration(ev, &c, Context::Type);
-                        self.g.set(ev, Attr::Direction, Value::Enumeration("in"));
                     }
                     K::PayloadFeature => {
                         // PayloadFeatureMember : FeatureMembership (KerML 8.2.5.9.2)
@@ -1019,8 +1017,13 @@ impl Lowerer<'_> {
     /// A ParameterMembership owning a parameter Feature, whose direction a ParameterMembership
     /// requires to be `in` (KerML 8.3.4.6.4, validateParameterMembershipParameterDirection).
     fn parameter(&mut self, e: ElementIx, n: &SyntaxNode) -> ElementIx {
+        self.parameter_of(e, n, M::Feature)
+    }
+
+    /// A ParameterMembership owning a parameter of metaclass `m`, with direction `in`.
+    fn parameter_of(&mut self, e: ElementIx, n: &SyntaxNode, m: M) -> ElementIx {
         let r = self.rel(e, M::ParameterMembership, n);
-        let f = self.related(r, M::Feature, n);
+        let f = self.related(r, m, n);
         self.g.set(f, Attr::Direction, Value::Enumeration("in"));
         f
     }
