@@ -207,7 +207,7 @@ impl Lowerer<'_> {
 
     /// A definition or usage: its declaration and body, then the values its production sets
     /// without parsing.
-    fn sysml_element(&mut self, e: ElementIx, n: &SyntaxNode, membership: M) {
+    pub(super) fn sysml_element(&mut self, e: ElementIx, n: &SyntaxNode, membership: M) {
         let m = self.g.metaclass(e);
         if has_subject_parameter(m) && !writes_subject(n) {
             // A requirement or case has exactly one subjectParameter, its first input (SysML
@@ -305,10 +305,8 @@ impl Lowerer<'_> {
     fn source_succession(&mut self, owner: ElementIx, n: &SyntaxNode) {
         let r = self.rel(owner, M::FeatureMembership, n);
         let s = self.related(r, M::SuccessionAsUsage, n);
-        let end = self.rel(s, M::EndFeatureMembership, n);
         // SourceEnd's OwnedMultiplicity is never written: the member is `then` alone.
-        let source = self.related(end, M::ReferenceUsage, n);
-        self.set_bool(source, Attr::IsEnd, true);
+        self.empty_end(s, n);
     }
 }
 

@@ -12,7 +12,7 @@ The SysML metaclasses' stored attributes come from `SysML.xmi`, read with `KerML
 
 The lowering takes the language of the file: the same syntax lowers differently in SysML (prefix metadata is a MetadataUsage, a cross feature or a connector end a ReferenceUsage).
 
-Some productions cannot be applied as written, and in places the pilot builds what no production says. This ADR records how each case is read. Step 1b.2 is done in four parts by clause group, as step 1b.1 was; each part adds to this record. The second part (8.2.2.13–16: connections, interfaces, allocations, flows and messages) adds the message events to decision 2, and leaves the direction of a flow feature (8.2.2.16, Note 1) to step 1b.3 (see below). Library files that need a later part are listed, with that part, in the oracle test (`PENDING`).
+Some productions cannot be applied as written, and in places the pilot builds what no production says. This ADR records how each case is read. Step 1b.2 is done in four parts by clause group, as step 1b.1 was; each part adds to this record. The second part (8.2.2.13–16: connections, interfaces, allocations, flows and messages) adds the message events to decision 2, and leaves the direction of a flow feature (8.2.2.16, Note 1) to step 1b.3 (see below). The third part (8.2.2.17–18: actions and states) adds the parameters of action nodes to decision 2, and decisions 12 to 14. Library files that need a later part are listed, with that part, in the oracle test (`PENDING`).
 
 ## Decisions
 
@@ -28,7 +28,7 @@ As in KerML (ADR 0018), the lowering sets the stored values that a validation co
    - a port usage is composite only in a port definition or usage, and nothing else there is (8.3.12.5 validatePortDefinitionOwnedUsagesNotComposite, 8.3.12.6 validatePortUsageIsReference and validatePortUsageNestedUsagesNotComposite).
 
    A definition is never composite.
-2. **Parameter directions.** The usage of a SubjectMembership, ActorMembership or StakeholderMembership, and the event of a MessageEventMember (8.2.2.16), is a parameter, with direction `in`, and the usage of a ReturnParameterMembership has `out` (KerML 8.3.4.6.4, validateParameterMembershipParameterDirection), unless a direction is written.
+2. **Parameter directions.** The usage of a SubjectMembership, ActorMembership or StakeholderMembership, the event of a MessageEventMember (8.2.2.16), and the parameters of action nodes and transitions (8.2.2.17.4–7, 8.2.2.18.3: payload, node, empty, expression and action body parameters) are parameters, with direction `in`, and the usage of a ReturnParameterMembership has `out` (KerML 8.3.4.6.4, validateParameterMembershipParameterDirection), unless a direction is written.
 
    No standard library file writes a message with events, so the oracle does not check the message events; SimpleVehicleModel's messages are checked only to lower without errors. The direction `in` agrees with the parameters they correspond to in the library, `Message::sourceEvent` and `targetEvent`, which the pilot serializes with direction `in` (`Flows.sysml`).
 3. **The subject of a requirement or a case.** A requirement and a case (and so a concern, a viewpoint, and an analysis, verification or use case) have exactly one `subjectParameter` (8.3.21.8–9, 8.3.22.2–3: multiplicity 1), which must be the first input (validate…SubjectParameterPosition). When the text writes no `subject` member, the lowering adds an empty one: a SubjectMembership owning a ReferenceUsage with direction `in`, as the first owned relationship, as the pilot builds it.
@@ -44,6 +44,10 @@ As in KerML (ADR 0018), the lowering sets the stored values that a validation co
 10. **A conjugated port typing.** ConjugatedPortTyping (8.2.2.12) stores the name as written as its `conjugatedPortDefinition`. Note 2 has it resolve to the conjugate of the port definition named: name resolution (`resolve::resolve_end`) resolves the name, then takes the ConjugatedPortDefinition that the port definition owns (Note 1). A name of anything else has no resolution.
 11. **An initial node is a membership.** InitialNodeMember (8.2.2.17.1) is written `: FeatureMembership` with `memberFeature = [QualifiedName]`, but a FeatureMembership's member feature is its `ownedMemberFeature` (KerML 8.3.3.1.6), which a name does not give. The lowering builds a Membership, whose `memberElement` is stored, naming the feature.
 
+12. **Every transition usage has its transitionLinkSource parameter.** TransitionUsage and TargetTransitionUsage (8.2.2.18.3) write an EmptyParameterMember for it, but GuardedSuccession, GuardedTargetSuccession and DefaultTargetSuccession (8.2.2.17.8), which an EntryTransitionMember also uses (8.2.2.18.1), do not. Every TransitionUsage must have an input parameter (8.3.18.9, validateTransitionUsageParameters), and 8.4.13.3 shows a GuardedSuccession with `in feature redefines Actions::TransitionAction::transitionLinkSource`. The lowering gives each one this EmptyParameterMember: right after the source it writes (FeatureChainMember), or first when it writes none, as TargetTransitionUsage does.
+13. **The payload parameter of a transition declares no name.** The pilot gives it the name of the trigger's payload (`Actions.sysml`: `aState.aTransition.apayload`). 8.4.14.3 defines its effective name to be that name instead, "rather than the name of the `StateTransitionAction::payload` feature it redefines", and TransitionUsage writes it as an EmptyParameterMember. The effective name is derived, with the subsetting that checkTransitionUsagePayloadSpecialization implies, in step 1b.3.
+14. **Send parameters keep their positions.** SendNode (8.2.2.17.4) writes the payload, `via` the sender and `to` the receiver; the EmptyParameterMembers of SendNode and SenderReceiverPart stand for those left out before one that is written, so the receiver of `send x to y` is the third parameter. The parse has no node for an empty parameter: the lowering places each parameter by the keyword before it.
+
 ### Implied elements, left to step 1b.3
 
 The pilot builds some elements that no production synthesizes: the semantics imply them. The lowering does not build them; step 1b.3 adds them to the overlay of implied elements (ADR 0022), as step 1a.9 did for KerML. The oracle test leaves them out of the pilot's lines (`implied_by_pilot`), each with its reason:
@@ -51,6 +55,8 @@ The pilot builds some elements that no production synthesizes: the semantics imp
 | The pilot | Why it is implied |
 |---|---|
 | An empty Multiplicity on an attribute, item, part or port usage that a type owns and that has no owned subsetting or redefinition (90 in the libraries), and on every connector end without a written multiplicity | SysML 7.6.3: "a tighter default of [1..1] is implicitly declared for the usage"; the Multiplicity's Subsetting of `Base::exactlyOne` is implied, so the XMI shows it empty. A connector end has the same default. |
+| The redefinitions of `startingAt` and `accessedFeature` (an unnamed ReferenceUsage owning another) in the target parameter of an assignment | checkAssignmentActionUsageStartingAtRedefinition and checkAssignmentActionUsageAccessedFeatureRedefinition (8.3.17.5) require them; the referent is written as a Membership (FeatureChainMember, 8.2.2.17.5). |
+| A second end of a source succession, at the usage it leads to | SourceSuccession synthesizes only its SourceEndMember (8.2.2.9.3, decision 9); the usage it leads to is found with the semantics (7.17.4). |
 | An empty objective (an ObjectiveMembership of a RequirementUsage with only its subject) in a case without one | `objectiveRequirement` is [0..1], so a case need not have one; checkRequirementUsageObjectiveRedefinition (8.3.21.9) implies it, to redefine the objective of the case it specializes. |
 
 Also left to step 1b.3: 8.2.2.16, Note 1, the direction of a flow feature is that of the feature it redefines, relative to its flow end (`owningType.directionOf(…)`), which needs resolution. And 8.2.2.6.2, Note 1, an end usage that may time vary must have `isConstant`. `mayTimeVary` depends on what the owning type specializes in the libraries (8.3.6.4), so it is not known when lowering. The pilot does not set it either (`Flows.sysml`, `end occurrence source`).
@@ -61,10 +67,14 @@ Also left to step 1b.3: 8.2.2.16, Note 1, the direction of a flow feature is tha
 |---|---|---|
 | Some features of attribute definitions and usages are composite: `assert constraint` usages (`Quantities.sysml`, `MeasurementReferences.sysml`), a calculation (`Time.sysml`), `item :>> elements` (`SpatialItems.sysml`) | Not composite | 8.3.7.2 validateAttributeDefinitionFeatures and 8.3.7.3 validateAttributeUsageFeatures: "All features of an AttributeDefinition must be non-composite", and of an AttributeUsage. Composite ones would make the standard libraries invalid. |
 
-The oracle test leaves `isComposite` out of the pilot's lines for those features.
+| The succession of a transition usage is a SuccessionAsUsage | A Succession | TransitionSuccession : Succession (8.2.2.18.3), and 8.4.14.3: "a Succession whose targetFeature is the target of the TransitionUsage". |
+| The payload parameter of a transition usage declares the payload's name | No declared name | Decision 13. |
+| A transition usage ends with a FeatureMembership of an empty ReferenceUsage | Not built | No production of 8.2.2.18.3 synthesizes it, and no constraint of 8.3.18.9 implies it. |
+
+The oracle test leaves out of the pilot's lines `isComposite` for those features of attribute definitions and usages, the transition succession's metaclass, the payload parameter's name, and the last empty ReferenceUsage of a transition.
 
 ## Consequences
 
-- 56 of the 58 SysML library files lower to the pilot's abstract syntax, element by element, apart from the implied elements and the difference above. The other two (`Actions.sysml` and `Views.sysml`) wait on later parts of the step.
+- 57 of the 58 SysML library files lower to the pilot's abstract syntax, element by element, apart from the implied elements and the differences above. The other, `Views.sysml`, waits on the fourth part of the step.
 - Every SysML source of the corpus, and every valid SysML snippet, lowers without errors (`tests/lower_sysml_corpus.rs`).
 - The readings are tested by the production tests and by the oracle test.

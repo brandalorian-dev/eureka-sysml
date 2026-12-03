@@ -1,6 +1,6 @@
 # Eureka SysML: Phase 1 execution plan
 
-Status: Draft v1.30 · 2026-12-02 · Covers PROJECT_PLAN v0.7 §6, Phases 1a and 1b (Release 0.1 "Language")
+Status: Draft v1.31 · 2026-12-02 · Covers PROJECT_PLAN v0.7 §6, Phases 1a and 1b (Release 0.1 "Language")
 
 This plan breaks Phase 1 into ordered steps, each small enough for one or a few pull requests. PROJECT_PLAN.md remains the source of truth for scope, architecture and budgets. Where this plan finds something the project plan does not settle, it is listed under [decisions](#24-decisions-and-their-recommended-defaults), and settled by the [decision methodology](#25-decision-methodology): each recommended default is evaluated during the step that first depends on it.
 
@@ -36,6 +36,7 @@ Change history:
 - v1.28: step 1b.1 done: the fourth PR adds 8.2.2.19–8.2.2.27 (calculations, constraints, requirements and concerns, cases, views, viewpoints and renderings). All 58 SysML library files, SimpleVehicleModel and the 1k and 50k-element synthetic models parse with zero diagnostics and round-trip; the 702 SysML snippets have their expectations (323 valid, 367 fragments, 12 invalid). ADR 0026 gains readings 8–11.
 - v1.29: step 1b.2 in progress, in four PRs by clause group as step 1b.1 was. The first maps 8.2.2.1–8.2.2.12 and the metadata of 8.2.2.27, with the SysML stored attributes generated from `SysML.xmi`: 56 of the 58 SysML library files lower to the pilot's abstract syntax, element by element, and every SysML source of the corpus lowers without errors. ADR 0027 records the readings.
 - v1.30: step 1b.2's second PR, 8.2.2.13–8.2.2.16: connections, bindings and successions as usages, interfaces, allocations, flows and messages, each production tested against a snapshot (`tests/lower_sysml_connections.rs`). A message is abstract and owns its events as input parameters. The direction of a flow feature waits for step 1b.3, which resolves the feature it redefines.
+- v1.31: step 1b.2's third PR, 8.2.2.17–8.2.2.18: actions (the parameters of accept, send, assignment, terminate, if and loop nodes; target and guarded successions) and states (entry transitions, transition usages), each production tested against a snapshot (`tests/lower_sysml_actions.rs`). `Actions.sysml` now lowers to the pilot's abstract syntax, so 57 of the 58 SysML library files do. Every transition usage has its transitionLinkSource parameter (ADR 0027).
 
 ## 1. Executive summary
 

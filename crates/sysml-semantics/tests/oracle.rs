@@ -126,7 +126,12 @@ fn theirs(
         .attr("xsi:type")
         .unwrap_or(&node.tag)
         .trim_start_matches("sysml:");
-    let m = Metaclass::parse(name).unwrap_or_else(|| panic!("unknown metaclass {name}"));
+    let mut m = Metaclass::parse(name).unwrap_or_else(|| panic!("unknown metaclass {name}"));
+    // The pilot builds the succession of a transition usage as a SuccessionAsUsage;
+    // TransitionSuccession is a Succession (SysML 8.2.2.18.3, 8.4.14.3; ADR 0027).
+    if m == Metaclass::SuccessionAsUsage && owner == Some(Metaclass::TransitionUsage) {
+        m = Metaclass::Succession;
+    }
     let mut attrs = Vec::new();
     let mut ends = Vec::new();
     for (k, v) in &node.attrs {
@@ -137,6 +142,13 @@ fn theirs(
             Some(PropertyKind::Reference { .. }) => ends.push(k.clone()),
             Some(PropertyKind::Real) => attrs.push((k.clone(), real(v))),
             _ if is_default(m, k, v) => {}
+            _ if k == "isComposite" && m == Metaclass::Succession => {}
+            // The pilot gives the payload parameter of a transition usage the name of the
+            // trigger's payload; its effective name is that name (SysML 8.4.14.3), so it declares
+            // none (ADR 0027).
+            _ if k == "declaredName"
+                && m == Metaclass::ReferenceUsage
+                && owner == Some(Metaclass::TransitionUsage) => {}
             // The pilot makes some features of attribute definitions and usages composite (`assert
             // constraint` in `Quantities.sysml`, `item :>> elements` in `SpatialItems.sysml`);
             // SysML 8.3.7.2 validateAttributeDefinitionFeatures and 8.3.7.3
@@ -202,6 +214,53 @@ fn implied_by_pilot(owner: &xmi::Node, rel: &xmi::Node) -> Option<&'static str> 
              describes (an attribute, item, part or port usage owned by a type, with no owned \
              subsetting or redefinition) and a connector end has, as an empty Multiplicity whose \
              subsetting of Base::exactlyOne is implied: an implied element, of step 1b.3",
+            )
+        }
+        // The target parameter of an assignment: its redefinition of
+        // `AssignmentAction::target::startingAt`, owning that of `accessedFeature`.
+        ("FeatureMembership", "ReferenceUsage")
+            if xsi_type(owner) == "ReferenceUsage"
+                && e.attr("declaredName").is_none()
+                && e.children("ownedRelationship").count() == 1
+                && e.children("ownedRelationship").all(|r| {
+                    xsi_type(r) == "FeatureMembership"
+                        && related_element(r).is_some_and(|f| {
+                            xsi_type(f) == "ReferenceUsage" && empty(f) && f.attr("declaredName").is_none()
+                        })
+                }) =>
+        {
+            Some(
+                "the pilot gives the target parameter of an assignment the redefinitions of \
+                 startingAt and accessedFeature that checkAssignmentActionUsageStartingAtRedefinition \
+                 and checkAssignmentActionUsageAccessedFeatureRedefinition (SysML 8.3.17.5) imply: \
+                 implied elements, of step 1b.3",
+            )
+        }
+        // A source succession's end at the occurrence it leads to.
+        ("EndFeatureMembership", "ReferenceUsage")
+            if xsi_type(owner) == "SuccessionAsUsage"
+                && e.children("ownedRelationship")
+                    .all(|r| xsi_type(r) != "ReferenceSubsetting")
+                && owner
+                    .children("ownedRelationship")
+                    .filter(|r| xsi_type(r) == "EndFeatureMembership")
+                    .position(|r| std::ptr::eq(r, rel))
+                    .is_some_and(|i| i > 0) =>
+        {
+            Some(
+                "the pilot gives a source succession a second end, at the usage it leads to; \
+                 SourceSuccession synthesizes only its SourceEndMember (SysML 8.2.2.9.3), and the \
+                 target is found with the semantics (SysML 7.17.4): an implied element, of step 1b.3",
+            )
+        }
+        // An empty reference usage at the end of a transition usage.
+        ("FeatureMembership", "ReferenceUsage")
+            if xsi_type(owner) == "TransitionUsage" && empty(e) && e.attr("declaredName").is_none() =>
+        {
+            Some(
+                "the pilot gives a transition usage a last FeatureMembership of an empty \
+                 ReferenceUsage, which no production of SysML 8.2.2.18.3 synthesizes and no \
+                 constraint of 8.3.18.9 implies",
             )
         }
         ("ObjectiveMembership", "RequirementUsage")
@@ -336,16 +395,10 @@ fn the_kerml_library_lowers_as_the_oracle() {
 /// SysML library files whose lowering still differs from the oracle, with the clauses whose
 /// productions they need first (step 1b.2 is done in four parts by clause group, as step 1b.1 was).
 /// Each must still differ, so that the list shrinks as the parts land.
-const PENDING: &[(&str, &str)] = &[
-    (
-        "SysML Systems Library/Actions.sysml",
-        "transitions (SysML 8.2.2.18.3), the third part",
-    ),
-    (
-        "SysML Systems Library/Views.sysml",
-        "the subject of a satisfy (SysML 8.2.2.21.2), the fourth part",
-    ),
-];
+const PENDING: &[(&str, &str)] = &[(
+    "SysML Systems Library/Views.sysml",
+    "the subject of a satisfy (SysML 8.2.2.21.2), the fourth part",
+)];
 
 #[test]
 fn the_sysml_library_lowers_as_the_oracle() {
