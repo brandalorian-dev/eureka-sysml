@@ -239,9 +239,10 @@ fn flow_usages_have_payloads_and_flow_ends() {
     // FlowDeclaration (8.2.2.16): `UsageDeclaration ValuePart? ( 'of' FlowPayloadFeatureMember )?
     // ( 'from' FlowEndMember 'to' FlowEndMember )?` or `FlowEndMember 'to' FlowEndMember`.
     // FlowEnd: the written name but its last segment is the FlowEndSubsetting, a feature chain
-    // for more than one; the last is the FlowFeature : ReferenceUsage that redefines it.
+    // for more than one, and absent for a single name; the last is the FlowFeature :
+    // ReferenceUsage that redefines it.
     check(
-        "part def A { flow def F; flow f : F of p : P from a.x to b.y; flow of Q from a.b.x to c.y; }",
+        "part def A { flow def F; flow f : F of p : P from a.x to b.y; flow of Q from a.b.x to c.y; flow a to b; }",
         expect![[r#"
             OwningMembership
               · PartDefinition declaredName="A"
@@ -285,6 +286,18 @@ fn flow_usages_have_payloads_and_flow_ends() {
                         FeatureMembership
                           · ReferenceUsage
                             Redefinition redefiningFeature->owner redefinedFeature->y
+                FeatureMembership
+                  · FlowUsage isComposite=true
+                    EndFeatureMembership
+                      · FlowEnd isEnd=true
+                        FeatureMembership
+                          · ReferenceUsage
+                            Redefinition redefiningFeature->owner redefinedFeature->a
+                    EndFeatureMembership
+                      · FlowEnd isEnd=true
+                        FeatureMembership
+                          · ReferenceUsage
+                            Redefinition redefiningFeature->owner redefinedFeature->b
         "#]],
     );
 }
@@ -293,7 +306,7 @@ fn flow_usages_have_payloads_and_flow_ends() {
 fn succession_flow_usages() {
     // SuccessionFlowUsage (8.2.2.16): `succession flow FlowDeclaration`.
     check(
-        "part def A { succession flow a.x to b.y; succession flow s of [1] P; }",
+        "part def A { succession flow a.x to b.y; succession flow s of [1] P from a.x to b; }",
         expect![[r#"
             OwningMembership
               · PartDefinition declaredName="A"
@@ -320,6 +333,17 @@ fn succession_flow_usages() {
                             OwningMembership
                               · LiteralInteger value=1
                         FeatureTyping typedFeature->owner type->P
+                    EndFeatureMembership
+                      · FlowEnd isEnd=true
+                        ReferenceSubsetting referencedFeature->a
+                        FeatureMembership
+                          · ReferenceUsage
+                            Redefinition redefiningFeature->owner redefinedFeature->x
+                    EndFeatureMembership
+                      · FlowEnd isEnd=true
+                        FeatureMembership
+                          · ReferenceUsage
+                            Redefinition redefiningFeature->owner redefinedFeature->b
         "#]],
     );
 }
