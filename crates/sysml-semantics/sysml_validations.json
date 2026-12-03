@@ -121,8 +121,8 @@
       "negative": "step 1b.6: the lowering makes every event occurrence usage referential (ADR 0027, decision 1)"
     },
     "EventOccurrenceUsage::validateEventOccurrenceUsageReference": {
-      "status": "done",
-      "function": "validate_event_occurrence_usage_reference"
+      "status": "open",
+      "waits": "step 1b.3, second PR: 8.4.9\u20138.4.12, connections to flows"
     },
     "ExhibitStateUsage::validateExhibitStateUsageReference": {
       "status": "open",

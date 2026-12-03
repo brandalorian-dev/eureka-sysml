@@ -237,16 +237,6 @@ fn validate_event_occurrence_usage_is_reference() {
 }
 
 #[test]
-fn validate_event_occurrence_usage_reference() {
-    // referencedFeatureTarget() <> null implies
-    // referencedFeatureTarget().oclIsKindOf(OccurrenceUsage)
-    let text = "occurrence o; attribute a;
-        occurrence def O { event occurrence e ::> o; event occurrence f ::> a; }";
-    satisfies(text, "O::e", "validateEventOccurrenceUsageReference");
-    violates(text, "O::f", "validateEventOccurrenceUsageReference");
-}
-
-#[test]
 fn validate_occurrence_usage_individual_definition() {
     // occurrenceDefinition->selectByKind(OccurrenceDefinition)->select(isIndividual).size() <= 1
     let text = "individual occurrence def I1; individual occurrence def I2;
@@ -368,4 +358,26 @@ fn validate_port_usage_nested_usages_not_composite() {
         "q",
         "validatePortUsageNestedUsagesNotComposite",
     );
+}
+
+// ---- KerML validations of SysML's implied relationships (ADR 0028) ----
+
+#[test]
+fn an_implied_subsetting_of_a_unique_library_feature_needs_a_unique_usage() {
+    // KerML validateSubsettingUniquenessConformance on the implied subsetting of
+    // Parts::Part::ownedPorts (checkPortUsageOwnedPortSpecialization); only the libraries'
+    // implied subsettings are exempt (decision 9)
+    let c = "validateSubsettingUniquenessConformance";
+    let implied_violates = |text: &str| {
+        let m = sysml_model_with_library(text);
+        let q = m.get("P::q");
+        let view = sysml_semantics::view(&m.db, m.project, m.file);
+        let subsetting = view
+            .all_owned_relationships(q.ix())
+            .find(|r| view.is_implied(*r) && view.metaclass(*r) == Metaclass::Subsetting)
+            .expect("an implied subsetting");
+        violated(&m, m.at(subsetting)).contains(&c)
+    };
+    assert!(implied_violates("part def P { port q[*] nonunique; }"));
+    assert!(!implied_violates("part def P { port q[*]; }"));
 }

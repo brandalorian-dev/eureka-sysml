@@ -1149,20 +1149,24 @@ pub fn validate_subsetting_constant_conformance(
 }
 
 /// KerML 8.3.3.3.10 validateSubsettingUniquenessConformance: a feature that subsets a unique
-/// feature is unique. Read for the subsettings written, as ADR 0023 (6) reads two others: SysML's
-/// specialization constraints imply unique library features for a nonunique usage, as
-/// `Parts::Part::ownedPorts` for `Interfaces::Interface::participant` (ADR 0028).
+/// feature is unique. The implied subsettings of the standard libraries are taken as conformant:
+/// SysML's specialization constraints make the nonunique `Interfaces::Interface::participant`
+/// subset the unique `Parts::Part::ownedPorts` (ADR 0028, decision 9).
 pub fn validate_subsetting_uniqueness_conformance(
     db: &dyn salsa::Database,
     project: Project,
     x: Global,
 ) -> bool {
-    if !is(db, project, x, M::Subsetting) || crate::view(db, project, x.file).is_implied(x.ix()) {
+    if !is(db, project, x, M::Subsetting) {
         return true;
     }
     let (Some(s), Some(t)) = ends(db, project, x) else {
         return true;
     };
+    if crate::view(db, project, x.file).is_implied(x.ix()) && d::is_library_element(db, project, s)
+    {
+        return true;
+    }
     !flag(db, project, t, Attr::IsUnique) || flag(db, project, s, Attr::IsUnique)
 }
 
