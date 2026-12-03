@@ -108,12 +108,6 @@ pub const VALIDATIONS: &[(M, &str, &str, Validation)] = &[
         validate_event_occurrence_usage_is_reference,
     ),
     (
-        M::EventOccurrenceUsage,
-        "validateEventOccurrenceUsageReference",
-        "SysML 8.3.9.2",
-        validate_event_occurrence_usage_reference,
-    ),
-    (
         M::OccurrenceUsage,
         "validateOccurrenceUsageIndividualDefinition",
         "SysML 8.3.9.4",
@@ -407,18 +401,6 @@ pub fn validate_event_occurrence_usage_is_reference(
     x: Global,
 ) -> bool {
     !is(db, project, x, M::EventOccurrenceUsage) || d::is_reference(db, project, x)
-}
-
-/// SysML 8.3.9.2 validateEventOccurrenceUsageReference: `referencedFeatureTarget() <> null implies
-/// referencedFeatureTarget().oclIsKindOf(OccurrenceUsage)`.
-pub fn validate_event_occurrence_usage_reference(
-    db: &dyn salsa::Database,
-    project: Project,
-    x: Global,
-) -> bool {
-    !is(db, project, x, M::EventOccurrenceUsage)
-        || d::referenced_feature_target(db, project, x)
-            .is_none_or(|t| is(db, project, t, M::OccurrenceUsage))
 }
 
 /// SysML 8.3.9.4 validateOccurrenceUsageIndividualDefinition:

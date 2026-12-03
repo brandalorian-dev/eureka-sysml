@@ -13,7 +13,7 @@ SysML gives its semantics as constraints on the abstract syntax, as KerML does (
 - `sysml_checks.json` and `sysml_validations.json` are the inventories, kept equal to `SysML.xmi` by their tests, as `checks.json` and `validations.json` are for KerML.
 - The derived properties the constraints read are in `derived/sysml.rs`.
 
-Step 1b.3 is done in four parts by clause group, as steps 1b.1 and 1b.2 were. The first part covers 8.4.2–8.4.8: definitions and usages, attributes, enumerations, occurrences, items, parts and ports (23 checks, 26 validations). This ADR records how the OCL and the text are read where they are unclear, contradict each other, or leave something open; each part adds to it.
+Step 1b.3 is done in four parts by clause group, as steps 1b.1 and 1b.2 were. The first part covers 8.4.2–8.4.8: definitions and usages, attributes, enumerations, occurrences, items, parts and ports (23 checks, 25 validations; the 26th of these clauses waits for the second part, decision 10). This ADR records how the OCL and the text are read where they are unclear, contradict each other, or leave something open; each part adds to it.
 
 ## Decisions
 
@@ -33,10 +33,14 @@ Step 1b.3 is done in four parts by clause group, as steps 1b.1 and 1b.2 were. Th
 
 ### Validations of implied relationships
 
-9. **Uniqueness conformance of implied subsettings.** `checkPortUsageOwnedPortSpecialization` requires `Interfaces::Interface::participant`, a `nonunique` port usage of an interface definition, to subset `Parts::Part::ownedPorts`, which is unique, and KerML `validateSubsettingUniquenessConformance` then rejects that subsetting. As ADR 0023 (6) reads two other validations, it applies to the subsettings written, not to those the overlay adds to satisfy the semantic constraints.
+9. **Uniqueness conformance of the libraries' implied subsettings.** `checkPortUsageOwnedPortSpecialization` requires `Interfaces::Interface::participant`, a `nonunique` port usage of an interface definition, to subset `Parts::Part::ownedPorts`, which is unique, and KerML `validateSubsettingUniquenessConformance` then rejects that subsetting. The standard libraries are taken as conformant, so the validation skips the implied subsettings of a library element (`isLibraryElement`). A model's own nonunique usage is still checked against the unique library feature its implied subsetting names, as the OCL requires: `part def P { port q[*] nonunique; }` is rejected, since `q` subsets `Parts::Part::ownedPorts`.
+
+### Constraints that wait for a later part
+
+10. **`validateEventOccurrenceUsageReference` waits for the flows.** An event occurrence usage often references an end of a message, as SimpleVehicleModel's `event sendSensedSpeed.source;` does. `source` is an occurrence usage (`Flows::messages::source`) only once a flow usage specializes `Flows::messages` (`checkFlowUsageSpecialization`, 8.4.12). Before that, `source` resolves to the KerML feature `Transfers::transfers::source`, and the validation would reject the spec's own example. It is done in the second part, with a test on that pattern.
 
 ## Consequences
 
-- The first part's 23 checks and 26 validations are done, each with its test (`tests/sysml_checks.rs`, `tests/sysml_validate.rs`); the default multiplicity, `mayTimeVary` and the constancy of ends have theirs in `tests/sysml_semantics.rs`.
+- The first part's 23 checks and 25 validations are done, each with its test (`tests/sysml_checks.rs`, `tests/sysml_validate.rs`); the default multiplicity, `mayTimeVary` and the constancy of ends have theirs in `tests/sysml_semantics.rs`.
 - The implied specializations resolve the names of the SysML libraries that need them, such as `subitems` and `subparts`. The remaining diagnostics of the SysML libraries come from the constraints of the later parts.
 - A usage of an occurrence that may time vary is featured by a constructed snapshots feature, which adds implied elements to every such usage.
