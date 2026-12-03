@@ -34,6 +34,7 @@ As in KerML (ADR 0018), the lowering sets the stored values that a validation co
 3. **The subject of a requirement or a case.** A requirement and a case (and so a concern, a viewpoint, and an analysis, verification or use case) have exactly one `subjectParameter` (8.3.21.8–9, 8.3.22.2–3: multiplicity 1), which must be the first input (validate…SubjectParameterPosition). A satisfy requirement usage writes its subject after `by` (SatisfactionSubjectMember, 8.2.2.21.2); its RequirementBody may also write a `subject` member, and then the lowering builds both, as written. Two subject parameters break `subjectParameter : Usage [1]` (8.3.21.9), which validation reports, in step 1b.3. When the text writes no subject, the lowering adds an empty one: a SubjectMembership owning a ReferenceUsage with direction `in`, as the first owned relationship, as the pilot builds it.
 4. **An expose is protected and imports all.** An Expose always has protected visibility and `isImportAll` (8.3.26.2, validateExposeVisibility and validateExposeIsImportAll), which its production does not write (8.2.2.26.2).
 5. **An owned annotation annotates its owner.** `annotatedElement` is stored and required, and `owningAnnotatedElement` subsets it (KerML 8.3.2.3.3). So an OwnedAnnotation in a relationship body (8.2.2.2), metadata (`@M;`) included, and a PrefixMetadataAnnotation of a dependency (8.2.2.27), have their owner as their annotatedElement. This applies to KerML as well (KerML 8.2.3.1, 8.2.5.12); the KerML libraries do not use either.
+15. **A variation is abstract.** "A variation is always abstract, so the abstract keyword is not used on a variation" (SysML 7.6.7), and validateDefinitionVariationIsAbstract and validateUsageVariationIsAbstract require it (8.3.6.2, 8.3.6.4). An enumeration definition is a variation (8.3.8.2 redefines `isVariation` with the default true). The lowering sets `isAbstract` on each, which the pilot does not store (added in step 1b.3, ADR 0028).
 
 ### Productions
 
@@ -69,8 +70,9 @@ Also left to step 1b.3: `isNegated` (8.2.2.20, 8.2.2.21.2) chooses what an asser
 | The succession of a transition usage is a SuccessionAsUsage | A Succession | TransitionSuccession : Succession (8.2.2.18.3), and 8.4.14.3: "a Succession whose targetFeature is the target of the TransitionUsage". |
 | The payload parameter of a transition usage declares the payload's name | No declared name | Decision 13. |
 | A transition usage ends with a FeatureMembership of an empty ReferenceUsage | Not built | No production of 8.2.2.18.3 synthesizes it, and no constraint of 8.3.18.9 implies it. |
+| A variation, and an enumeration definition, is not abstract | Abstract | Decision 15. |
 
-The oracle test leaves out of the pilot's lines `isComposite` for those features of attribute definitions and usages, the transition succession's metaclass, the payload parameter's name, and the last empty ReferenceUsage of a transition.
+The oracle test leaves out of the pilot's lines `isComposite` for those features of attribute definitions and usages, the transition succession's metaclass, the payload parameter's name, and the last empty ReferenceUsage of a transition, and adds `isAbstract` to a variation.
 
 ## Consequences
 

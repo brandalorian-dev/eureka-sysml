@@ -241,6 +241,9 @@ pub fn overlay(db: &dyn salsa::Database, project: Project, file: SourceFile) -> 
                 b.end(r, Slot::Target, i.general);
             }
         }
+        if crate::implied::default_multiplicity(db, file, x) {
+            b.default_multiplicity(db, project, x);
+        }
         for (kind, general) in semantic.iter().filter(|s| s.0 == x).map(|s| (s.1, s.2)) {
             let r = b.relationship(Owner::Fragment(x), kind, here, None);
             b.end(r, Slot::Target, general);
@@ -453,6 +456,33 @@ impl Build {
                     self.chain(r, &[that, start]);
                 }
             }
+        }
+    }
+
+    /// The default multiplicity `[1..1]` of the usage `x` (SysML 7.6.3), as the pilot builds it:
+    /// an OwningMembership of an empty Multiplicity, which subsets `Base::exactlyOne`
+    /// (checkMultiplicitySpecialization's `naturals` is then implied by it) and is featured by
+    /// the usage's featuring types (checkMultiplicityTypeFeaturing).
+    fn default_multiplicity(&mut self, db: &dyn salsa::Database, project: Project, x: u32) {
+        let here = Global {
+            file: self.file,
+            index: x,
+        };
+        let m = self.element(M::Multiplicity);
+        let mg = self.global(m);
+        self.relationship(Owner::Fragment(x), M::OwningMembership, here, Some(m));
+        if let Some(one) = crate::derived::library(db, project, "Base::exactlyOne") {
+            let r = self.relationship(Owner::Implied(m), M::Subsetting, mg, None);
+            self.end(r, Slot::Target, one);
+        }
+        for f in crate::implied::featuring_types(db, project, self.file, x) {
+            if let Featuring::Default(y) = *f {
+                if self.default_of(db, project, y).is_none() {
+                    continue;
+                }
+            }
+            let r = self.relationship(Owner::Implied(m), M::TypeFeaturing, mg, None);
+            self.featuring(r, Slot::Target, *f);
         }
     }
 

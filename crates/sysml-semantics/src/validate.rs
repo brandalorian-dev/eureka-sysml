@@ -566,14 +566,15 @@ pub const VALIDATIONS: &[(M, &str, &str, Validation)] = &[
 pub struct Violation {
     /// The element.
     pub element: Global,
-    /// The constraint, as `KerML.xmi` names it.
+    /// The constraint, as `KerML.xmi` or `SysML.xmi` names it.
     pub constraint: &'static str,
     /// The clause of its metaclass.
     pub clause: &'static str,
 }
 
-/// The validation constraints that the elements of a file violate, implied elements included,
-/// in element order.
+/// The validation constraints, of [`VALIDATIONS`] and of the SysML ones
+/// ([`crate::sysml_validate::VALIDATIONS`]), that the elements of a file violate, implied elements
+/// included, in element order.
 #[salsa::tracked(returns(ref))]
 pub fn violations(db: &dyn salsa::Database, project: Project, file: SourceFile) -> Vec<Violation> {
     let n = crate::view(db, project, file).len();
@@ -581,7 +582,9 @@ pub fn violations(db: &dyn salsa::Database, project: Project, file: SourceFile) 
     for index in 0..n as u32 {
         let x = Global { file, index };
         let m = metaclass(db, project, x);
-        for (kind, constraint, clause, validation) in VALIDATIONS {
+        for (kind, constraint, clause, validation) in
+            VALIDATIONS.iter().chain(crate::sysml_validate::VALIDATIONS)
+        {
             if m.specializes(*kind) && !validation(db, project, x) {
                 out.push(Violation {
                     element: x,
@@ -939,7 +942,7 @@ pub fn validate_feature_multiplicity_domain(
 /// `specializesFromLibrary`).
 pub fn validate_feature_is_variable(db: &dyn salsa::Database, project: Project, x: Global) -> bool {
     !is(db, project, x, M::Feature)
-        || !flag(db, project, x, Attr::IsVariable)
+        || !d::is_variable(db, project, x)
         || d::owning_type(db, project, x)
             .is_some_and(|t| d::specializes_from_library(db, project, t, "Occurrences::Occurrence"))
 }
@@ -951,8 +954,8 @@ pub fn validate_feature_constant_is_variable(
     x: Global,
 ) -> bool {
     !is(db, project, x, M::Feature)
-        || !flag(db, project, x, Attr::IsConstant)
-        || flag(db, project, x, Attr::IsVariable)
+        || !d::is_constant(db, project, x)
+        || d::is_variable(db, project, x)
 }
 
 /// KerML 8.3.3.3.4 validateFeaturePortionNotVariable: `isPortion implies not isVariable`.
@@ -963,7 +966,7 @@ pub fn validate_feature_portion_not_variable(
 ) -> bool {
     !is(db, project, x, M::Feature)
         || !flag(db, project, x, Attr::IsPortion)
-        || !flag(db, project, x, Attr::IsVariable)
+        || !d::is_variable(db, project, x)
 }
 
 /// KerML 8.3.3.3.4 validateFeatureEndNoDirection: an end has no direction (the OCL's `implied`
@@ -985,8 +988,8 @@ pub fn validate_feature_end_is_constant(
     x: Global,
 ) -> bool {
     !is(db, project, x, M::Feature)
-        || !(flag(db, project, x, Attr::IsEnd) && flag(db, project, x, Attr::IsVariable))
-        || flag(db, project, x, Attr::IsConstant)
+        || !(flag(db, project, x, Attr::IsEnd) && d::is_variable(db, project, x))
+        || d::is_constant(db, project, x)
 }
 
 /// KerML 8.3.3.3.4 validateFeatureEndNotDerivedAbstractCompositeOrPortion: an end is not
@@ -1141,18 +1144,20 @@ pub fn validate_subsetting_constant_conformance(
     let (Some(s), Some(t)) = ends(db, project, x) else {
         return true;
     };
-    !(flag(db, project, t, Attr::IsConstant) && flag(db, project, s, Attr::IsVariable))
-        || flag(db, project, s, Attr::IsConstant)
+    !(d::is_constant(db, project, t) && d::is_variable(db, project, s))
+        || d::is_constant(db, project, s)
 }
 
 /// KerML 8.3.3.3.10 validateSubsettingUniquenessConformance: a feature that subsets a unique
-/// feature is unique.
+/// feature is unique. Read for the subsettings written, as ADR 0023 (6) reads two others: SysML's
+/// specialization constraints imply unique library features for a nonunique usage, as
+/// `Parts::Part::ownedPorts` for `Interfaces::Interface::participant` (ADR 0028).
 pub fn validate_subsetting_uniqueness_conformance(
     db: &dyn salsa::Database,
     project: Project,
     x: Global,
 ) -> bool {
-    if !is(db, project, x, M::Subsetting) {
+    if !is(db, project, x, M::Subsetting) || crate::view(db, project, x.file).is_implied(x.ix()) {
         return true;
     }
     let (Some(s), Some(t)) = ends(db, project, x) else {
@@ -1205,7 +1210,7 @@ fn redefinition_featuring(
     project: Project,
     f: Global,
 ) -> HashSet<Global> {
-    if flag(db, project, f, Attr::IsVariable) {
+    if d::is_variable(db, project, f) {
         return d::owning_type(db, project, f).into_iter().collect();
     }
     let mut out = set(d::featuring_type(db, project, f).iter().copied());
@@ -1244,7 +1249,7 @@ pub fn validate_redefinition_direction_conformance(
     let (Some(s), Some(t)) = ends(db, project, x) else {
         return true;
     };
-    let featuring: Vec<Global> = if flag(db, project, s, Attr::IsVariable) {
+    let featuring: Vec<Global> = if d::is_variable(db, project, s) {
         d::owning_type(db, project, s).into_iter().collect()
     } else {
         d::featuring_type(db, project, s).clone()
@@ -1826,8 +1831,7 @@ pub fn validate_feature_value_is_initial(
 ) -> bool {
     !is(db, project, x, M::FeatureValue)
         || !flag(db, project, x, Attr::IsInitial)
-        || feature_with_value(db, project, x)
-            .is_some_and(|f| flag(db, project, f, Attr::IsVariable))
+        || feature_with_value(db, project, x).is_some_and(|f| d::is_variable(db, project, f))
 }
 
 /// KerML 8.3.4.10.2 validateFeatureValueOverriding: every feature that the feature with the value

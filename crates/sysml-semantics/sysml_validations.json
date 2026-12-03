@@ -1,0 +1,388 @@
+{
+  "version": 1,
+  "about": "Every validate\u2026 constraint of the SysML metaclasses (SysML.xmi), with its status in sysml-semantics (step 1b.3). Kept equal to SysML.xmi by tests/sysml_validations_inventory.rs. done: implemented by the function in sysml_semantics::sysml_validate, listed in VALIDATIONS there, and tested by the test of the same name in tests/sysml_validate.rs, with a model that violates it unless negative says why no text can, and that the negative test comes with interchange input in step 1b.6; open: not yet, with the PR of step 1b.3 it waits for.",
+  "validations": {
+    "AcceptActionUsage::validateAcceptActionUsageParameters": {
+      "status": "open",
+      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+    },
+    "ActorMembership::validateActorMembershipOwningType": {
+      "status": "open",
+      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+    },
+    "AssertConstraintUsage::validateAssertConstraintUsageReference": {
+      "status": "open",
+      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+    },
+    "AssignmentActionUsage::validateAssignmentActionUsage": {
+      "status": "open",
+      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+    },
+    "AssignmentActionUsage::validateAssignmentActionUsageReferent": {
+      "status": "open",
+      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+    },
+    "AttributeDefinition::validateAttributeDefinitionFeatures": {
+      "status": "done",
+      "function": "validate_attribute_definition_features"
+    },
+    "AttributeUsage::validateAttributeUsageFeatures": {
+      "status": "done",
+      "function": "validate_attribute_usage_features"
+    },
+    "AttributeUsage::validateAttributeUsageIsReference": {
+      "status": "done",
+      "function": "validate_attribute_usage_is_reference",
+      "negative": "step 1b.6: the lowering makes every attribute usage referential (ADR 0027, decision 1)"
+    },
+    "CaseDefinition::validateCaseDefinitionOnlyOneObjective": {
+      "status": "open",
+      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+    },
+    "CaseDefinition::validateCaseDefinitionOnlyOneSubject": {
+      "status": "open",
+      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+    },
+    "CaseDefinition::validateCaseDefinitionSubjectParameterPosition": {
+      "status": "open",
+      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+    },
+    "CaseUsage::validateCaseUsageOnlyOneObjective": {
+      "status": "open",
+      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+    },
+    "CaseUsage::validateCaseUsageOnlyOneSubject": {
+      "status": "open",
+      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+    },
+    "CaseUsage::validateCaseUsageSubjectParameterPosition": {
+      "status": "open",
+      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+    },
+    "ConjugatedPortDefinition::validateConjugatedPortDefinitionConjugatedPortDefinitionIsEmpty": {
+      "status": "done",
+      "function": "validate_conjugated_port_definition_conjugated_port_definition_is_empty",
+      "negative": "step 1b.6: the grammar builds a conjugated port definition only in a port definition, owning none (SysML 8.2.2.12)"
+    },
+    "ConjugatedPortDefinition::validateConjugatedPortDefinitionOriginalPortDefinition": {
+      "status": "done",
+      "function": "validate_conjugated_port_definition_original_port_definition",
+      "negative": "step 1b.6: the grammar builds the port conjugation to the port definition that owns the conjugated one (SysML 8.2.2.12)"
+    },
+    "ConnectionDefinition::validateConnectionDefinitionIsSufficient": {
+      "status": "open",
+      "waits": "step 1b.3, second PR: 8.4.9\u20138.4.12, connections to flows"
+    },
+    "ControlNode::validateControlNodeIncomingSuccessions": {
+      "status": "open",
+      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+    },
+    "ControlNode::validateControlNodeIsComposite": {
+      "status": "open",
+      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+    },
+    "ControlNode::validateControlNodeOutgoingSuccessions": {
+      "status": "open",
+      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+    },
+    "ControlNode::validateControlNodeOwningType": {
+      "status": "open",
+      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+    },
+    "DecisionNode::validateDecisionNodeIncomingSuccessions": {
+      "status": "open",
+      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+    },
+    "DecisionNode::validateDecisionNodeOutgoingSuccessions": {
+      "status": "open",
+      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+    },
+    "Definition::validateDefinitionVariationIsAbstract": {
+      "status": "done",
+      "function": "validate_definition_variation_is_abstract",
+      "negative": "step 1b.6: the lowering makes every variation abstract (SysML 7.6.7; ADR 0027, decision 15)"
+    },
+    "Definition::validateDefinitionVariationOwnedFeatureMembership": {
+      "status": "done",
+      "function": "validate_definition_variation_owned_feature_membership"
+    },
+    "Definition::validateDefinitionVariationSpecialization": {
+      "status": "done",
+      "function": "validate_definition_variation_specialization"
+    },
+    "EnumerationDefinition::validateEnumerationDefinitionIsVariation": {
+      "status": "done",
+      "function": "validate_enumeration_definition_is_variation",
+      "negative": "step 1b.6: EnumerationDefinition redefines isVariation with the default true, which no text can change (SysML 8.3.8.2)"
+    },
+    "EventOccurrenceUsage::validateEventOccurrenceUsageIsReference": {
+      "status": "done",
+      "function": "validate_event_occurrence_usage_is_reference",
+      "negative": "step 1b.6: the lowering makes every event occurrence usage referential (ADR 0027, decision 1)"
+    },
+    "EventOccurrenceUsage::validateEventOccurrenceUsageReference": {
+      "status": "done",
+      "function": "validate_event_occurrence_usage_reference"
+    },
+    "ExhibitStateUsage::validateExhibitStateUsageReference": {
+      "status": "open",
+      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+    },
+    "Expose::validateExposeIsImportAll": {
+      "status": "open",
+      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+    },
+    "Expose::validateExposeOwningNamespace": {
+      "status": "open",
+      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+    },
+    "Expose::validateExposeVisibility": {
+      "status": "open",
+      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+    },
+    "FlowDefinition::validateFlowDefinitionFlowEnds": {
+      "status": "open",
+      "waits": "step 1b.3, second PR: 8.4.9\u20138.4.12, connections to flows"
+    },
+    "ForLoopActionUsage::validateForLoopActionUsageLoopVariable": {
+      "status": "open",
+      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+    },
+    "ForLoopActionUsage::validateForLoopActionUsageParameters": {
+      "status": "open",
+      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+    },
+    "ForkNode::validateForkNodeIncomingSuccessions": {
+      "status": "open",
+      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+    },
+    "FramedConcernMembership::validateFramedConcernMembershipConstraintKind": {
+      "status": "open",
+      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+    },
+    "IfActionUsage::validateIfActionUsageParameters": {
+      "status": "open",
+      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+    },
+    "IncludeUseCaseUsage::validateIncludeUseCaseUsageReference": {
+      "status": "open",
+      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+    },
+    "JoinNode::validateJoinNodeOutgoingSuccessions": {
+      "status": "open",
+      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+    },
+    "MergeNode::validateMergeNodeIncomingSuccessions": {
+      "status": "open",
+      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+    },
+    "MergeNode::validateMergeNodeOutgoingSuccessions": {
+      "status": "open",
+      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+    },
+    "ObjectiveMembership::validateObjectiveMembershipIsComposite": {
+      "status": "open",
+      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+    },
+    "ObjectiveMembership::validateObjectiveMembershipOwningType": {
+      "status": "open",
+      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+    },
+    "OccurrenceUsage::validateOccurrenceUsageIndividualDefinition": {
+      "status": "done",
+      "function": "validate_occurrence_usage_individual_definition"
+    },
+    "OccurrenceUsage::validateOccurrenceUsageIndividualUsage": {
+      "status": "done",
+      "function": "validate_occurrence_usage_individual_usage"
+    },
+    "OccurrenceUsage::validateOccurrenceUsageIsPortion": {
+      "status": "done",
+      "function": "validate_occurrence_usage_is_portion",
+      "negative": "step 1b.6: the grammar sets isPortion with every portion kind (SysML 8.2.2.9.2)"
+    },
+    "OccurrenceUsage::validateOccurrenceUsagePortionKind": {
+      "status": "done",
+      "function": "validate_occurrence_usage_portion_kind"
+    },
+    "PartUsage::validatePartUsagePartDefinition": {
+      "status": "done",
+      "function": "validate_part_usage_part_definition"
+    },
+    "PerformActionUsage::validatePerformActionUsageReference": {
+      "status": "open",
+      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+    },
+    "PortDefinition::validatePortDefinitionConjugatedPortDefinition": {
+      "status": "done",
+      "function": "validate_port_definition_conjugated_port_definition",
+      "negative": "step 1b.6: the grammar builds exactly one conjugated port definition in each port definition (SysML 8.2.2.12)"
+    },
+    "PortDefinition::validatePortDefinitionOwnedUsagesNotComposite": {
+      "status": "done",
+      "function": "validate_port_definition_owned_usages_not_composite",
+      "negative": "step 1b.6: the lowering makes no usage composite in a port definition but a port usage (ADR 0027, decision 1)"
+    },
+    "PortUsage::validatePortUsageIsReference": {
+      "status": "done",
+      "function": "validate_port_usage_is_reference",
+      "negative": "step 1b.6: the lowering makes a port usage composite only in a port definition or usage (ADR 0027, decision 1)"
+    },
+    "PortUsage::validatePortUsageNestedUsagesNotComposite": {
+      "status": "done",
+      "function": "validate_port_usage_nested_usages_not_composite",
+      "negative": "step 1b.6: the lowering makes no usage composite in a port usage but a port usage (ADR 0027, decision 1)"
+    },
+    "ReferenceUsage::validateReferenceUsageIsReference": {
+      "status": "done",
+      "function": "validate_reference_usage_is_reference",
+      "negative": "step 1b.6: the lowering makes every reference usage referential (ADR 0027, decision 1)"
+    },
+    "RequirementConstraintMembership::validateRequirementConstraintMembershipIsComposite": {
+      "status": "open",
+      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+    },
+    "RequirementConstraintMembership::validateRequirementConstraintMembershipOwningType": {
+      "status": "open",
+      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+    },
+    "RequirementDefinition::validateRequirementDefinitionOnlyOneSubject": {
+      "status": "open",
+      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+    },
+    "RequirementDefinition::validateRequirementDefinitionSubjectParameterPosition": {
+      "status": "open",
+      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+    },
+    "RequirementUsage::validateRequirementUsageOnlyOneSubject": {
+      "status": "open",
+      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+    },
+    "RequirementUsage::validateRequirementUsageSubjectParameterPosition": {
+      "status": "open",
+      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+    },
+    "RequirementVerificationMembership::validateRequirementVerificationMembershipKind": {
+      "status": "open",
+      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+    },
+    "RequirementVerificationMembership::validateRequirementVerificationMembershipOwningType": {
+      "status": "open",
+      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+    },
+    "SatisfyRequirementUsage::validateSatisfyRequirementUsageReference": {
+      "status": "open",
+      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+    },
+    "SendActionUsage::validateSendActionParameters": {
+      "status": "open",
+      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+    },
+    "StakeholderMembership::validateStakeholderMembershipOwningType": {
+      "status": "open",
+      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+    },
+    "StateDefinition::validateStateDefinitionParallelSubactions": {
+      "status": "open",
+      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+    },
+    "StateDefinition::validateStateDefinitionStateSubactionKind": {
+      "status": "open",
+      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+    },
+    "StateSubactionMembership::validateStateSubactionMembershipOwningType": {
+      "status": "open",
+      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+    },
+    "StateUsage::validateStateUsageParallelSubactions": {
+      "status": "open",
+      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+    },
+    "StateUsage::validateStateUsageStateSubactionKind": {
+      "status": "open",
+      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+    },
+    "SubjectMembership::validateSubjectMembershipOwningType": {
+      "status": "open",
+      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+    },
+    "TransitionFeatureMembership::validateTransitionFeatureMembershipEffectAction": {
+      "status": "open",
+      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+    },
+    "TransitionFeatureMembership::validateTransitionFeatureMembershipGuardExpression": {
+      "status": "open",
+      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+    },
+    "TransitionFeatureMembership::validateTransitionFeatureMembershipOwningType": {
+      "status": "open",
+      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+    },
+    "TransitionFeatureMembership::validateTransitionFeatureMembershipTriggerAction": {
+      "status": "open",
+      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+    },
+    "TransitionUsage::validateTransitionUsageParameters": {
+      "status": "open",
+      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+    },
+    "TransitionUsage::validateTransitionUsageSuccession": {
+      "status": "open",
+      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+    },
+    "TransitionUsage::validateTransitionUsageTriggerActions": {
+      "status": "open",
+      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+    },
+    "TriggerInvocationExpression::validateTriggerInvocationExpressionAfterArgument": {
+      "status": "open",
+      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+    },
+    "TriggerInvocationExpression::validateTriggerInvocationExpressionAtArgument": {
+      "status": "open",
+      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+    },
+    "TriggerInvocationExpression::validateTriggerInvocationExpressionWhenArgument": {
+      "status": "open",
+      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+    },
+    "Usage::validateUsageIsReferential": {
+      "status": "done",
+      "function": "validate_usage_is_referential",
+      "negative": "step 1b.6: the lowering makes a directed or end usage, or one without an owning type, referential (ADR 0027, decision 1)"
+    },
+    "Usage::validateUsageVariationIsAbstract": {
+      "status": "done",
+      "function": "validate_usage_variation_is_abstract",
+      "negative": "step 1b.6: the lowering makes every variation abstract (SysML 7.6.7; ADR 0027, decision 15)"
+    },
+    "Usage::validateUsageVariationOwnedFeatureMembership": {
+      "status": "done",
+      "function": "validate_usage_variation_owned_feature_membership"
+    },
+    "Usage::validateUsageVariationSpecialization": {
+      "status": "done",
+      "function": "validate_usage_variation_specialization"
+    },
+    "VariantMembership::validateVariantMembershipOwningNamespace": {
+      "status": "done",
+      "function": "validate_variant_membership_owning_namespace"
+    },
+    "ViewDefinition::validateViewDefinitionOnlyOneViewRendering": {
+      "status": "open",
+      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+    },
+    "ViewRenderingMembership::validateViewRenderingMembershipOwningType": {
+      "status": "open",
+      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+    },
+    "ViewUsage::validateViewUsageOnlyOneViewRendering": {
+      "status": "open",
+      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+    },
+    "WhileLoopActionUsage::validateWhileLoopActionUsage": {
+      "status": "open",
+      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+    }
+  }
+}

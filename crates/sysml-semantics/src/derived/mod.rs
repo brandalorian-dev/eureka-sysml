@@ -8,16 +8,19 @@
 //! kept equal to `KerML.xmi` by `tests/derived_inventory.rs`.
 //!
 //! The functions are grouped by layer: Root (KerML 8.3.2), Core (8.3.3: types, classifiers and
-//! features) and Kernel (8.3.4).
+//! features) and Kernel (8.3.4); and those of the SysML metaclasses that the SysML constraints read
+//! (SysML 8.3, `sysml.rs`; step 1b.3).
 
 mod evaluate;
 mod kernel;
 mod root;
+mod sysml;
 mod types;
 
 pub use evaluate::*;
 pub use kernel::*;
 pub use root::*;
+pub use sysml::*;
 pub use types::*;
 
 use sysml_model::{ElementIx, Endpoint, Metaclass as M, Slot};

@@ -84,6 +84,117 @@ fn no_library(
     None
 }
 
+/// The specializations of the SysML usage `x` that the specialization constraints of SysML 8.3
+/// require (SysML 8.4.1 Table 32), most specific first, as candidates for `implied_generals`.
+fn sysml_usage_generals(
+    db: &dyn salsa::Database,
+    project: Project,
+    file: SourceFile,
+    x: ElementIx,
+    push: &dyn Fn(M, Option<Global>),
+) {
+    let l = structure(db, file);
+    let g = l.graph();
+    let m = g.metaclass(x);
+    if !m.specializes(M::Usage) {
+        return;
+    }
+    let lib = |n: &'static str| *library(db, project, n);
+    let subset = M::Subsetting;
+    let composite = g.flag(x, Attr::IsComposite);
+    let membership = g.owning_relationship(x).map(|r| g.metaclass(r));
+    // `owningType.oclIsKindOf(a) or owningType.oclIsKindOf(b)`
+    let owner = owning_type(g, x).map(|t| g.metaclass(t));
+    let owned_by = |kinds: &[M]| owner.is_some_and(|o| kinds.iter().any(|k| o.specializes(*k)));
+    // SysML 8.3.6.4 checkUsageVariationUsageSpecialization and
+    // checkUsageVariationDefinitionSpecialization: a variant specializes its variation.
+    if membership == Some(M::VariantMembership) {
+        if let Some(v) = g
+            .owning_relationship(x)
+            .and_then(|r| g.owning_related_element(r))
+        {
+            let vm = g.metaclass(v);
+            if vm.specializes(M::Usage) || vm.specializes(M::Definition) {
+                let v = at(file, v);
+                push(feature_specialization(db, v), Some(v));
+            }
+        }
+    }
+    // SysML 8.3.12.6 checkPortUsageSubportSpecialization, checkPortUsageOwnedPortSpecialization,
+    // checkPortUsageSpecialization
+    if m.specializes(M::PortUsage) {
+        if composite && owned_by(&[M::PortDefinition, M::PortUsage]) {
+            push(subset, lib("Ports::Port::subports"));
+        }
+        if owned_by(&[M::PartDefinition, M::PartUsage]) {
+            push(subset, lib("Parts::Part::ownedPorts"));
+        }
+        push(subset, lib("Ports::ports"));
+    }
+    // SysML 8.3.11.3 checkPartUsageActorSpecialization, checkPartUsageStakeholderSpecialization,
+    // checkPartUsageSubpartSpecialization, checkPartUsageSpecialization
+    if m.specializes(M::PartUsage) {
+        if membership == Some(M::ActorMembership) {
+            if owned_by(&[M::RequirementDefinition, M::RequirementUsage]) {
+                push(subset, lib("Requirements::RequirementCheck::actors"));
+            } else {
+                push(subset, lib("Cases::Case::actors"));
+            }
+        }
+        if membership == Some(M::StakeholderMembership) {
+            push(subset, lib("Requirements::RequirementCheck::stakeholders"));
+        }
+        if composite && owned_by(&[M::ItemDefinition, M::ItemUsage]) {
+            push(subset, lib("Items::Item::subparts"));
+        }
+        push(subset, lib("Parts::parts"));
+    }
+    // SysML 8.3.10.3 checkItemUsageSubitemSpecialization (`Items::Item::subitems`, as Table 32
+    // and the library name it; ADR 0028), checkItemUsageSpecialization
+    if m.specializes(M::ItemUsage) {
+        if composite && owned_by(&[M::ItemDefinition, M::ItemUsage]) {
+            push(subset, lib("Items::Item::subitems"));
+        }
+        push(subset, lib("Items::items"));
+    }
+    // SysML 8.3.9.2 checkEventOccurrenceUsageSpecialization
+    if m.specializes(M::EventOccurrenceUsage)
+        && owned_by(&[M::OccurrenceDefinition, M::OccurrenceUsage])
+    {
+        push(
+            subset,
+            lib("Occurrences::Occurrence::timeEnclosedOccurrences"),
+        );
+    }
+    // SysML 8.3.9.4 checkOccurrenceUsageSnapshotSpecialization,
+    // checkOccurrenceUsageTimeSliceSpecialization, checkOccurrenceUsageSuboccurrenceSpecialization,
+    // checkOccurrenceUsageSpecialization
+    if m.specializes(M::OccurrenceUsage) {
+        match g.values(x, Attr::PortionKind).next() {
+            Some(sysml_model::Value::Enumeration("snapshot")) => {
+                push(subset, lib("Occurrences::Occurrence::snapshots"));
+            }
+            Some(sysml_model::Value::Enumeration("timeslice")) => {
+                push(subset, lib("Occurrences::Occurrence::timeSlices"));
+            }
+            _ => {}
+        }
+        if composite
+            && owning_type(g, x).is_some_and(|t| {
+                owner_of_kind(db, project, at(file, t), M::Class)
+                    || g.metaclass(t).specializes(M::OccurrenceUsage)
+            })
+        {
+            push(subset, lib("Occurrences::Occurrence::suboccurrences"));
+        }
+        push(subset, lib("Occurrences::occurrences"));
+    }
+    // SysML 8.3.7.3 checkAttributeUsageSpecialization
+    if m.specializes(M::AttributeUsage) {
+        push(subset, lib("Base::dataValues"));
+    }
+}
+
 /// Every direct or indirect general type of a type (KerML 8.3.3.1.10 `allSupertypes`, without
 /// the type itself unless specializations are circular): a fixpoint from the empty set.
 #[salsa::tracked(returns(ref), cycle_initial = no_globals, cycle_fn = settle_globals)]
@@ -657,9 +768,31 @@ pub fn implied_generals(
     // ---- specialization constraints, most specific first ----
     let candidates: std::cell::RefCell<Vec<(M, Option<Global>)>> = Default::default();
     let push = |kind: M, general: Option<Global>| candidates.borrow_mut().push((kind, general));
-    if m.specializes(M::Classifier) {
+    // A conjugated type has no specializations of its own (KerML 8.3.3.1.8,
+    // validateSpecificationSpecificNotConjugated): it has the generals of its original type, as
+    // the conjugated port definition of SysML 8.4.8.1 does (ADR 0028).
+    let conjugated = g
+        .owned_relationships(x)
+        .iter()
+        .any(|r| g.metaclass(*r).specializes(M::Conjugation));
+    if m.specializes(M::Classifier) && !conjugated {
         let sub = M::Subclassification;
         let binary = || end_features(db, project, file, ty).len() == 2;
+        // SysML 8.4.1 Table 31: 8.3.9.3 checkOccurrenceDefinitionIndividualSpecialization,
+        // 8.3.12.5 checkPortDefinitionSpecialization, 8.3.11.2 checkPartDefinitionSpecialization,
+        // 8.3.10.2 checkItemDefinitionSpecialization
+        if m.specializes(M::OccurrenceDefinition) && g.flag(x, Attr::IsIndividual) {
+            push(sub, lib("Occurrences::Life"));
+        }
+        if m.specializes(M::PortDefinition) {
+            push(sub, lib("Ports::Port"));
+        }
+        if m.specializes(M::PartDefinition) {
+            push(sub, lib("Parts::Part"));
+        }
+        if m.specializes(M::ItemDefinition) {
+            push(sub, lib("Items::Item"));
+        }
         // KerML 8.3.4.12.2 checkMetaclassSpecialization
         if m.specializes(M::Metaclass) {
             push(sub, lib("Metaobjects::Metaobject"));
@@ -723,6 +856,7 @@ pub fn implied_generals(
                 .any(|t| metaclass(db, *t).specializes(kind))
         };
         let composite = g.flag(x, Attr::IsComposite);
+        sysml_usage_generals(db, project, file, x, &push);
         // KerML 8.3.4.8.9–8.3.4.8.14 checkLiteral*Specialization, 8.3.4.8.16
         // checkNullExpression…, 8.3.4.8.15 checkMetadataAccessExpression…, 8.3.4.8.3
         // checkConstructorExpression…, 8.3.4.7.5 checkInvariantSpecialization, 8.3.4.7.2
@@ -901,6 +1035,15 @@ pub fn implied_generals(
             push(subset, lib("Metaobjects::metaobjects"));
         }
         if m.specializes(M::Multiplicity) {
+            // SysML 8.3.9.3 checkOccurrenceDefinitionMultiplicitySpecialization: the multiplicity
+            // of an individual definition subsets `Base::zeroOrOne` (as its OCL and 8.4.5.1 name
+            // it; ADR 0028).
+            let individual = g.owner(x).is_some_and(|o| {
+                g.metaclass(o).specializes(M::OccurrenceDefinition) && g.flag(o, Attr::IsIndividual)
+            });
+            if individual {
+                push(subset, lib("Base::zeroOrOne"));
+            }
             push(subset, lib("Base::naturals"));
         }
         // KerML 8.3.3.3.4: checkFeatureEndSpecialization, checkFeaturePortion…,
@@ -1364,7 +1507,7 @@ pub fn implied_featurings(
     // checkFeatureFeatureMembershipTypeFeaturing
     if let Some(t) = owning_type(g, f) {
         let tg = at(file, t);
-        let variable = g.flag(f, Attr::IsVariable);
+        let variable = is_variable(db, project, here);
         let occurrence = *library(db, project, "Occurrences::Occurrence");
         let snapshots = *library(db, project, "Occurrences::Occurrence::snapshots");
         // `featuringType->exists(isFeaturingType)` (KerML 8.3.3.3.4) over the featuring types
@@ -1438,6 +1581,13 @@ pub fn implied_featurings(
             copy(at(file, o), &mut out);
         }
     }
+    // SysML 8.3.6.4 checkUsageVariationUsageTypeFeaturing: a variant of a variation usage has the
+    // featuring types of that usage.
+    if m.specializes(M::Usage) && via == Some(M::VariantMembership) {
+        if let Some(o) = owner.filter(|o| g.metaclass(*o).specializes(M::Usage)) {
+            copy(at(file, o), &mut out);
+        }
+    }
     // checkMultiplicityRangeExpressionTypeFeaturing
     if m.specializes(M::Expression) {
         if let Some(o) = owner.filter(|o| g.metaclass(*o).specializes(M::MultiplicityRange)) {
@@ -1459,6 +1609,90 @@ pub fn implied_featurings(
         out.push(Featuring::Default(here));
     }
     out
+}
+
+/// Whether the usage `x` of a fragment has the default multiplicity `[1..1]` (SysML 7.6.3): "a
+/// tighter default of [1..1] is implicitly declared for the usage if … the usage is an attribute
+/// usage, an item usage (including a part usage, except if it is a connection usage), or a port
+/// usage; … owned by a definition or another usage (not a package); … does not have any explicit
+/// owned subsettings or owned redefinitions", and it declares no multiplicity. Owned means through
+/// a FeatureMembership, so a variant has none (ADR 0028).
+pub fn default_multiplicity(db: &dyn salsa::Database, file: SourceFile, x: u32) -> bool {
+    if !crate::resolve::in_fragment(db, file, x) {
+        return false;
+    }
+    let l = structure(db, file);
+    let g = l.graph();
+    let e = ix(x);
+    let m = g.metaclass(e);
+    let kind = m.specializes(M::AttributeUsage)
+        || (m.specializes(M::ItemUsage) && !m.specializes(M::ConnectionUsage))
+        || m.specializes(M::PortUsage);
+    kind && owning_type(g, e).is_some_and(|t| {
+        let o = g.metaclass(t);
+        o.specializes(M::Definition) || o.specializes(M::Usage)
+    }) && !g.owned_relationships(e).iter().any(|r| {
+        let rm = g.metaclass(*r);
+        rm.specializes(M::Subsetting)
+            || (rm.specializes(M::OwningMembership)
+                && g.owned_related_elements(*r)
+                    .iter()
+                    .any(|c| g.metaclass(*c).specializes(M::Multiplicity)))
+    })
+}
+
+/// SysML 8.3.6.4 deriveUsageMayTimeVary: `owningType <> null and
+/// owningType.specializesFromLibrary('Occurrences::Occurrence') and not (isPortion or
+/// specializesFromLibrary('Links::SelfLink') or specializesFromLibrary('Occurrences::HappensLink')
+/// or isComposite and specializesFromLibrary('Actions::Action'))`, read on the queries of
+/// resolution, not on the view, since it decides the implied featurings of the usage (SysML
+/// 8.4.2.2; ADR 0028). False for anything but a usage of a fragment.
+pub(crate) fn may_time_vary(db: &dyn salsa::Database, project: Project, u: Global) -> bool {
+    if !in_fragment_global(db, u) {
+        return false;
+    }
+    let l = structure(db, u.file);
+    let g = l.graph();
+    let x = u.ix();
+    if !g.metaclass(x).specializes(M::Usage) {
+        return false;
+    }
+    let from_library = |t: Global, name: &'static str| {
+        library(db, project, name)
+            .is_some_and(|lib| t == lib || supertypes(db, project, t.file, t.index).contains(&lib))
+    };
+    owning_type(g, x).is_some_and(|t| from_library(at(u.file, t), "Occurrences::Occurrence"))
+        && !(g.flag(x, Attr::IsPortion)
+            || from_library(u, "Links::SelfLink")
+            || from_library(u, "Occurrences::HappensLink")
+            || (g.flag(x, Attr::IsComposite) && from_library(u, "Actions::Action")))
+}
+
+/// `isVariable` (KerML 8.3.3.3.4): stored, except that a usage's is its `mayTimeVary`, which
+/// redefines it (SysML 8.3.6.4, 8.4.2.2). An element of a fragment is read on its structure, so
+/// that the implied featurings, which the overlay builds, can ask.
+pub(crate) fn is_variable(db: &dyn salsa::Database, project: Project, f: Global) -> bool {
+    if !in_fragment_global(db, f) {
+        return crate::view(db, project, f.file).flag(f.ix(), Attr::IsVariable);
+    }
+    let l = structure(db, f.file);
+    let g = l.graph();
+    if g.metaclass(f.ix()).specializes(M::Usage) {
+        may_time_vary(db, project, f)
+    } else {
+        g.flag(f.ix(), Attr::IsVariable)
+    }
+}
+
+/// `isConstant` (KerML 8.3.3.3.4): stored, or for an end usage that may time vary, which "must
+/// also have isConstant = true … even though the keyword constant is not explicitly notated"
+/// (SysML 8.4.2.2; ADR 0028).
+pub(crate) fn is_constant(db: &dyn salsa::Database, project: Project, f: Global) -> bool {
+    let v = crate::view(db, project, f.file);
+    v.flag(f.ix(), Attr::IsConstant)
+        || (v.flag(f.ix(), Attr::IsEnd)
+            && v.metaclass(f.ix()).specializes(M::Usage)
+            && may_time_vary(db, project, f))
 }
 
 fn in_fragment_global(db: &dyn salsa::Database, x: Global) -> bool {

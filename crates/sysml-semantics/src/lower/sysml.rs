@@ -254,6 +254,13 @@ impl Lowerer<'_> {
             // Message : FlowUsage = … { isAbstract = true } (SysML 8.2.2.16).
             self.set_bool(e, Attr::IsAbstract, true);
         }
+        if self.g.flag(e, Attr::IsVariation) {
+            // "A variation is always abstract, so the abstract keyword is not used on a
+            // variation" (SysML 7.6.7; 8.3.6.2 and 8.3.6.4 validate…VariationIsAbstract), and an
+            // enumeration definition is a variation (8.3.8.2, `isVariation` redefined true;
+            // ADR 0027, decision 15).
+            self.set_bool(e, Attr::IsAbstract, true);
+        }
         if m == M::PortDefinition {
             self.conjugated_port_definition(e, n);
         }

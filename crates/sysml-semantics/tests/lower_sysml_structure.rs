@@ -85,7 +85,7 @@ fn definition_prefixes_and_subclassification() {
                 Subclassification subclassifier->owner superclassifier->B
                 Subclassification subclassifier->owner superclassifier->C
             OwningMembership
-              · PartDefinition declaredName="V" isVariation=true
+              · PartDefinition declaredName="V" isAbstract=true isVariation=true
                 Subclassification subclassifier->owner superclassifier->W
         "#]],
     );
@@ -155,7 +155,7 @@ fn usage_prefixes() {
                 FeatureMembership
                   · AttributeUsage declaredName="a" direction=in isAbstract=true isConstant=true isDerived=true
                 FeatureMembership
-                  · PartUsage declaredName="p" direction=out isVariation=true
+                  · PartUsage declaredName="p" direction=out isAbstract=true isVariation=true
                 FeatureMembership
                   · ReferenceUsage declaredName="x" direction=inout
                 FeatureMembership
@@ -233,7 +233,7 @@ fn a_variant_reference() {
             OwningMembership
               · PartDefinition declaredName="V"
                 FeatureMembership
-                  · PartUsage declaredName="p" isComposite=true isVariation=true
+                  · PartUsage declaredName="p" isAbstract=true isComposite=true isVariation=true
                     VariantMembership
                       · ReferenceUsage
                         ReferenceSubsetting referencedFeature->a::b
@@ -338,7 +338,7 @@ fn enumerations() {
         "enum def E { doc /* d */ a; enum b = 1; } part def P { enum e : E; }",
         expect![[r#"
             OwningMembership
-              · EnumerationDefinition declaredName="E"
+              · EnumerationDefinition declaredName="E" isAbstract=true
                 OwningMembership
                   · Documentation body="d "
                 VariantMembership
