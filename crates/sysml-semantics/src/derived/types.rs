@@ -998,7 +998,7 @@ pub fn is_featured_within(
         return true;
     }
     let variable_in = |x: Global| {
-        flag(db, project, x, Attr::IsVariable)
+        crate::implied::is_variable(db, project, x)
             && owning_type(db, project, x).is_some_and(|o| specializes(db, project, ty, o))
     };
     variable_in(f)
@@ -1054,7 +1054,7 @@ pub fn is_featuring_type(
     let Some(owner) = owning_type(db, project, f) else {
         return false;
     };
-    if !flag(db, project, f, Attr::IsVariable) {
+    if !crate::implied::is_variable(db, project, f) {
         return ty == owner;
     }
     if library(db, project, "Occurrences::Occurrence") == Some(owner) {

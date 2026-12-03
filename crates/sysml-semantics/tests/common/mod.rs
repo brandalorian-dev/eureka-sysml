@@ -148,28 +148,53 @@ pub fn strings(xs: Vec<std::sync::Arc<str>>) -> Vec<String> {
 
 /// A model of KerML text with the KerML libraries, for what needs them (`Base::Anything` …).
 pub fn model_with_library(text: &str) -> Model {
+    with_libraries(text, Language::KerML)
+}
+
+/// A SysML model, alone.
+pub fn sysml_model(text: &str) -> Model {
+    let db = Database::default();
+    let file = SourceFile::new(
+        &db,
+        FileId(0),
+        "test.sysml".into(),
+        Language::SysML,
+        text.into(),
+    );
+    let project = Project::new(&db, vec![file]);
+    Model { db, project, file }
+}
+
+/// A SysML model with the KerML libraries and the SysML libraries (the Systems Library and the
+/// domain libraries) of the corpus.
+pub fn sysml_model_with_library(text: &str) -> Model {
+    with_libraries(text, Language::SysML)
+}
+
+/// A model in `language` with the libraries of the corpus: the KerML ones, and for SysML the
+/// SysML ones too.
+fn with_libraries(text: &str, language: Language) -> Model {
     let db = Database::default();
     let corpus = sysml_corpus::Corpus::load().unwrap();
     let mut files = Vec::new();
     for s in corpus.sources() {
-        if s.language == sysml_corpus::Language::KerML {
-            let id = FileId(files.len() as u32 + 1);
-            files.push(SourceFile::new(
-                &db,
-                id,
-                s.id.clone(),
-                Language::KerML,
-                s.text.clone(),
-            ));
-        }
+        let lang = match s.language {
+            sysml_corpus::Language::KerML => Language::KerML,
+            sysml_corpus::Language::SysML
+                if language == Language::SysML && s.id.starts_with("SysML ") =>
+            {
+                Language::SysML
+            }
+            _ => continue,
+        };
+        let id = FileId(files.len() as u32 + 1);
+        files.push(SourceFile::new(&db, id, s.id.clone(), lang, s.text.clone()));
     }
-    let file = SourceFile::new(
-        &db,
-        FileId(0),
-        "test.kerml".into(),
-        Language::KerML,
-        text.into(),
-    );
+    let name = match language {
+        Language::SysML => "test.sysml",
+        _ => "test.kerml",
+    };
+    let file = SourceFile::new(&db, FileId(0), name.into(), language, text.into());
     files.push(file);
     let project = Project::new(&db, files);
     Model { db, project, file }

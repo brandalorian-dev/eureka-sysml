@@ -4,7 +4,9 @@
 //! Since step 1a.6 it holds the lowering from syntax trees to the element graph ([`lower`]).
 //! Since step 1a.7 it resolves names (KerML 8.2.3.5) as incremental `salsa` queries (ADR 0019).
 //! Since step 1a.8, [`derived`] computes the derived properties and operations of KerML 8.3
-//! (ADR 0021).
+//! (ADR 0021). Since step 1b.3, [`sysml_checks`] and [`sysml_validate`] hold the SysML semantic
+//! and validation constraints (SysML 8.3, 8.4), which [`checks::violations`] and
+//! [`validate::violations`] report with the KerML ones.
 
 /// The iterations after which a cycle head keeps its last value (ADR 0020). The queries that
 /// iterate to a fixpoint are not all monotone (a lookup takes the first match, and imported
@@ -44,11 +46,13 @@ mod implied;
 mod lower;
 mod materialize;
 mod resolve;
+pub mod sysml_checks;
+pub mod sysml_validate;
 pub mod validate;
 
 pub use implied::{
-    featuring_types, implied_bindings, implied_featurings, implied_generals, implied_redefinitions,
-    Binding, BindingEnd, BindingFeaturing, Featuring, Implied,
+    default_multiplicity, featuring_types, implied_bindings, implied_featurings, implied_generals,
+    implied_redefinitions, Binding, BindingEnd, BindingFeaturing, Featuring, Implied,
 };
 pub use lower::{lower, Lowered};
 pub use materialize::{overlay, view, Overlay, View, ViewEnd};

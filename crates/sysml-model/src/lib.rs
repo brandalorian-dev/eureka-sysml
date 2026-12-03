@@ -4,8 +4,9 @@
 //! [`Metaclass`], its property descriptors and the metamodel enumerations are generated at
 //! build time from the normative `SysML.json` (see `build.rs`), and the stored attributes of the
 //! KerML metaclasses, their `derive…` rules, operations and constraints ([`DERIVE_RULES`],
-//! [`OPERATIONS`], [`CONSTRAINTS`]) from `KerML.xmi`. [`Graph`] is the arena-based element
-//! graph (ADR 0017).
+//! [`OPERATIONS`], [`CONSTRAINTS`]) from `KerML.xmi`, and those of the SysML metaclasses
+//! ([`SYSML_CONSTRAINTS`]) from `SysML.xmi`. [`Graph`] is the arena-based element graph
+//! (ADR 0017).
 
 #[allow(clippy::all, missing_docs)] // lints are not useful on generated code
 mod generated {
@@ -74,11 +75,13 @@ pub enum Slot {
     Value(Attr),
 }
 
-/// A rule or an operation of a KerML metaclass (KerML 8.3), generated from `KerML.xmi`, with its
-/// OCL body as the metamodel gives it (empty where it gives none).
+/// A rule or an operation of a KerML metaclass (KerML 8.3), generated from `KerML.xmi`, or a
+/// constraint of a SysML metaclass (SysML 8.3), from `SysML.xmi`, with its OCL body as the
+/// metamodel gives it (empty where it gives none).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Rule {
-    /// The layer of the metaclass: `Root`, `Core` or `Kernel` (KerML 8.3.2–8.3.4).
+    /// The layer of the metaclass: `Root`, `Core` or `Kernel` (KerML 8.3.2–8.3.4); for a SysML
+    /// metaclass, its package, for example `Parts` (SysML 8.3.2–8.3.27).
     pub layer: &'static str,
     /// The metaclass it belongs to, for example `Type`.
     pub metaclass: &'static str,

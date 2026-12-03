@@ -419,19 +419,19 @@ pub const CHECKS: &[(M, &str, Check)] = &[
 pub struct Violation {
     /// The element.
     pub element: Global,
-    /// The constraint, as `KerML.xmi` names it.
+    /// The constraint, as `KerML.xmi` or `SysML.xmi` names it.
     pub constraint: &'static str,
 }
 
-/// The constraints of [`CHECKS`] that the elements of a file violate, implied elements included,
-/// in element order.
+/// The constraints of [`CHECKS`] and of the SysML checks ([`crate::sysml_checks::CHECKS`]) that
+/// the elements of a file violate, implied elements included, in element order.
 pub fn violations(db: &dyn salsa::Database, project: Project, file: SourceFile) -> Vec<Violation> {
     let n = crate::view(db, project, file).len();
     let mut out = Vec::new();
     for index in 0..n as u32 {
         let x = Global { file, index };
         let m = metaclass(db, project, x);
-        for (kind, name, check) in CHECKS {
+        for (kind, name, check) in CHECKS.iter().chain(crate::sysml_checks::CHECKS) {
             if m.specializes(*kind) && !check(db, project, x) {
                 out.push(Violation {
                     element: x,

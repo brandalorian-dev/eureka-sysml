@@ -164,6 +164,13 @@ fn theirs(
             _ => attrs.push((k.clone(), v.clone())),
         }
     }
+    // A variation, an enumeration definition among them, is abstract (SysML 7.6.7, 8.3.8.2),
+    // which the pilot does not store (ADR 0027, decision 15).
+    let variation =
+        m.specializes(Metaclass::EnumerationDefinition) || node.attr("isVariation") == Some("true");
+    if variation && !attrs.iter().any(|(k, _)| k == "isAbstract") {
+        attrs.push(("isAbstract".into(), "true".into()));
+    }
     for c in &node.children {
         if c.attr("href").is_some() {
             ends.push(c.tag.clone());

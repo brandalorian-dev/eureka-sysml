@@ -610,6 +610,7 @@ fn stored_attributes(specs_dir: &std::path::Path, metaclasses: &[&str], out: &mu
 /// Generate `DERIVE_RULES`, `OPERATIONS` and `CONSTRAINTS` from `KerML.xmi`: every `derive…`
 /// rule, operation, and `check…`/`validate…` constraint of the KerML metaclasses, with its OCL
 /// body (step 1a.8). The inventory of derived properties and operations is kept equal to these.
+/// And `SYSML_CONSTRAINTS` from `SysML.xmi`: the constraints of the SysML metaclasses (step 1b.3).
 fn rules(specs_dir: &std::path::Path, out: &mut String) {
     let path = specs_dir.join("KerML/normative/KerML.xmi");
     let text = std::fs::read_to_string(&path).expect("cannot read KerML.xmi");
@@ -662,6 +663,46 @@ fn rules(specs_dir: &std::path::Path, out: &mut String) {
         (90, 84),
         "KerML.xmi: expected 90 derive rules and 84 operations (KerML 8.3)"
     );
+    // The constraints of the SysML metaclasses (step 1b.3), with the layer their SysML package:
+    // the second segment of the XMI id, `Parts` in `Systems-Parts-PartUsage`.
+    let sysml = std::fs::read_to_string(specs_dir.join("normative/SysML.xmi"))
+        .expect("cannot read SysML.xmi");
+    let sysml_root = xmi::parse(&sysml);
+    let mut sysml_all = Vec::new();
+    sysml_root.walk(&mut sysml_all);
+    let mut sysml_constraints = Vec::new();
+    for class in sysml_all
+        .iter()
+        .filter(|n| n.attr("xmi:type") == Some("uml:Class"))
+    {
+        let c = class.attr("name").expect("class without name");
+        let package = class
+            .attr("xmi:id")
+            .and_then(|i| i.split('-').nth(1))
+            .unwrap_or_default();
+        for r in class.children("ownedRule") {
+            let name = r.attr("name").unwrap_or_default();
+            if name.starts_with("check") || name.starts_with("validate") {
+                sysml_constraints.push((
+                    package.to_owned(),
+                    c.to_owned(),
+                    name.to_owned(),
+                    body(r),
+                ));
+            }
+        }
+    }
+    let count = |p: &str| {
+        sysml_constraints
+            .iter()
+            .filter(|c| c.2.starts_with(p))
+            .count()
+    };
+    assert_eq!(
+        (count("check"), count("validate")),
+        (128, 92),
+        "SysML.xmi: expected 128 check and 92 validate constraints (SysML 8.3)"
+    );
     for (name, doc, list) in [
         (
             "DERIVE_RULES",
@@ -677,6 +718,11 @@ fn rules(specs_dir: &std::path::Path, out: &mut String) {
             "CONSTRAINTS",
             "The `check…` and `validate…` constraints of the KerML metaclasses (KerML 8.3).",
             &constraints,
+        ),
+        (
+            "SYSML_CONSTRAINTS",
+            "The `check…` and `validate…` constraints of the SysML metaclasses (SysML 8.3).",
+            &sysml_constraints,
         ),
     ] {
         writeln!(out, "/// {doc}\npub const {name}: &[Rule] = &[").unwrap();

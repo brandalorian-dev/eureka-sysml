@@ -1,6 +1,6 @@
 # Eureka SysML: Phase 1 execution plan
 
-Status: Draft v1.32 · 2026-12-02 · Covers PROJECT_PLAN v0.7 §6, Phases 1a and 1b (Release 0.1 "Language")
+Status: Draft v1.33 · 2026-12-03 · Covers PROJECT_PLAN v0.7 §6, Phases 1a and 1b (Release 0.1 "Language")
 
 This plan breaks Phase 1 into ordered steps, each small enough for one or a few pull requests. PROJECT_PLAN.md remains the source of truth for scope, architecture and budgets. Where this plan finds something the project plan does not settle, it is listed under [decisions](#24-decisions-and-their-recommended-defaults), and settled by the [decision methodology](#25-decision-methodology): each recommended default is evaluated during the step that first depends on it.
 
@@ -38,6 +38,7 @@ Change history:
 - v1.30: step 1b.2's second PR, 8.2.2.13–8.2.2.16: connections, bindings and successions as usages, interfaces, allocations, flows and messages, each production tested against a snapshot (`tests/lower_sysml_connections.rs`). A message is abstract and owns its events as input parameters. The direction of a flow feature waits for step 1b.3, which resolves the feature it redefines.
 - v1.31: step 1b.2's third PR, 8.2.2.17–8.2.2.18: actions (the parameters of accept, send, assignment, terminate, if and loop nodes; target and guarded successions) and states (entry transitions, transition usages), each production tested against a snapshot (`tests/lower_sysml_actions.rs`). `Actions.sysml` now lowers to the pilot's abstract syntax, so 57 of the 58 SysML library files do. Every transition usage has its transitionLinkSource parameter (ADR 0027).
 - v1.32: step 1b.2 done: the fourth PR adds 8.2.2.19–8.2.2.26 (calculations, constraints, requirements and concerns, cases, views, viewpoints and renderings; `tests/lower_sysml_requirements.rs`), with the subject of a satisfy and `isNegated`. All 58 SysML library files lower to the pilot's abstract syntax, element by element, and the per-metaclass element counts of the SysML libraries and SimpleVehicleModel are reviewed snapshots (`tests/lower_sysml_counts.rs`).
+- v1.33: step 1b.3 in progress, in four PRs by clause group as the owner chose: 8.4.2–8.4.8, 8.4.9–8.4.12, 8.4.13–8.4.14 and 8.4.15–8.4.23. The first adds the SysML constraints to the generated metamodel and their inventories, and the 23 checks and 26 validations of definitions and usages, attributes, enumerations, occurrences, items, parts and ports, with the default multiplicity of SysML 7.6.3 and `mayTimeVary`. ADR 0028 records the readings.
 
 ## 1. Executive summary
 
@@ -435,6 +436,11 @@ Each step below gives its goal, the spec clauses, what it delivers, the tests to
 - **Recalibrated (1a.12):** 0.5–1.5 calendar days
 
 #### 1b.3 SysML semantics and validation
+- **Status:** in progress, in four PRs by clause group, as the owner chose on 2026-12-03:
+  - **First PR:** 8.4.2–8.4.8: definitions and usages, attributes, enumerations, occurrences, items, parts and ports. `sysml-model` generates `SYSML_CONSTRAINTS` from `SysML.xmi`; `sysml_checks.json` and `sysml_validations.json` are the inventories, with the later parts' constraints open. The 23 checks and 26 validations of these clauses are done (`tests/sysml_checks.rs`, `tests/sysml_validate.rs`), with their implied specializations, the default multiplicity `[1..1]` (SysML 7.6.3), and `mayTimeVary` as a usage's `isVariable` (`tests/sysml_semantics.rs`). ADR 0028 records the readings.
+  - **Second PR:** 8.4.9–8.4.12, connections, interfaces, allocations and flows (15 checks, 2 validations).
+  - **Third PR:** 8.4.13–8.4.14, actions and states (47 checks, 35 validations).
+  - **Fourth PR:** 8.4.15–8.4.23, calculations to metadata (43 checks, 29 validations), and the criterion that the Systems Library and the six domain libraries resolve with zero diagnostics.
 - **Goal:** the SysML implicit specializations and the other implied relationships, and SysML validation.
 - **Clauses:** SysML 8.4.1–8.4.23, and the 128 `check…` and 92 `validate…` constraints in `SysML.xmi`.
 - **Tests first:**
