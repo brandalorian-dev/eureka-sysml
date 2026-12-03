@@ -672,6 +672,11 @@ impl Lowerer<'_> {
                     K::NonuniqueKw => self.set_bool(e, Attr::IsUnique, false),
                     // Invariant: `( 'true' | isNegated ?= 'false' )` (KerML 8.2.5.7.4)
                     K::FalseKw if m == M::Invariant => self.set_bool(e, Attr::IsNegated, true),
+                    // AssertConstraintUsage and SatisfyRequirementUsage: `isNegated ?= 'not'`
+                    // (SysML 8.2.2.20, 8.2.2.21.2)
+                    K::NotKw if m.specializes(M::AssertConstraintUsage) => {
+                        self.set_bool(e, Attr::IsNegated, true)
+                    }
                     K::ChainsKw => chains = true,
                     // SysML 8.2.2.6: the prefixes of definitions and usages.
                     K::VariationKw => self.set_bool(e, Attr::IsVariation, true),
@@ -1134,10 +1139,12 @@ impl Lowerer<'_> {
             // FeatureReferenceExpression: FeatureReferenceMember, EmptyResultMember (8.2.5.8.3)
             K::FeatureReferenceExpression => {
                 let e = self.related(rel, M::FeatureReferenceExpression, x);
-                if let Some(qn) = child(x, K::QualifiedName) {
-                    let m = self.rel(e, M::Membership, &qn);
-                    let end = self.name(&qn);
-                    self.g.add_target(m, end);
+                // FeatureReferenceMember, a Membership of the name; or, for a
+                // SatisfactionReferenceExpression (SysML 8.2.2.21.2), a FeatureChainMember.
+                if let Some(t) =
+                    nodes(x).find(|c| matches!(c.kind(), K::QualifiedName | K::FeatureChain))
+                {
+                    self.feature_chain_member(e, &t);
                 }
                 self.empty_result(e, x);
                 e
