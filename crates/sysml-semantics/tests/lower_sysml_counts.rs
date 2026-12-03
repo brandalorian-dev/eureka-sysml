@@ -162,7 +162,7 @@ fn the_sysml_libraries() {
 #[test]
 fn simple_vehicle_model() {
     check(
-        |id| !id.starts_with("SysML "),
+        |id| id == "informative/ptc-25-04-31.sysml",
         expect![[r#"
         1 files, 7442 elements
             13 AcceptActionUsage
