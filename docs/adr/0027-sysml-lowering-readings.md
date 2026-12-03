@@ -12,7 +12,7 @@ The SysML metaclasses' stored attributes come from `SysML.xmi`, read with `KerML
 
 The lowering takes the language of the file: the same syntax lowers differently in SysML (prefix metadata is a MetadataUsage, a cross feature or a connector end a ReferenceUsage).
 
-Some productions cannot be applied as written, and in places the pilot builds what no production says. This ADR records how each case is read. Step 1b.2 is done in four parts by clause group, as step 1b.1 was; each part adds to this record. The second part (8.2.2.13–16: connections, interfaces, allocations, flows and messages) adds the message events to decision 2, and leaves the direction of a flow feature (8.2.2.16, Note 1) to step 1b.3 (see below). The third part (8.2.2.17–18: actions and states) adds the parameters of action nodes to decision 2, and decisions 12 to 14. Library files that need a later part are listed, with that part, in the oracle test (`PENDING`).
+Some productions cannot be applied as written, and in places the pilot builds what no production says. This ADR records how each case is read. Step 1b.2 is done in four parts by clause group, as step 1b.1 was; each part adds to this record. The second part (8.2.2.13–16: connections, interfaces, allocations, flows and messages) adds the message events to decision 2, and leaves the direction of a flow feature (8.2.2.16, Note 1) to step 1b.3 (see below). The third part (8.2.2.17–18: actions and states) adds the parameters of action nodes to decision 2, and decisions 12 to 14. The fourth part (8.2.2.19–26: calculations, constraints, requirements, cases, views) adds the subject of a satisfy requirement usage to decision 3.
 
 ## Decisions
 
@@ -31,7 +31,7 @@ As in KerML (ADR 0018), the lowering sets the stored values that a validation co
 2. **Parameter directions.** The usage of a SubjectMembership, ActorMembership or StakeholderMembership, the event of a MessageEventMember (8.2.2.16), and the parameters of action nodes and transitions (8.2.2.17.4–7, 8.2.2.18.3: payload, node, empty, expression and action body parameters) are parameters, with direction `in`, and the usage of a ReturnParameterMembership has `out` (KerML 8.3.4.6.4, validateParameterMembershipParameterDirection), unless a direction is written.
 
    No standard library file writes a message with events, so the oracle does not check the message events; SimpleVehicleModel's messages are checked only to lower without errors. The direction `in` agrees with the parameters they correspond to in the library, `Message::sourceEvent` and `targetEvent`, which the pilot serializes with direction `in` (`Flows.sysml`).
-3. **The subject of a requirement or a case.** A requirement and a case (and so a concern, a viewpoint, and an analysis, verification or use case) have exactly one `subjectParameter` (8.3.21.8–9, 8.3.22.2–3: multiplicity 1), which must be the first input (validate…SubjectParameterPosition). When the text writes no `subject` member, the lowering adds an empty one: a SubjectMembership owning a ReferenceUsage with direction `in`, as the first owned relationship, as the pilot builds it.
+3. **The subject of a requirement or a case.** A requirement and a case (and so a concern, a viewpoint, and an analysis, verification or use case) have exactly one `subjectParameter` (8.3.21.8–9, 8.3.22.2–3: multiplicity 1), which must be the first input (validate…SubjectParameterPosition). A satisfy requirement usage writes its subject after `by` (SatisfactionSubjectMember, 8.2.2.21.2). When the text writes no subject, the lowering adds an empty one: a SubjectMembership owning a ReferenceUsage with direction `in`, as the first owned relationship, as the pilot builds it.
 4. **An expose is protected and imports all.** An Expose always has protected visibility and `isImportAll` (8.3.26.2, validateExposeVisibility and validateExposeIsImportAll), which its production does not write (8.2.2.26.2).
 5. **An owned annotation annotates its owner.** `annotatedElement` is stored and required, and `owningAnnotatedElement` subsets it (KerML 8.3.2.3.3). So an OwnedAnnotation in a relationship body (8.2.2.2), metadata (`@M;`) included, and a PrefixMetadataAnnotation of a dependency (8.2.2.27), have their owner as their annotatedElement. This applies to KerML as well (KerML 8.2.3.1, 8.2.5.12); the KerML libraries do not use either.
 
@@ -74,6 +74,7 @@ The oracle test leaves out of the pilot's lines `isComposite` for those features
 
 ## Consequences
 
-- 57 of the 58 SysML library files lower to the pilot's abstract syntax, element by element, apart from the implied elements and the differences above. The other, `Views.sysml`, waits on the fourth part of the step.
+- All 58 SysML library files lower to the pilot's abstract syntax, element by element, apart from the implied elements and the differences above.
+- The number of elements of each metaclass that the SysML libraries and SimpleVehicleModel lower to is a reviewed snapshot (`tests/lower_sysml_counts.rs`), so a change to the lowering shows up as a change of counts.
 - Every SysML source of the corpus, and every valid SysML snippet, lowers without errors (`tests/lower_sysml_corpus.rs`).
 - The readings are tested by the production tests and by the oracle test.

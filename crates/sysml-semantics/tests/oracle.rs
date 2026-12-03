@@ -423,14 +423,6 @@ fn the_kerml_library_lowers_as_the_oracle() {
     );
 }
 
-/// SysML library files whose lowering still differs from the oracle, with the clauses whose
-/// productions they need first (step 1b.2 is done in four parts by clause group, as step 1b.1 was).
-/// Each must still differ, so that the list shrinks as the parts land.
-const PENDING: &[(&str, &str)] = &[(
-    "SysML Systems Library/Views.sysml",
-    "the subject of a satisfy (SysML 8.2.2.21.2), the fourth part",
-)];
-
 #[test]
 fn the_sysml_library_lowers_as_the_oracle() {
     // SysML 8.2.2: the 58 SysML library files against the pilot's `.sysmlx` (step 1b.2).
@@ -442,20 +434,12 @@ fn the_sysml_library_lowers_as_the_oracle() {
             continue;
         };
         files += 1;
-        let difference = difference(s, &xmi);
-        match (PENDING.iter().any(|(id, _)| *id == s.id), difference) {
-            (false, Some(d)) => failures.push(d),
-            (true, None) => failures.push(format!(
-                "{} now lowers as the oracle: take it off PENDING",
-                s.id
-            )),
-            _ => {}
-        }
+        failures.extend(difference(s, &xmi));
     }
     assert_eq!(files, 58);
     assert!(
         failures.is_empty(),
-        "{} of 58 files:\n\n{}",
+        "{} of 58 files differ:\n\n{}",
         failures.len(),
         failures.join("\n\n")
     );

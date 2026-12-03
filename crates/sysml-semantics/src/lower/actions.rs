@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The parts of action nodes, successions and transitions (SysML 8.2.2.17–8.2.2.18) that their
 //! declarations own: the parameters of accept, send, assignment, terminate, if and loop nodes,
-//! the source end of a target succession, and the members of a transition usage. The
+//! the source end of a target succession, and the members of a transition usage; and the
+//! subject of a satisfy requirement usage (8.2.2.21.2). The
 //! declaration lowering hands them each child token and node, in order, so that the owned
 //! relationships keep the order of the text.
 
@@ -181,6 +182,16 @@ impl Lowerer<'_> {
                 true
             }
             M::TransitionUsage => self.transition_part(e, c, st),
+            // `'by' SatisfactionSubjectMember` (SysML 8.2.2.21.2): SubjectMembership,
+            // SatisfactionParameter : ReferenceUsage = SatisfactionFeatureValue, the subject
+            // parameter, with direction `in` (ADR 0027, 2).
+            M::SatisfyRequirementUsage if k == K::ReferenceUsage => {
+                let r = self.rel(e, M::SubjectMembership, c);
+                let p = self.related(r, M::ReferenceUsage, c);
+                self.g.set(p, Attr::Direction, Value::Enumeration("in"));
+                self.declaration(p, c, Context::Type);
+                true
+            }
             // TargetSuccession : SuccessionAsUsage = SourceEndMember 'then' ConnectorEndMember
             // (8.2.2.17.8), also of an EntryTransitionMember (8.2.2.18.1); a succession with
             // `first` writes both ends (8.2.2.13.3).
