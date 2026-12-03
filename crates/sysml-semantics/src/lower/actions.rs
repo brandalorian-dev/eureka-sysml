@@ -23,10 +23,7 @@ pub(super) struct Parts {
 
 /// The keywords that place the next part of an action node.
 fn placing(k: K) -> bool {
-    matches!(
-        k,
-        K::ViaKw | K::ToKw | K::ColonEq | K::InKw | K::ForKw | K::DoKw | K::IfKw | K::ElseKw
-    )
+    matches!(k, K::ViaKw | K::ToKw | K::ColonEq | K::InKw | K::ForKw)
 }
 
 /// The action usages that can be the effect of a transition (EffectBehaviorUsage, 8.2.2.18.3).
@@ -209,8 +206,8 @@ impl Lowerer<'_> {
                 self.empty_parameter(e, c);
             }
             // TriggerActionMember : TransitionFeatureMembership, after an EmptyParameterMember
-            // for the payload (8.2.2.18.3).
-            K::AcceptActionUsage if st.stage == 0 && st.after != Some(K::DoKw) => {
+            // for the payload (8.2.2.18.3). An effect's node holds its `do`.
+            K::AcceptActionUsage if st.stage == 0 && !has(c, K::DoKw) => {
                 self.empty_parameter(e, c);
                 self.transition_feature(e, c, "trigger");
                 st.stage = 1;

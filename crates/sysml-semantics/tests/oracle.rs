@@ -120,6 +120,7 @@ fn theirs(
     depth: usize,
     role: &str,
     owner: Option<Metaclass>,
+    place: Place,
     out: &mut Vec<String>,
 ) {
     let name = node
@@ -142,13 +143,13 @@ fn theirs(
             Some(PropertyKind::Reference { .. }) => ends.push(k.clone()),
             Some(PropertyKind::Real) => attrs.push((k.clone(), real(v))),
             _ if is_default(m, k, v) => {}
-            _ if k == "isComposite" && m == Metaclass::Succession => {}
+            _ if k == "isComposite"
+                && m == Metaclass::Succession
+                && owner == Some(Metaclass::TransitionUsage) => {}
             // The pilot gives the payload parameter of a transition usage the name of the
             // trigger's payload; its effective name is that name (SysML 8.4.14.3), so it declares
             // none (ADR 0027).
-            _ if k == "declaredName"
-                && m == Metaclass::ReferenceUsage
-                && owner == Some(Metaclass::TransitionUsage) => {}
+            _ if k == "declaredName" && role == "el" && place == Place::Payload => {}
             // The pilot makes some features of attribute definitions and usages composite (`assert
             // constraint` in `Quantities.sysml`, `item :>> elements` in `SpatialItems.sysml`);
             // SysML 8.3.7.2 validateAttributeDefinitionFeatures and 8.3.7.3
@@ -172,14 +173,44 @@ fn theirs(
     // An element owns its relationships; a relationship's related elements are owned through it
     // by the element that owns it.
     let child_owner = if role == "rel" { owner } else { Some(m) };
-    for c in node.children("ownedRelationship") {
-        if implied_by_pilot(node, c).is_none() {
-            theirs(c, depth + 1, "rel", child_owner, out);
+    let rels: Vec<&xmi::Node> = node.children("ownedRelationship").collect();
+    let first_parameter = rels
+        .iter()
+        .position(|r| xsi_type(r) == "ParameterMembership");
+    for (i, c) in rels.iter().enumerate() {
+        let parameter = xsi_type(c) == "ParameterMembership";
+        // The payload parameter comes right before the trigger (SysML 8.2.2.18.3), and the
+        // target parameter is an assignment's first (8.2.2.17.5).
+        let child_place = if m == Metaclass::TransitionUsage
+            && parameter
+            && rels.get(i + 1).is_some_and(|n| {
+                xsi_type(n) == "TransitionFeatureMembership" && n.attr("kind") == Some("trigger")
+            }) {
+            Place::Payload
+        } else if m == Metaclass::AssignmentActionUsage && first_parameter == Some(i) {
+            Place::Target
+        } else {
+            Place::Other
+        };
+        if implied_by_pilot(node, place, c).is_none() {
+            theirs(c, depth + 1, "rel", child_owner, child_place, out);
         }
     }
+    // A relationship passes its place to its related element.
+    let el_place = if role == "rel" { place } else { Place::Other };
     for c in node.children("ownedRelatedElement") {
-        theirs(c, depth + 1, "el", child_owner, out);
+        theirs(c, depth + 1, "el", child_owner, el_place, out);
     }
+}
+
+/// Where an oracle element is, for the differences that depend on it.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Place {
+    /// The payload parameter of a transition usage.
+    Payload,
+    /// The target parameter of an assignment action usage.
+    Target,
+    Other,
 }
 
 fn xsi_type(n: &xmi::Node) -> &str {
@@ -198,8 +229,8 @@ fn related_element(rel: &xmi::Node) -> Option<&xmi::Node> {
 /// Owned relationships of the oracle that the lowering does not build, and why (ADR 0027): the
 /// pilot adds them, but they are implied elements, which no production of SysML 8.2.2 synthesizes
 /// and step 1b.3 adds with the semantics. They are left out of the oracle's lines with their
-/// subtrees, so that any other difference still fails. `owner` owns `rel`.
-fn implied_by_pilot(owner: &xmi::Node, rel: &xmi::Node) -> Option<&'static str> {
+/// subtrees, so that any other difference still fails. `owner`, at `place`, owns `rel`.
+fn implied_by_pilot(owner: &xmi::Node, place: Place, rel: &xmi::Node) -> Option<&'static str> {
     let e = related_element(rel)?;
     let empty = |n: &xmi::Node| n.children.iter().all(|c| c.tag != "ownedRelationship");
     match (xsi_type(rel), xsi_type(e)) {
@@ -219,7 +250,7 @@ fn implied_by_pilot(owner: &xmi::Node, rel: &xmi::Node) -> Option<&'static str> 
         // The target parameter of an assignment: its redefinition of
         // `AssignmentAction::target::startingAt`, owning that of `accessedFeature`.
         ("FeatureMembership", "ReferenceUsage")
-            if xsi_type(owner) == "ReferenceUsage"
+            if place == Place::Target
                 && e.attr("declaredName").is_none()
                 && e.children("ownedRelationship").count() == 1
                 && e.children("ownedRelationship").all(|r| {
@@ -334,7 +365,7 @@ fn difference(s: &sysml_corpus::Source, xmi: &str) -> Option<String> {
     let xml = sysml_corpus::read_spec(xmi).unwrap();
     let root = xmi::parse(std::str::from_utf8(&xml).unwrap());
     let mut expected = Vec::new();
-    theirs(&root, 0, "root", None, &mut expected);
+    theirs(&root, 0, "root", None, Place::Other, &mut expected);
 
     for line in &mut expected {
         for (theirs, ours, _) in ACCEPTED {
