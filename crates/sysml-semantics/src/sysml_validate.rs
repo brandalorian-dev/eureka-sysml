@@ -888,6 +888,19 @@ fn end_multiplicity(
         .or_else(|| d::multiplicity(db, project, end))
 }
 
+/// The successions among `ss` whose end multiplicities can be written: all but those of
+/// transition usages. The guarded and default target successions of a decision (SysML 8.2.2.17.8,
+/// `if c then a1; else a2;`) and the transitions into a merge have no place for one, so the
+/// validations of 0..1 ends do not read them (ADR 0028).
+fn written_successions(db: &dyn salsa::Database, project: Project, ss: Vec<Global>) -> Vec<Global> {
+    ss.into_iter()
+        .filter(|s| {
+            !d::owning_namespace(db, project, *s)
+                .is_some_and(|o| is(db, project, o, M::TransitionUsage))
+        })
+        .collect()
+}
+
 /// Whether every succession among `ss` has, at end `i`, a multiplicity with these bounds.
 fn ends_bounded(
     db: &dyn salsa::Database,
@@ -966,15 +979,22 @@ pub fn validate_decision_node_incoming_successions(
 
 /// SysML 8.3.17.7 validateDecisionNodeOutgoingSuccessions: `sourceConnector->selectAsKind(
 /// Succession)->collect(connectorEnd->at(2))->forAll(targetMult | multiplicityHasBounds(targetMult,
-/// 0, 1))`, the end read as its multiplicity, as validateControlNodeIncomingSuccessions writes it
-/// (ADR 0028).
+/// 0, 1))`, the end read as its multiplicity, as validateControlNodeIncomingSuccessions writes it,
+/// and the successions of transitions exempt (ADR 0028).
 pub fn validate_decision_node_outgoing_successions(
     db: &dyn salsa::Database,
     project: Project,
     x: Global,
 ) -> bool {
     !is(db, project, x, M::DecisionNode)
-        || ends_bounded(db, project, d::source_successions(db, project, x), 2, 0, 1)
+        || ends_bounded(
+            db,
+            project,
+            written_successions(db, project, d::source_successions(db, project, x)),
+            2,
+            0,
+            1,
+        )
 }
 
 /// SysML 8.3.17.8 validateForkNodeIncomingSuccessions: `targetConnector->selectByKind(
@@ -1027,14 +1047,22 @@ pub fn validate_join_node_outgoing_successions(
 
 /// SysML 8.3.17.13 validateMergeNodeIncomingSuccessions: `targetConnector->selectByKind(
 /// Succession)->collect(connectorEnd->at(1))->forAll(sourceMult | multiplicityHasBounds(
-/// sourceMult, 0, 1))`, the end read as its multiplicity (ADR 0028).
+/// sourceMult, 0, 1))`, the end read as its multiplicity, and the successions of transitions
+/// exempt (ADR 0028).
 pub fn validate_merge_node_incoming_successions(
     db: &dyn salsa::Database,
     project: Project,
     x: Global,
 ) -> bool {
     !is(db, project, x, M::MergeNode)
-        || ends_bounded(db, project, d::target_successions(db, project, x), 1, 0, 1)
+        || ends_bounded(
+            db,
+            project,
+            written_successions(db, project, d::target_successions(db, project, x)),
+            1,
+            0,
+            1,
+        )
 }
 
 /// SysML 8.3.17.13 validateMergeNodeOutgoingSuccessions: `sourceConnector->selectAsKind(

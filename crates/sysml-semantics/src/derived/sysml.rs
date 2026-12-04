@@ -391,7 +391,7 @@ pub fn trigger_payload_parameter(
 }
 
 /// The transition usages of the namespace an action usage is in: the owned features of its
-/// owning type that are TransitionUsages, and the nested ones of its other owned actions. The
+/// owning type that are TransitionUsages (not those nested in its other actions). The
 /// opposite ends `incomingTransition` and `outgoingTransition` (SysML 8.3.18.9) have no
 /// derivation; a transition between two actions is written beside them (ADR 0028).
 fn sibling_transitions(db: &dyn salsa::Database, project: Project, a: Global) -> Vec<Global> {

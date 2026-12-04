@@ -333,6 +333,35 @@ fn a_transition_names_the_features_of_the_state_it_is_in() {
 }
 
 #[test]
+fn a_transition_whose_written_source_does_not_resolve_has_no_source() {
+    // the lexical source is for a transition that writes none (ADR 0028), not one whose source
+    // does not resolve
+    let m = sysml_model_with_library(
+        "state def S { state s1; state s2; transition t first nosuch then s2; }",
+    );
+    let t = m.get("S::t");
+    assert_eq!(d::transition_source(&m.db, m.project, t), None);
+}
+
+#[test]
+fn an_alias_in_the_body_of_a_transition_is_not_its_source() {
+    // only the FeatureChainMember before the succession is a source (SysML 8.2.2.18.3); the
+    // members of the ActionBody resolve in the transition (ADR 0028)
+    let m = sysml_model_with_library(
+        "state def S {
+            state s1;
+            accept x then s2 { alias y for s2; }
+            state s2;
+        }",
+    );
+    let t = m.get("S::TransitionUsage#1");
+    assert_eq!(
+        d::transition_source(&m.db, m.project, t),
+        Some(m.get("S::s1"))
+    );
+}
+
+#[test]
 fn the_payload_parameter_of_a_transition_has_the_name_of_its_trigger_payload() {
     // SysML 8.3.6.3 `ReferenceUsage::namingFeature()`: so a guard can name the payload
     let m = sysml_model_with_library(

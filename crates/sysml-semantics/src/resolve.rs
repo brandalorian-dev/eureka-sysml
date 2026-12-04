@@ -1236,7 +1236,7 @@ fn context(g: &Graph, file: SourceFile, rel: ElementIx) -> Option<Context> {
         // the owning namespace of the transition, whose own inherited `start`, `done` and `self`
         // (from `Actions::Action`) would otherwise hide those of the state or action it is in
         // (ADR 0028).
-        if om.specializes(M::TransitionUsage) && !m.specializes(M::FeatureMembership) {
+        if om.specializes(M::TransitionUsage) && transition_source_membership(g, ns) == Some(rel) {
             if let Some(n) = owning_namespace(g, ns) {
                 return Some(Context::Namespace(at(n)));
             }
@@ -1739,4 +1739,27 @@ impl Database {
             }))),
         }
     }
+}
+
+/// The membership of the source a transition usage writes (its FeatureChainMember, SysML
+/// 8.2.2.17.8, 8.2.2.18.3), if it writes one: a Membership that is no FeatureMembership, before
+/// the first FeatureMembership (the EmptyParameterMember that follows the source, or a
+/// TransitionFeatureMembership) and before the membership of the transition's succession. The
+/// members of its ActionBody come after these, so an alias there is never the source.
+pub(crate) fn transition_source_membership(g: &Graph, t: ElementIx) -> Option<ElementIx> {
+    for r in g.owned_relationships(t).iter().copied() {
+        let m = g.metaclass(r);
+        if !m.specializes(M::Membership) {
+            continue;
+        }
+        if m.specializes(M::FeatureMembership)
+            || g.owned_related_elements(r)
+                .iter()
+                .any(|e| g.metaclass(*e).specializes(M::Succession))
+        {
+            return None;
+        }
+        return Some(r);
+    }
+    None
 }
