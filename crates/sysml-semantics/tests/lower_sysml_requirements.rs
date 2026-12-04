@@ -127,12 +127,12 @@ fn requirement_definition_members() {
                 RequirementConstraintMembership kind=requirement
                   · ConstraintUsage isComposite=true
                     ReferenceSubsetting referencedFeature->c
-                FramedConcernMembership
+                FramedConcernMembership kind=requirement
                   · ConcernUsage isComposite=true
                     SubjectMembership
                       · ReferenceUsage direction=in
                     ReferenceSubsetting referencedFeature->f
-                FramedConcernMembership
+                FramedConcernMembership kind=requirement
                   · ConcernUsage declaredName="k" isComposite=true
                     SubjectMembership
                       · ReferenceUsage direction=in
@@ -397,7 +397,7 @@ fn viewpoints_frame_concerns() {
               · ViewpointDefinition declaredName="VP"
                 SubjectMembership
                   · ReferenceUsage direction=in
-                FramedConcernMembership
+                FramedConcernMembership kind=requirement
                   · ConcernUsage isComposite=true
                     SubjectMembership
                       · ReferenceUsage direction=in

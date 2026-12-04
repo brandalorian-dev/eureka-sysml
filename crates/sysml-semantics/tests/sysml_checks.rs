@@ -1358,3 +1358,632 @@ fn check_transition_usage_transition_feature_specialization() {
         c::check_transition_usage_transition_feature_specialization,
     );
 }
+
+// ---- Calculations (SysML 8.3.19) ----
+
+#[test]
+fn check_calculation_definition_specialization() {
+    // specializesFromLibrary('Calculations::Calculation')
+    golden(
+        "calc def C;",
+        "C",
+        c::check_calculation_definition_specialization,
+        "Subclassification Calculations::Calculation",
+    );
+}
+
+#[test]
+fn check_calculation_usage_specialization() {
+    // specializesFromLibrary('Calculations::calculations')
+    golden(
+        "calc c;",
+        "c",
+        c::check_calculation_usage_specialization,
+        "Subsetting Calculations::calculations",
+    );
+}
+
+#[test]
+fn check_calculation_usage_subcalculation_specialization() {
+    // owningType is a CalculationDefinition or CalculationUsage implies
+    // specializesFromLibrary('Calculations::Calculation::subcalculations')
+    golden(
+        "calc def C { calc s; }",
+        "C::s",
+        c::check_calculation_usage_subcalculation_specialization,
+        "Subsetting Calculations::Calculation::subcalculations",
+    );
+    not_applicable(
+        "action def A { calc s; }",
+        "A::s",
+        c::check_calculation_usage_subcalculation_specialization,
+    );
+}
+
+// ---- Constraints (SysML 8.3.20) ----
+
+#[test]
+fn check_assert_constraint_usage_specialization() {
+    // Constraints::assertedConstraintChecks, or negatedConstraintChecks if negated
+    let text = "part def P { assert constraint a; assert not constraint b; }";
+    golden(
+        text,
+        "P::a",
+        c::check_assert_constraint_usage_specialization,
+        "Subsetting Constraints::assertedConstraintChecks",
+    );
+    golden(
+        text,
+        "P::b",
+        c::check_assert_constraint_usage_specialization,
+        "Subsetting Constraints::negatedConstraintChecks",
+    );
+}
+
+#[test]
+fn check_constraint_definition_specialization() {
+    // specializesFromLibrary('Constraints::ConstraintCheck')
+    golden(
+        "constraint def C;",
+        "C",
+        c::check_constraint_definition_specialization,
+        "Subclassification Constraints::ConstraintCheck",
+    );
+}
+
+#[test]
+fn check_constraint_usage_checked_constraint_specialization() {
+    // owningType is an ItemDefinition or ItemUsage implies
+    // specializesFromLibrary('Items::Item::checkedConstraints')
+    golden(
+        "item def I { constraint c; }",
+        "I::c",
+        c::check_constraint_usage_checked_constraint_specialization,
+        "Subsetting Items::Item::checkedConstraints",
+    );
+    not_applicable(
+        "action def A { constraint c; }",
+        "A::c",
+        c::check_constraint_usage_checked_constraint_specialization,
+    );
+}
+
+#[test]
+fn check_constraint_usage_requirement_constraint_specialization() {
+    // an assumed constraint specializes Requirements::RequirementCheck::assumptions, a required
+    // one Requirements::RequirementCheck::constraints
+    let text = "requirement def R { assume constraint a; require constraint b; }";
+    golden(
+        text,
+        "R::a",
+        c::check_constraint_usage_requirement_constraint_specialization,
+        "Subsetting Requirements::RequirementCheck::assumptions",
+    );
+    golden(
+        text,
+        "R::b",
+        c::check_constraint_usage_requirement_constraint_specialization,
+        "Subsetting Requirements::RequirementCheck::constraints",
+    );
+}
+
+#[test]
+fn check_constraint_usage_specialization() {
+    // specializesFromLibrary('Constraints::constraintChecks')
+    golden(
+        "constraint c;",
+        "c",
+        c::check_constraint_usage_specialization,
+        "Subsetting Constraints::constraintChecks",
+    );
+}
+
+// ---- Requirements (SysML 8.3.21) ----
+
+#[test]
+fn check_concern_definition_specialization() {
+    // specializesFromLibrary('Requirements::ConcernCheck')
+    golden(
+        "concern def C;",
+        "C",
+        c::check_concern_definition_specialization,
+        "Subclassification Requirements::ConcernCheck",
+    );
+}
+
+#[test]
+fn check_concern_usage_framed_concern_specialization() {
+    // a concern owned through a FramedConcernMembership specializes
+    // Requirements::RequirementCheck::concerns
+    golden(
+        "requirement def R { frame concern c; }",
+        "R::c",
+        c::check_concern_usage_framed_concern_specialization,
+        "Subsetting Requirements::RequirementCheck::concerns",
+    );
+    not_applicable(
+        "part def P { concern c; }",
+        "P::c",
+        c::check_concern_usage_framed_concern_specialization,
+    );
+}
+
+#[test]
+fn check_concern_usage_specialization() {
+    // specializesFromLibrary('Requirements::concernChecks')
+    golden(
+        "concern c;",
+        "c",
+        c::check_concern_usage_specialization,
+        "Subsetting Requirements::concernChecks",
+    );
+}
+
+#[test]
+fn check_requirement_definition_specialization() {
+    // specializesFromLibrary('Requirements::RequirementCheck')
+    golden(
+        "requirement def R;",
+        "R",
+        c::check_requirement_definition_specialization,
+        "Subclassification Requirements::RequirementCheck",
+    );
+}
+
+#[test]
+fn check_requirement_usage_objective_redefinition() {
+    // the objective of a case redefines the objectiveRequirement of each case its owning type
+    // specializes: Cases::Case::obj by implication, or that of a written general, owned or
+    // inherited
+    implies(
+        "case def C { objective o; }",
+        "C::o",
+        c::check_requirement_usage_objective_redefinition,
+        "Redefinition Cases::Case::obj",
+    );
+    let text = "case def C1 { objective o1; } case def C2 :> C1 { objective o2; } \
+                case def C3 :> C1; case def C4 :> C3 { objective o4; }";
+    implies(
+        text,
+        "C2::o2",
+        c::check_requirement_usage_objective_redefinition,
+        "Redefinition C1::o1",
+    );
+    implies(
+        text,
+        "C4::o4",
+        c::check_requirement_usage_objective_redefinition,
+        "Redefinition C1::o1",
+    );
+    not_applicable(
+        "requirement def R { requirement o; }",
+        "R::o",
+        c::check_requirement_usage_objective_redefinition,
+    );
+}
+
+#[test]
+fn check_requirement_usage_requirement_verification_specialization() {
+    // a requirement owned through a RequirementVerificationMembership specializes
+    // VerificationCases::VerificationCase::obj::requirementVerifications
+    golden(
+        "verification def V { objective o { verify requirement r; } }",
+        "V::o::r",
+        c::check_requirement_usage_requirement_verification_specialization,
+        "Subsetting VerificationCases::VerificationCase::obj::requirementVerifications",
+    );
+    not_applicable(
+        "requirement def R { requirement r; }",
+        "R::r",
+        c::check_requirement_usage_requirement_verification_specialization,
+    );
+}
+
+#[test]
+fn check_requirement_usage_specialization() {
+    // specializesFromLibrary('Requirements::requirementChecks')
+    golden(
+        "requirement r;",
+        "r",
+        c::check_requirement_usage_specialization,
+        "Subsetting Requirements::requirementChecks",
+    );
+}
+
+#[test]
+fn check_requirement_usage_subrequirement_specialization() {
+    // isComposite and owningType is a RequirementDefinition or RequirementUsage implies
+    // specializesFromLibrary('Requirements::RequirementCheck::subrequirements')
+    golden(
+        "requirement def R { requirement s; }",
+        "R::s",
+        c::check_requirement_usage_subrequirement_specialization,
+        "Subsetting Requirements::RequirementCheck::subrequirements",
+    );
+    not_applicable(
+        "part def P { requirement s; }",
+        "P::s",
+        c::check_requirement_usage_subrequirement_specialization,
+    );
+}
+
+#[test]
+fn check_satisfy_requirement_usage_binding_connector() {
+    // a binding of the subject parameter to another feature: the satisfying feature written after
+    // `by`, through the binding of its FeatureValue, or else `Base::things::that` (SysML 8.4.17.3;
+    // ADR 0028)
+    let text = "requirement def R; part def P { satisfy requirement s : R; }";
+    holds_with_library(
+        text,
+        "P::s",
+        c::check_satisfy_requirement_usage_binding_connector,
+    );
+    assert_eq!(implied_bindings(text, "P::s"), 1);
+    let by = "requirement def R; part def P { part q; satisfy requirement s : R by q; }";
+    implies(
+        by,
+        "P::s",
+        c::check_satisfy_requirement_usage_binding_connector,
+        "Subsetting Requirements::satisfiedRequirementChecks",
+    );
+    assert_eq!(implied_bindings(by, "P::s"), 0);
+}
+
+#[test]
+fn check_satisfy_requirement_usage_specialization() {
+    // Requirements::satisfiedRequirementChecks, or notSatisfiedRequirementChecks if negated
+    let text = "requirement def R; part def P { part q; satisfy requirement s1 : R by q; \
+                assert not satisfy requirement s2 : R by q; }";
+    golden(
+        text,
+        "P::s1",
+        c::check_satisfy_requirement_usage_specialization,
+        "Subsetting Requirements::satisfiedRequirementChecks",
+    );
+    golden(
+        text,
+        "P::s2",
+        c::check_satisfy_requirement_usage_specialization,
+        "Subsetting Requirements::notSatisfiedRequirementChecks",
+    );
+}
+
+// ---- Cases (SysML 8.3.22) ----
+
+#[test]
+fn check_case_definition_specialization() {
+    // specializesFromLibrary('Cases::Case')
+    golden(
+        "case def C;",
+        "C",
+        c::check_case_definition_specialization,
+        "Subclassification Cases::Case",
+    );
+}
+
+#[test]
+fn check_case_usage_specialization() {
+    // specializesFromLibrary('Cases::cases')
+    golden(
+        "case c;",
+        "c",
+        c::check_case_usage_specialization,
+        "Subsetting Cases::cases",
+    );
+}
+
+#[test]
+fn check_case_usage_subcase_specialization() {
+    // isComposite and owningType is a CaseDefinition or CaseUsage implies
+    // specializesFromLibrary('Cases::Case::subcases')
+    golden(
+        "case def C { case s; }",
+        "C::s",
+        c::check_case_usage_subcase_specialization,
+        "Subsetting Cases::Case::subcases",
+    );
+    not_applicable(
+        "calc def C { case s; }",
+        "C::s",
+        c::check_case_usage_subcase_specialization,
+    );
+}
+
+// ---- Analysis cases (SysML 8.3.23) ----
+
+#[test]
+fn check_analysis_case_definition_specialization() {
+    // specializesFromLibrary('AnalysisCases::AnalysisCase')
+    golden(
+        "analysis def A;",
+        "A",
+        c::check_analysis_case_definition_specialization,
+        "Subclassification AnalysisCases::AnalysisCase",
+    );
+}
+
+#[test]
+fn check_analysis_case_usage_specialization() {
+    // specializesFromLibrary('AnalysisCases::analysisCases')
+    golden(
+        "analysis a;",
+        "a",
+        c::check_analysis_case_usage_specialization,
+        "Subsetting AnalysisCases::analysisCases",
+    );
+}
+
+#[test]
+fn check_analysis_case_usage_sub_analysis_case_specialization() {
+    // isComposite and owningType is an AnalysisCaseDefinition or AnalysisCaseUsage implies
+    // specializesFromLibrary('AnalysisCases::AnalysisCase::subAnalysisCases')
+    golden(
+        "analysis def A { analysis s; }",
+        "A::s",
+        c::check_analysis_case_usage_sub_analysis_case_specialization,
+        "Subsetting AnalysisCases::AnalysisCase::subAnalysisCases",
+    );
+    not_applicable(
+        "case def C { analysis s; }",
+        "C::s",
+        c::check_analysis_case_usage_sub_analysis_case_specialization,
+    );
+}
+
+// ---- Verification cases (SysML 8.3.24) ----
+
+#[test]
+fn check_verification_case_specialization() {
+    // specializesFromLibrary('VerificationCases::VerificationCase')
+    golden(
+        "verification def V;",
+        "V",
+        c::check_verification_case_specialization,
+        "Subclassification VerificationCases::VerificationCase",
+    );
+}
+
+#[test]
+fn check_verification_case_usage_specialization() {
+    // specializesFromLibrary('VerificationCases::verificationCases')
+    golden(
+        "verification v;",
+        "v",
+        c::check_verification_case_usage_specialization,
+        "Subsetting VerificationCases::verificationCases",
+    );
+}
+
+#[test]
+fn check_verification_case_usage_sub_verification_case_specialization() {
+    // isComposite and owningType is a VerificationCaseDefinition or VerificationCaseUsage implies
+    // specializesFromLibrary('VerificationCases::VerificationCase::subVerificationCases')
+    golden(
+        "verification def V { verification s; }",
+        "V::s",
+        c::check_verification_case_usage_sub_verification_case_specialization,
+        "Subsetting VerificationCases::VerificationCase::subVerificationCases",
+    );
+    not_applicable(
+        "case def C { verification s; }",
+        "C::s",
+        c::check_verification_case_usage_sub_verification_case_specialization,
+    );
+}
+
+// ---- Use cases (SysML 8.3.25) ----
+
+#[test]
+fn check_include_use_case_specialization() {
+    // owningType is a UseCaseDefinition or UseCaseUsage implies
+    // specializesFromLibrary('UseCases::UseCase::includedUseCases')
+    golden(
+        "use case def U { include use case i; }",
+        "U::i",
+        c::check_include_use_case_specialization,
+        "Subsetting UseCases::UseCase::includedUseCases",
+    );
+    not_applicable(
+        "action def A { include use case i; }",
+        "A::i",
+        c::check_include_use_case_specialization,
+    );
+}
+
+#[test]
+fn check_use_case_definition_specialization() {
+    // specializesFromLibrary('UseCases::UseCase')
+    golden(
+        "use case def U;",
+        "U",
+        c::check_use_case_definition_specialization,
+        "Subclassification UseCases::UseCase",
+    );
+}
+
+#[test]
+fn check_use_case_usage_specialization() {
+    // specializesFromLibrary('UseCases::useCases')
+    golden(
+        "use case u;",
+        "u",
+        c::check_use_case_usage_specialization,
+        "Subsetting UseCases::useCases",
+    );
+}
+
+#[test]
+fn check_use_case_usage_sub_use_case_specialization() {
+    // isComposite and owningType is a UseCaseDefinition or UseCaseUsage implies
+    // specializesFromLibrary('UseCases::UseCase::subUseCases')
+    golden(
+        "use case def U { use case s; }",
+        "U::s",
+        c::check_use_case_usage_sub_use_case_specialization,
+        "Subsetting UseCases::UseCase::subUseCases",
+    );
+    not_applicable(
+        "case def C { use case s; }",
+        "C::s",
+        c::check_use_case_usage_sub_use_case_specialization,
+    );
+}
+
+// ---- Views and viewpoints (SysML 8.3.26) ----
+
+#[test]
+fn check_rendering_definition_specialization() {
+    // specializesFromLibrary('Views::Rendering')
+    golden(
+        "rendering def R;",
+        "R",
+        c::check_rendering_definition_specialization,
+        "Subclassification Views::Rendering",
+    );
+}
+
+#[test]
+fn check_rendering_usage_redefinition() {
+    // a rendering owned through a ViewRenderingMembership redefines Views::View::viewRendering
+    golden(
+        "view def V { render rendering r; }",
+        "V::r",
+        c::check_rendering_usage_redefinition,
+        "Redefinition Views::View::viewRendering",
+    );
+    not_applicable(
+        "view def V { rendering r; }",
+        "V::r",
+        c::check_rendering_usage_redefinition,
+    );
+}
+
+#[test]
+fn check_rendering_usage_specialization() {
+    // specializesFromLibrary('Views::renderings')
+    golden(
+        "rendering r;",
+        "r",
+        c::check_rendering_usage_specialization,
+        "Subsetting Views::renderings",
+    );
+}
+
+#[test]
+fn check_rendering_usage_subrendering_specialization() {
+    // owningType is a RenderingDefinition or RenderingUsage implies
+    // specializesFromLibrary('Views::Rendering::subrenderings')
+    golden(
+        "rendering def R { rendering s; }",
+        "R::s",
+        c::check_rendering_usage_subrendering_specialization,
+        "Subsetting Views::Rendering::subrenderings",
+    );
+    not_applicable(
+        "part def P { rendering s; }",
+        "P::s",
+        c::check_rendering_usage_subrendering_specialization,
+    );
+}
+
+#[test]
+fn check_view_definition_specialization() {
+    // specializesFromLibrary('Views::View')
+    golden(
+        "view def V;",
+        "V",
+        c::check_view_definition_specialization,
+        "Subclassification Views::View",
+    );
+}
+
+#[test]
+fn check_view_usage_specialization() {
+    // specializesFromLibrary('Views::views')
+    golden(
+        "view v;",
+        "v",
+        c::check_view_usage_specialization,
+        "Subsetting Views::views",
+    );
+}
+
+#[test]
+fn check_view_usage_subview_specialization() {
+    // owningType is a ViewDefinition or ViewUsage implies
+    // specializesFromLibrary('Views::View::subviews')
+    golden(
+        "view def V { view s; }",
+        "V::s",
+        c::check_view_usage_subview_specialization,
+        "Subsetting Views::View::subviews",
+    );
+    not_applicable(
+        "part def P { view s; }",
+        "P::s",
+        c::check_view_usage_subview_specialization,
+    );
+}
+
+#[test]
+fn check_viewpoint_definition_specialization() {
+    // specializesFromLibrary('Views::Viewpoint'), read as Views::ViewpointCheck (ADR 0028)
+    golden(
+        "viewpoint def VP;",
+        "VP",
+        c::check_viewpoint_definition_specialization,
+        "Subclassification Views::ViewpointCheck",
+    );
+}
+
+#[test]
+fn check_viewpoint_usage_specialization() {
+    // specializesFromLibrary('Views::viewpoints'), read as Views::viewpointChecks (ADR 0028)
+    golden(
+        "viewpoint vp;",
+        "vp",
+        c::check_viewpoint_usage_specialization,
+        "Subsetting Views::viewpointChecks",
+    );
+}
+
+#[test]
+fn check_viewpoint_usage_viewpoint_satisfaction_specialization() {
+    // isComposite and owningType is a ViewDefinition or ViewUsage implies
+    // specializesFromLibrary('Views::View::viewpointSatisfactions')
+    golden(
+        "view def V { viewpoint vp; }",
+        "V::vp",
+        c::check_viewpoint_usage_viewpoint_satisfaction_specialization,
+        "Subsetting Views::View::viewpointSatisfactions",
+    );
+    not_applicable(
+        "part def P { viewpoint vp; }",
+        "P::vp",
+        c::check_viewpoint_usage_viewpoint_satisfaction_specialization,
+    );
+}
+
+// ---- Metadata (SysML 8.3.27) ----
+
+#[test]
+fn check_metadata_definition_specialization() {
+    // specializesFromLibrary('Metadata::MetadataItem')
+    golden(
+        "metadata def M;",
+        "M",
+        c::check_metadata_definition_specialization,
+        "Subclassification Metadata::MetadataItem",
+    );
+}
+
+#[test]
+fn check_metadata_usage_specialization() {
+    // specializesFromLibrary('Metadata::metadataItems')
+    golden(
+        "metadata def M; part p { metadata m : M; }",
+        "p::m",
+        c::check_metadata_usage_specialization,
+        "Subsetting Metadata::metadataItems",
+    );
+}

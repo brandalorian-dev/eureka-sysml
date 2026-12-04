@@ -506,3 +506,51 @@ pub fn membership_owning_type(
         .map(|t| super::at(m.file, t))
         .filter(|t| is(db, project, *t, M::Type))
 }
+
+/// The owned member features of the memberships among `featureMembership` (owned and inherited)
+/// that are of metaclass `kind`.
+fn feature_members_through(
+    db: &dyn salsa::Database,
+    project: Project,
+    t: Global,
+    kind: M,
+) -> Vec<Global> {
+    super::feature_membership(db, project, t)
+        .into_iter()
+        .filter(|r| is(db, project, *r, kind))
+        .filter_map(|r| super::membership_element(db, project, r))
+        .collect()
+}
+
+/// The memberships among `featureMembership` (owned and inherited) of metaclass `kind`.
+pub fn feature_memberships_of(
+    db: &dyn salsa::Database,
+    project: Project,
+    t: Global,
+    kind: M,
+) -> Vec<Global> {
+    super::feature_membership(db, project, t)
+        .into_iter()
+        .filter(|r| is(db, project, *r, kind))
+        .collect()
+}
+
+/// SysML 8.3.21.8, 8.3.21.9, 8.3.22.2, 8.3.22.3 `subjectParameter`:
+/// `featureMembership->selectByKind(SubjectMembership).ownedSubjectParameter->first()`.
+pub fn subject_parameter(db: &dyn salsa::Database, project: Project, t: Global) -> Option<Global> {
+    feature_members_through(db, project, t, M::SubjectMembership)
+        .first()
+        .copied()
+}
+
+/// SysML 8.3.22.2, 8.3.22.3 `objectiveRequirement`:
+/// `featureMembership->selectByKind(ObjectiveMembership).ownedObjectiveRequirement->first()`.
+pub fn objective_requirement(
+    db: &dyn salsa::Database,
+    project: Project,
+    t: Global,
+) -> Option<Global> {
+    feature_members_through(db, project, t, M::ObjectiveMembership)
+        .first()
+        .copied()
+}

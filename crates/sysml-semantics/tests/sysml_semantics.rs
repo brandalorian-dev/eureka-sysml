@@ -4,7 +4,8 @@
 //! `isVariable` of a usage, the constancy of an end usage that may time vary (SysML 8.4.2.2), the
 //! direction of a flow feature (8.2.2.16), the sources and targets of the succession shorthands and
 //! of transitions written without a source (7.17.4, 7.17.5, 7.18.3), where a transition's names
-//! resolve, and the name of its payload parameter (8.3.6.3); ADR 0028.
+//! resolve, the name of its payload parameter (8.3.6.3), and the invocation of a feature that
+//! owns no parameters (KerML 8.4.4.9.5); ADR 0028.
 
 mod common;
 
@@ -413,4 +414,53 @@ fn the_ends_of_a_transition_succession_have_the_default_multiplicity() {
             &m.db, m.file, e.index
         ));
     }
+}
+
+/// The validation constraints that the elements of the model violate.
+fn violated_constraints(m: &Model) -> Vec<&'static str> {
+    sysml_semantics::validate::violations(&m.db, m.project, m.file)
+        .iter()
+        .map(|v| v.constraint)
+        .collect()
+}
+
+#[test]
+fn an_invocation_of_a_calculation_usage_redefines_the_parameters_it_inherits() {
+    // KerML 8.4.4.9.5: an invocation of a feature typed by a Function "is effectively treated as
+    // an invocation of that Function": `f(1, 2)` redefines F::a and F::b, which f inherits, and
+    // its result F::r (ADR 0028), as StateSpaceRepresentation's `getOutput(input, stateSpace)`
+    let m = sysml_model_with_library(
+        "calc def F { in a; in b; return r; } part def P { calc f : F; attribute v = f(1, 2); }",
+    );
+    let found = violated_constraints(&m);
+    assert!(
+        !found.contains(&"validateInvocationExpressionParameterRedefinition"),
+        "{found:?}"
+    );
+    assert!(
+        !found.contains(&"validateExpressionResultParameterMembership"),
+        "{found:?}"
+    );
+}
+
+#[test]
+fn an_invocation_of_a_parameter_redefining_an_expression_redefines_its_inputs() {
+    // inside the body of `->minimize`, `fn` names the invocation's parameter that redefines
+    // ControlFunctions::minimize::fn, which owns no parameters: `fn(x)` redefines the inherited
+    // `argument` and `result`, as in TradeStudies (KerML 8.4.4.9.5; ADR 0028)
+    let m = sysml_model_with_library(
+        "private import ControlFunctions::*; calc def E { in a; return : ScalarValues::Real; } \
+         requirement def R { in ref alternatives[1..*]; in calc eval : E; \
+         out attribute best : ScalarValues::Real; } \
+         requirement def S :> R { out attribute :>> best = alternatives->minimize { in x; fn(x) }; }",
+    );
+    let found = violated_constraints(&m);
+    assert!(
+        !found.contains(&"validateInvocationExpressionParameterRedefinition"),
+        "{found:?}"
+    );
+    assert!(
+        !found.contains(&"validateExpressionResultParameterMembership"),
+        "{found:?}"
+    );
 }

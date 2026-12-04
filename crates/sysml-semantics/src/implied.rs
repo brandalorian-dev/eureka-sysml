@@ -155,6 +155,137 @@ fn sysml_usage_generals(
             }
         }
     }
+    let through = |k: M| membership.is_some_and(|r| r.specializes(k));
+    let negated = g.flag(x, Attr::IsNegated);
+    // SysML 8.3.23.3 checkAnalysisCaseUsageSubAnalysisCaseSpecialization,
+    // checkAnalysisCaseUsageSpecialization; 8.3.24.4
+    // checkVerificationCaseUsageSubVerificationCaseSpecialization,
+    // checkVerificationCaseUsageSpecialization; 8.3.25.2 checkIncludeUseCaseSpecialization; 8.3.25.4
+    // checkUseCaseUsageSubUseCaseSpecialization, checkUseCaseUsageSpecialization; 8.3.22.3
+    // checkCaseUsageSubcaseSpecialization, checkCaseUsageSpecialization; 8.3.19.3
+    // checkCalculationUsageSubcalculationSpecialization (not only a composite one, as its OCL
+    // says), checkCalculationUsageSpecialization
+    if m.specializes(M::AnalysisCaseUsage) {
+        if composite && owned_by(&[M::AnalysisCaseDefinition, M::AnalysisCaseUsage]) {
+            push(subset, lib("AnalysisCases::AnalysisCase::subAnalysisCases"));
+        }
+        push(subset, lib("AnalysisCases::analysisCases"));
+    }
+    if m.specializes(M::VerificationCaseUsage) {
+        if composite && owned_by(&[M::VerificationCaseDefinition, M::VerificationCaseUsage]) {
+            push(
+                subset,
+                lib("VerificationCases::VerificationCase::subVerificationCases"),
+            );
+        }
+        push(subset, lib("VerificationCases::verificationCases"));
+    }
+    if m.specializes(M::IncludeUseCaseUsage) && owned_by(&[M::UseCaseDefinition, M::UseCaseUsage]) {
+        push(subset, lib("UseCases::UseCase::includedUseCases"));
+    }
+    if m.specializes(M::UseCaseUsage) {
+        if composite && owned_by(&[M::UseCaseDefinition, M::UseCaseUsage]) {
+            push(subset, lib("UseCases::UseCase::subUseCases"));
+        }
+        push(subset, lib("UseCases::useCases"));
+    }
+    if m.specializes(M::CaseUsage) {
+        if composite && owned_by(&[M::CaseDefinition, M::CaseUsage]) {
+            push(subset, lib("Cases::Case::subcases"));
+        }
+        push(subset, lib("Cases::cases"));
+    }
+    if m.specializes(M::CalculationUsage) {
+        if owned_by(&[M::CalculationDefinition, M::CalculationUsage]) {
+            push(subset, lib("Calculations::Calculation::subcalculations"));
+        }
+        push(subset, lib("Calculations::calculations"));
+    }
+    // SysML 8.3.26.9 checkViewpointUsageViewpointSatisfactionSpecialization,
+    // checkViewpointUsageSpecialization (`Views::viewpoints`, read as the library's
+    // `viewpointChecks`, as 8.4.22.4 names it; ADR 0028)
+    if m.specializes(M::ViewpointUsage) {
+        if composite && owned_by(&[M::ViewDefinition, M::ViewUsage]) {
+            push(subset, lib("Views::View::viewpointSatisfactions"));
+        }
+        push(subset, lib("Views::viewpointChecks"));
+    }
+    // SysML 8.3.21.4 checkConcernUsageFramedConcernSpecialization, checkConcernUsageSpecialization
+    if m.specializes(M::ConcernUsage) {
+        if through(M::FramedConcernMembership) {
+            push(subset, lib("Requirements::RequirementCheck::concerns"));
+        }
+        push(subset, lib("Requirements::concernChecks"));
+    }
+    // SysML 8.3.21.10 checkSatisfyRequirementUsageSpecialization
+    if m.specializes(M::SatisfyRequirementUsage) {
+        if negated {
+            push(subset, lib("Requirements::notSatisfiedRequirementChecks"));
+        } else {
+            push(subset, lib("Requirements::satisfiedRequirementChecks"));
+        }
+    }
+    // SysML 8.3.21.9 checkRequirementUsageRequirementVerificationSpecialization,
+    // checkRequirementUsageSubrequirementSpecialization, checkRequirementUsageSpecialization
+    if m.specializes(M::RequirementUsage) {
+        if through(M::RequirementVerificationMembership) {
+            push(
+                subset,
+                lib("VerificationCases::VerificationCase::obj::requirementVerifications"),
+            );
+        }
+        if composite && owned_by(&[M::RequirementDefinition, M::RequirementUsage]) {
+            push(
+                subset,
+                lib("Requirements::RequirementCheck::subrequirements"),
+            );
+        }
+        push(subset, lib("Requirements::requirementChecks"));
+    }
+    // SysML 8.3.20.2 checkAssertConstraintUsageSpecialization
+    if m.specializes(M::AssertConstraintUsage) {
+        if negated {
+            push(subset, lib("Constraints::negatedConstraintChecks"));
+        } else {
+            push(subset, lib("Constraints::assertedConstraintChecks"));
+        }
+    }
+    // SysML 8.3.20.4 checkConstraintUsageRequirementConstraintSpecialization,
+    // checkConstraintUsageCheckedConstraintSpecialization (not only a composite one, as its OCL
+    // says), checkConstraintUsageSpecialization
+    if m.specializes(M::ConstraintUsage) {
+        if through(M::RequirementConstraintMembership) {
+            let kind = g.owning_relationship(x).and_then(|r| membership_kind(g, r));
+            if kind == Some("assumption") {
+                push(subset, lib("Requirements::RequirementCheck::assumptions"));
+            } else {
+                push(subset, lib("Requirements::RequirementCheck::constraints"));
+            }
+        }
+        if owned_by(&[M::ItemDefinition, M::ItemUsage]) {
+            push(subset, lib("Items::Item::checkedConstraints"));
+        }
+        push(subset, lib("Constraints::constraintChecks"));
+    }
+    // SysML 8.3.26.11 checkViewUsageSubviewSpecialization, checkViewUsageSpecialization; 8.3.26.6
+    // checkRenderingUsageSubrenderingSpecialization, checkRenderingUsageSpecialization (neither
+    // only a composite one, as their OCL says)
+    if m.specializes(M::ViewUsage) {
+        if owned_by(&[M::ViewDefinition, M::ViewUsage]) {
+            push(subset, lib("Views::View::subviews"));
+        }
+        push(subset, lib("Views::views"));
+    }
+    if m.specializes(M::RenderingUsage) {
+        if owned_by(&[M::RenderingDefinition, M::RenderingUsage]) {
+            push(subset, lib("Views::Rendering::subrenderings"));
+        }
+        push(subset, lib("Views::renderings"));
+    }
+    // SysML 8.3.27.3 checkMetadataUsageSpecialization
+    if m.specializes(M::MetadataUsage) {
+        push(subset, lib("Metadata::metadataItems"));
+    }
     if m.specializes(M::ActionUsage) {
         action_usage_generals(db, project, file, x, push);
     }
@@ -675,6 +806,38 @@ pub(crate) fn parameter_general(
     }
 }
 
+/// Whether `s` owns a parameter other than its result.
+fn owns_parameters(db: &dyn salsa::Database, s: Global) -> bool {
+    if !crate::resolve::in_fragment(db, s.file, s.index) {
+        return true;
+    }
+    let l = structure(db, s.file);
+    let g = l.graph();
+    owned_parameters(g, s.ix())
+        .iter()
+        .any(|p| !is_result(g, *p))
+}
+
+/// The input parameters `s` inherits, in the order of its inherited memberships: the members of
+/// the memberships it inherits, not hidden by a redefinition, that are features with the
+/// direction `in` or `inout` (KerML 8.3.3.1.10 `input`, of a type that owns none).
+fn inherited_inputs(db: &dyn salsa::Database, project: Project, s: Global) -> Vec<Global> {
+    crate::resolve::inherited_memberships(db, project, s.file, s.index, false)
+        .iter()
+        .filter(|e| !e.hidden)
+        .filter_map(|e| e.owned_element)
+        .filter(|f| {
+            let l = structure(db, f.file);
+            let g = l.graph();
+            g.metaclass(f.ix()).specializes(M::Feature)
+                && matches!(
+                    g.values(f.ix(), Attr::Direction).next(),
+                    Some(sysml_model::Value::Enumeration("in" | "inout"))
+                )
+        })
+        .collect()
+}
+
 /// The first argument of an invocation (KerML 8.3.4.8.8 `argument->first()`): the value of the
 /// FeatureValue of its first owned parameter, which redefines the first input of the
 /// instantiated type (`checkFeatureParameterRedefinition`).
@@ -1082,6 +1245,40 @@ pub fn implied_generals(
                 push(sub, lib("Flows::Message"));
             }
             push(sub, lib("Flows::MessageAction"));
+        }
+        // SysML 8.3.23.2 checkAnalysisCaseDefinitionSpecialization, 8.3.24.3
+        // checkVerificationCaseSpecialization, 8.3.25.3 checkUseCaseDefinitionSpecialization,
+        // 8.3.22.2 checkCaseDefinitionSpecialization, 8.3.19.2
+        // checkCalculationDefinitionSpecialization
+        let kinds = [
+            (M::AnalysisCaseDefinition, "AnalysisCases::AnalysisCase"),
+            (
+                M::VerificationCaseDefinition,
+                "VerificationCases::VerificationCase",
+            ),
+            (M::UseCaseDefinition, "UseCases::UseCase"),
+            (M::CaseDefinition, "Cases::Case"),
+            (M::CalculationDefinition, "Calculations::Calculation"),
+            // SysML 8.3.26.8 checkViewpointDefinitionSpecialization (`Views::Viewpoint`, read as
+            // the library's `ViewpointCheck`, as 8.4.22.3 names it; ADR 0028), 8.3.21.3
+            // checkConcernDefinitionSpecialization, 8.3.21.8
+            // checkRequirementDefinitionSpecialization, 8.3.20.3
+            // checkConstraintDefinitionSpecialization
+            (M::ViewpointDefinition, "Views::ViewpointCheck"),
+            (M::ConcernDefinition, "Requirements::ConcernCheck"),
+            (M::RequirementDefinition, "Requirements::RequirementCheck"),
+            (M::ConstraintDefinition, "Constraints::ConstraintCheck"),
+            // SysML 8.3.26.7 checkViewDefinitionSpecialization, 8.3.26.5
+            // checkRenderingDefinitionSpecialization, 8.3.27.2
+            // checkMetadataDefinitionSpecialization
+            (M::ViewDefinition, "Views::View"),
+            (M::RenderingDefinition, "Views::Rendering"),
+            (M::MetadataDefinition, "Metadata::MetadataItem"),
+        ];
+        for (k, n) in kinds {
+            if m.specializes(k) {
+                push(sub, lib(n));
+            }
         }
         // SysML 8.3.18.5 checkStateDefinitionSpecialization, 8.3.17.3
         // checkActionDefinitionSpecialization
@@ -1686,11 +1883,21 @@ pub fn implied_redefinitions(
                 && !(invocation && explicit_redefinition)
             {
                 if let Some(i) = owned_parameters(g, t).iter().position(|f| *f == x) {
-                    for s in supers
-                        .iter()
-                        .filter(|s| **s != tg)
-                        .filter_map(|s| parameter_general(db, project, *s))
-                    {
+                    // KerML 8.4.4.9.5: an invocation of a feature "is effectively treated as an
+                    // invocation of that Function", so where the instantiated type owns no
+                    // parameters, the arguments redefine the inputs it inherits (ADR 0028).
+                    let instantiated = invocation
+                        .then(|| instantiated_type(db, project, tg))
+                        .flatten()
+                        .filter(|s| !owns_parameters(db, *s));
+                    for s in supers.iter().copied().filter(|s| *s != tg) {
+                        if Some(s) == instantiated {
+                            redefine(inherited_inputs(db, project, s).get(i).copied());
+                            continue;
+                        }
+                        let Some(s) = parameter_general(db, project, s) else {
+                            continue;
+                        };
                         let sl = structure(db, s.file);
                         let p = owned_parameters(sl.graph(), s.ix()).get(i).copied();
                         redefine(p.map(|p| at(s.file, p)));
@@ -1704,6 +1911,17 @@ pub fn implied_redefinitions(
                     .filter(|s| **s != tg && is_function_or_expression(db, **s))
                 {
                     redefine(*result_parameter(db, project, s.file, s.index));
+                }
+                // KerML 8.4.4.9.5: the result of an invocation of a feature that is no
+                // Expression, such as a parameter redefining one, redefines the result the
+                // feature inherits, as an invocation of its Function would (ADR 0028).
+                if invocation {
+                    if let Some(s) = instantiated_type(db, project, tg)
+                        .filter(|s| *s != tg && !is_function_or_expression(db, *s))
+                        .filter(|s| metaclass(db, *s).specializes(M::Feature))
+                    {
+                        redefine(*result_parameter(db, project, s.file, s.index));
+                    }
                 }
             }
             // KerML 8.3.3.3.4 checkFeatureFlowFeatureRedefinition (the OCL's second target,
@@ -1777,6 +1995,32 @@ pub fn implied_redefinitions(
                 Some("exit") => redefine(lib("States::StateAction::exitAction")),
                 _ => {}
             }
+        }
+        let through = |k: M| {
+            g.owning_relationship(x)
+                .is_some_and(|r| g.metaclass(r).specializes(k))
+        };
+        // SysML 8.3.21.9 checkRequirementUsageObjectiveRedefinition: the objective of a case
+        // redefines the objectiveRequirement of each case definition or usage its owning type
+        // specializes (`ownedSpecialization.general`, implied ones included).
+        if m.specializes(M::RequirementUsage) && through(M::ObjectiveMembership) {
+            if let Some(t) = owning_type(g, x) {
+                let tg = at(file, t);
+                for s in generals(db, project, tg)
+                    .iter()
+                    .map(|s| chain_target(db, project, *s))
+                    .filter(|s| *s != tg)
+                {
+                    let k = metaclass(db, s);
+                    if k.specializes(M::CaseDefinition) || k.specializes(M::CaseUsage) {
+                        redefine(objective_requirement(db, project, s));
+                    }
+                }
+            }
+        }
+        // SysML 8.3.26.6 checkRenderingUsageRedefinition
+        if m.specializes(M::RenderingUsage) && through(M::ViewRenderingMembership) {
+            redefine(lib("Views::View::viewRendering"));
         }
         if let Some(o) = owning_type(g, x) {
             let om = g.metaclass(o);
@@ -2214,6 +2458,40 @@ fn enumeration(g: &Graph, x: ElementIx, a: Attr) -> Option<&'static str> {
         Some(sysml_model::Value::Enumeration(k)) => Some(k),
         _ => None,
     }
+}
+
+/// SysML 8.3.22.2 `objectiveRequirement` of a case definition or usage: the requirement it owns
+/// through an ObjectiveMembership, else the one it inherits (`featureMembership`), the nearest
+/// through its generals.
+pub(crate) fn objective_requirement(
+    db: &dyn salsa::Database,
+    project: Project,
+    t: Global,
+) -> Option<Global> {
+    let mut seen: Vec<Global> = Vec::new();
+    let mut queue = std::collections::VecDeque::from([t]);
+    while let Some(c) = queue.pop_front() {
+        if seen.contains(&c) || !in_fragment_global(db, c) {
+            continue;
+        }
+        seen.push(c);
+        let l = structure(db, c.file);
+        let g = l.graph();
+        let owned = g
+            .owned_relationships(c.ix())
+            .iter()
+            .filter(|r| g.metaclass(**r).specializes(M::ObjectiveMembership))
+            .find_map(|r| g.owned_related_elements(*r).first());
+        if let Some(o) = owned {
+            return Some(at(c.file, *o));
+        }
+        queue.extend(
+            generals(db, project, c)
+                .iter()
+                .map(|s| chain_target(db, project, *s)),
+        );
+    }
+    None
 }
 
 /// The kind of the StateSubactionMembership that owns `x`, if one does.
@@ -2823,6 +3101,29 @@ pub fn implied_bindings(
                     BindingEnd::Chain(ig, o)
                 };
                 out.push(owned(BindingEnd::Feature(r), end));
+            }
+        }
+    }
+    // SysML 8.3.21.10 checkSatisfyRequirementUsageBindingConnector: a satisfy requirement usage
+    // written without `by` binds its subject parameter to `Base::things::that` (8.4.17.3). With
+    // `by`, the binding of the subject's FeatureValue (checkFeatureValueBindingConnector, below)
+    // binds it to the satisfying feature (ADR 0028).
+    if m.specializes(M::SatisfyRequirementUsage) {
+        let subject = g
+            .owned_relationships(f)
+            .iter()
+            .filter(|r| g.metaclass(**r).specializes(M::SubjectMembership))
+            .find_map(|r| g.owned_related_elements(*r).first().copied());
+        if let Some(s) = subject {
+            let valued = g
+                .owned_relationships(s)
+                .iter()
+                .any(|r| g.metaclass(*r).specializes(M::FeatureValue));
+            if let (false, Some(that)) = (valued, *library(db, project, "Base::things::that")) {
+                out.push(owned(
+                    BindingEnd::Feature(at(file, s)),
+                    BindingEnd::Feature(that),
+                ));
             }
         }
     }

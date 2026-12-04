@@ -25,7 +25,7 @@ The plan asks for one positive and one negative test per constraint. For 38 of t
 
 ### 3. Inherited members that redefine a common feature
 
-KerML 7.3.2.1 requires the member names of all inherited memberships to be distinct, and `validateNamespaceDistinguishibility` checks every two memberships. In 21 library namespaces a type inherits two features of the same name from two generals, neither redefining the other, but both redefining a common feature. An example is `VectorFunctions::CartesianThreeVectorOf::result`, which gets `dimension` from `ThreeVectorValue` and from `CartesianVectorOf::result`. Two such inherited memberships are read as one member reached through two generals, and so as distinguishable. Two inherited features of the same name that do not redefine a common feature still violate the constraint, as does an owned member with the name of an inherited one.
+KerML 7.3.2.1 requires the member names of all inherited memberships to be distinct, and `validateNamespaceDistinguishibility` checks every two memberships. In 21 library namespaces a type inherits two features of the same name from two generals, neither redefining the other, but both redefining a common feature. An example is `VectorFunctions::CartesianThreeVectorOf::result`, which gets `dimension` from `ThreeVectorValue` and from `CartesianVectorOf::result`. Two such inherited memberships are read as one member reached through two generals, and so as distinguishable. Two inherited features of the same name that do not redefine a common feature still violate the constraint, as does an owned member with the name of an inherited one. (In a library element, ADR 0028 decision 37 reads any two inherited memberships as one member.)
 
 ### 4. A general that is a feature chain
 

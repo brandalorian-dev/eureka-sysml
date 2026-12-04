@@ -456,6 +456,230 @@ pub const CHECKS: &[(M, &str, Check)] = &[
         "checkTransitionUsageTransitionFeatureSpecialization",
         check_transition_usage_transition_feature_specialization,
     ),
+    // ---- Calculations (SysML 8.3.19) ----
+    (
+        M::CalculationDefinition,
+        "checkCalculationDefinitionSpecialization",
+        check_calculation_definition_specialization,
+    ),
+    (
+        M::CalculationUsage,
+        "checkCalculationUsageSpecialization",
+        check_calculation_usage_specialization,
+    ),
+    (
+        M::CalculationUsage,
+        "checkCalculationUsageSubcalculationSpecialization",
+        check_calculation_usage_subcalculation_specialization,
+    ),
+    // ---- Constraints (SysML 8.3.20) ----
+    (
+        M::AssertConstraintUsage,
+        "checkAssertConstraintUsageSpecialization",
+        check_assert_constraint_usage_specialization,
+    ),
+    (
+        M::ConstraintDefinition,
+        "checkConstraintDefinitionSpecialization",
+        check_constraint_definition_specialization,
+    ),
+    (
+        M::ConstraintUsage,
+        "checkConstraintUsageCheckedConstraintSpecialization",
+        check_constraint_usage_checked_constraint_specialization,
+    ),
+    (
+        M::ConstraintUsage,
+        "checkConstraintUsageRequirementConstraintSpecialization",
+        check_constraint_usage_requirement_constraint_specialization,
+    ),
+    (
+        M::ConstraintUsage,
+        "checkConstraintUsageSpecialization",
+        check_constraint_usage_specialization,
+    ),
+    // ---- Requirements (SysML 8.3.21) ----
+    (
+        M::ConcernDefinition,
+        "checkConcernDefinitionSpecialization",
+        check_concern_definition_specialization,
+    ),
+    (
+        M::ConcernUsage,
+        "checkConcernUsageFramedConcernSpecialization",
+        check_concern_usage_framed_concern_specialization,
+    ),
+    (
+        M::ConcernUsage,
+        "checkConcernUsageSpecialization",
+        check_concern_usage_specialization,
+    ),
+    (
+        M::RequirementDefinition,
+        "checkRequirementDefinitionSpecialization",
+        check_requirement_definition_specialization,
+    ),
+    (
+        M::RequirementUsage,
+        "checkRequirementUsageObjectiveRedefinition",
+        check_requirement_usage_objective_redefinition,
+    ),
+    (
+        M::RequirementUsage,
+        "checkRequirementUsageRequirementVerificationSpecialization",
+        check_requirement_usage_requirement_verification_specialization,
+    ),
+    (
+        M::RequirementUsage,
+        "checkRequirementUsageSpecialization",
+        check_requirement_usage_specialization,
+    ),
+    (
+        M::RequirementUsage,
+        "checkRequirementUsageSubrequirementSpecialization",
+        check_requirement_usage_subrequirement_specialization,
+    ),
+    (
+        M::SatisfyRequirementUsage,
+        "checkSatisfyRequirementUsageBindingConnector",
+        check_satisfy_requirement_usage_binding_connector,
+    ),
+    (
+        M::SatisfyRequirementUsage,
+        "checkSatisfyRequirementUsageSpecialization",
+        check_satisfy_requirement_usage_specialization,
+    ),
+    // ---- Cases (SysML 8.3.22) ----
+    (
+        M::CaseDefinition,
+        "checkCaseDefinitionSpecialization",
+        check_case_definition_specialization,
+    ),
+    (
+        M::CaseUsage,
+        "checkCaseUsageSpecialization",
+        check_case_usage_specialization,
+    ),
+    (
+        M::CaseUsage,
+        "checkCaseUsageSubcaseSpecialization",
+        check_case_usage_subcase_specialization,
+    ),
+    // ---- Analysis cases (SysML 8.3.23) ----
+    (
+        M::AnalysisCaseDefinition,
+        "checkAnalysisCaseDefinitionSpecialization",
+        check_analysis_case_definition_specialization,
+    ),
+    (
+        M::AnalysisCaseUsage,
+        "checkAnalysisCaseUsageSpecialization",
+        check_analysis_case_usage_specialization,
+    ),
+    (
+        M::AnalysisCaseUsage,
+        "checkAnalysisCaseUsageSubAnalysisCaseSpecialization",
+        check_analysis_case_usage_sub_analysis_case_specialization,
+    ),
+    // ---- Verification cases (SysML 8.3.24) ----
+    (
+        M::VerificationCaseDefinition,
+        "checkVerificationCaseSpecialization",
+        check_verification_case_specialization,
+    ),
+    (
+        M::VerificationCaseUsage,
+        "checkVerificationCaseUsageSpecialization",
+        check_verification_case_usage_specialization,
+    ),
+    (
+        M::VerificationCaseUsage,
+        "checkVerificationCaseUsageSubVerificationCaseSpecialization",
+        check_verification_case_usage_sub_verification_case_specialization,
+    ),
+    // ---- Use cases (SysML 8.3.25) ----
+    (
+        M::IncludeUseCaseUsage,
+        "checkIncludeUseCaseSpecialization",
+        check_include_use_case_specialization,
+    ),
+    (
+        M::UseCaseDefinition,
+        "checkUseCaseDefinitionSpecialization",
+        check_use_case_definition_specialization,
+    ),
+    (
+        M::UseCaseUsage,
+        "checkUseCaseUsageSpecialization",
+        check_use_case_usage_specialization,
+    ),
+    (
+        M::UseCaseUsage,
+        "checkUseCaseUsageSubUseCaseSpecialization",
+        check_use_case_usage_sub_use_case_specialization,
+    ),
+    // ---- Views and viewpoints (SysML 8.3.26) ----
+    (
+        M::RenderingDefinition,
+        "checkRenderingDefinitionSpecialization",
+        check_rendering_definition_specialization,
+    ),
+    (
+        M::RenderingUsage,
+        "checkRenderingUsageRedefinition",
+        check_rendering_usage_redefinition,
+    ),
+    (
+        M::RenderingUsage,
+        "checkRenderingUsageSpecialization",
+        check_rendering_usage_specialization,
+    ),
+    (
+        M::RenderingUsage,
+        "checkRenderingUsageSubrenderingSpecialization",
+        check_rendering_usage_subrendering_specialization,
+    ),
+    (
+        M::ViewDefinition,
+        "checkViewDefinitionSpecialization",
+        check_view_definition_specialization,
+    ),
+    (
+        M::ViewUsage,
+        "checkViewUsageSpecialization",
+        check_view_usage_specialization,
+    ),
+    (
+        M::ViewUsage,
+        "checkViewUsageSubviewSpecialization",
+        check_view_usage_subview_specialization,
+    ),
+    (
+        M::ViewpointDefinition,
+        "checkViewpointDefinitionSpecialization",
+        check_viewpoint_definition_specialization,
+    ),
+    (
+        M::ViewpointUsage,
+        "checkViewpointUsageSpecialization",
+        check_viewpoint_usage_specialization,
+    ),
+    (
+        M::ViewpointUsage,
+        "checkViewpointUsageViewpointSatisfactionSpecialization",
+        check_viewpoint_usage_viewpoint_satisfaction_specialization,
+    ),
+    // ---- Metadata (SysML 8.3.27) ----
+    (
+        M::MetadataDefinition,
+        "checkMetadataDefinitionSpecialization",
+        check_metadata_definition_specialization,
+    ),
+    (
+        M::MetadataUsage,
+        "checkMetadataUsageSpecialization",
+        check_metadata_usage_specialization,
+    ),
 ];
 
 // ---- helpers ----
@@ -1909,4 +2133,752 @@ pub fn check_transition_usage_transition_feature_specialization(
         d::effect_action(db, project, x),
         "Actions::TransitionAction::effect",
     )
+}
+
+/// `owningType <> null and (owningType.oclIsKindOf(a) or …) implies
+/// specializesFromLibrary(name)`, for an element of a metaclass.
+fn owned_in(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+    m: M,
+    kinds: &[M],
+    name: &str,
+) -> bool {
+    !is(db, project, x, m)
+        || !owned_by(db, project, x, kinds)
+        || d::specializes_from_library(db, project, x, name)
+}
+
+/// `if isNegated then specializesFromLibrary(negated) else specializesFromLibrary(asserted)`,
+/// for an element of a metaclass.
+fn negated_or_not(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+    m: M,
+    negated: &str,
+    asserted: &str,
+) -> bool {
+    if !is(db, project, x, m) {
+        return true;
+    }
+    let name = if flag(db, project, x, Attr::IsNegated) {
+        negated
+    } else {
+        asserted
+    };
+    d::specializes_from_library(db, project, x, name)
+}
+
+/// `owningFeatureMembership.oclIsKindOf(k) implies specializesFromLibrary(name)`, for an
+/// element of a metaclass.
+fn through_from_library(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+    m: M,
+    k: M,
+    name: &str,
+) -> bool {
+    !is(db, project, x, m)
+        || !owned_through(db, project, x, k)
+        || d::specializes_from_library(db, project, x, name)
+}
+
+// ---- Calculations (SysML 8.3.19) ----
+
+/// SysML 8.3.19.2 checkCalculationDefinitionSpecialization:
+/// `specializesFromLibrary('Calculations::Calculation')`.
+pub fn check_calculation_definition_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    from_library(
+        db,
+        project,
+        x,
+        M::CalculationDefinition,
+        "Calculations::Calculation",
+    )
+}
+
+/// SysML 8.3.19.3 checkCalculationUsageSpecialization:
+/// `specializesFromLibrary('Calculations::calculations')`.
+pub fn check_calculation_usage_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    from_library(
+        db,
+        project,
+        x,
+        M::CalculationUsage,
+        "Calculations::calculations",
+    )
+}
+
+/// SysML 8.3.19.3 checkCalculationUsageSubcalculationSpecialization: `owningType` a
+/// CalculationDefinition or CalculationUsage implies
+/// `specializesFromLibrary('Calculations::Calculation::subcalculations')`.
+pub fn check_calculation_usage_subcalculation_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    owned_in(
+        db,
+        project,
+        x,
+        M::CalculationUsage,
+        &[M::CalculationDefinition, M::CalculationUsage],
+        "Calculations::Calculation::subcalculations",
+    )
+}
+
+// ---- Constraints (SysML 8.3.20) ----
+
+/// SysML 8.3.20.2 checkAssertConstraintUsageSpecialization: `Constraints::negatedConstraintChecks`
+/// if `isNegated`, else `Constraints::assertedConstraintChecks`.
+pub fn check_assert_constraint_usage_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    negated_or_not(
+        db,
+        project,
+        x,
+        M::AssertConstraintUsage,
+        "Constraints::negatedConstraintChecks",
+        "Constraints::assertedConstraintChecks",
+    )
+}
+
+/// SysML 8.3.20.3 checkConstraintDefinitionSpecialization:
+/// `specializesFromLibrary('Constraints::ConstraintCheck')`.
+pub fn check_constraint_definition_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    from_library(
+        db,
+        project,
+        x,
+        M::ConstraintDefinition,
+        "Constraints::ConstraintCheck",
+    )
+}
+
+/// SysML 8.3.20.4 checkConstraintUsageCheckedConstraintSpecialization: `owningType` an
+/// ItemDefinition or ItemUsage implies `specializesFromLibrary('Items::Item::checkedConstraints')`.
+pub fn check_constraint_usage_checked_constraint_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    owned_in(
+        db,
+        project,
+        x,
+        M::ConstraintUsage,
+        &[M::ItemDefinition, M::ItemUsage],
+        "Items::Item::checkedConstraints",
+    )
+}
+
+/// SysML 8.3.20.4 checkConstraintUsageRequirementConstraintSpecialization: a constraint owned
+/// through a RequirementConstraintMembership specializes `Requirements::RequirementCheck::
+/// assumptions` if its kind is `assumption`, else `Requirements::RequirementCheck::constraints`.
+pub fn check_constraint_usage_requirement_constraint_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    if !is(db, project, x, M::ConstraintUsage) {
+        return true;
+    }
+    let Some(r) = d::owning_membership(db, project, x)
+        .filter(|r| is(db, project, *r, M::RequirementConstraintMembership))
+    else {
+        return true;
+    };
+    let name = if d::kind(db, project, r) == Some("assumption") {
+        "Requirements::RequirementCheck::assumptions"
+    } else {
+        "Requirements::RequirementCheck::constraints"
+    };
+    d::specializes_from_library(db, project, x, name)
+}
+
+/// SysML 8.3.20.4 checkConstraintUsageSpecialization:
+/// `specializesFromLibrary('Constraints::constraintChecks')`.
+pub fn check_constraint_usage_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    from_library(
+        db,
+        project,
+        x,
+        M::ConstraintUsage,
+        "Constraints::constraintChecks",
+    )
+}
+
+// ---- Requirements (SysML 8.3.21) ----
+
+/// SysML 8.3.21.3 checkConcernDefinitionSpecialization:
+/// `specializesFromLibrary('Requirements::ConcernCheck')`.
+pub fn check_concern_definition_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    from_library(
+        db,
+        project,
+        x,
+        M::ConcernDefinition,
+        "Requirements::ConcernCheck",
+    )
+}
+
+/// SysML 8.3.21.4 checkConcernUsageFramedConcernSpecialization: a concern owned through a
+/// FramedConcernMembership specializes `Requirements::RequirementCheck::concerns`.
+pub fn check_concern_usage_framed_concern_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    through_from_library(
+        db,
+        project,
+        x,
+        M::ConcernUsage,
+        M::FramedConcernMembership,
+        "Requirements::RequirementCheck::concerns",
+    )
+}
+
+/// SysML 8.3.21.4 checkConcernUsageSpecialization:
+/// `specializesFromLibrary('Requirements::concernChecks')`.
+pub fn check_concern_usage_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    from_library(
+        db,
+        project,
+        x,
+        M::ConcernUsage,
+        "Requirements::concernChecks",
+    )
+}
+
+/// SysML 8.3.21.8 checkRequirementDefinitionSpecialization:
+/// `specializesFromLibrary('Requirements::RequirementCheck')`.
+pub fn check_requirement_definition_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    from_library(
+        db,
+        project,
+        x,
+        M::RequirementDefinition,
+        "Requirements::RequirementCheck",
+    )
+}
+
+/// SysML 8.3.21.9 checkRequirementUsageObjectiveRedefinition: an objective (owned through an
+/// ObjectiveMembership) redefines the `objectiveRequirement` of each case definition or usage
+/// that is a general of an owned specialization of its owning type.
+pub fn check_requirement_usage_objective_redefinition(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    if !is(db, project, x, M::RequirementUsage)
+        || !owned_through(db, project, x, M::ObjectiveMembership)
+    {
+        return true;
+    }
+    let Some(t) = d::owning_type(db, project, x) else {
+        return true;
+    };
+    d::owned_specialization(db, project, t)
+        .into_iter()
+        .filter_map(|r| d::target(db, project, r).first().copied())
+        .map(|s| d::feature_target(db, project, s))
+        .filter(|s| is(db, project, *s, M::CaseDefinition) || is(db, project, *s, M::CaseUsage))
+        .all(|s| {
+            d::objective_requirement(db, project, s).is_none_or(|o| d::redefines(db, project, x, o))
+        })
+}
+
+/// SysML 8.3.21.9 checkRequirementUsageRequirementVerificationSpecialization: a requirement
+/// owned through a RequirementVerificationMembership specializes
+/// `VerificationCases::VerificationCase::obj::requirementVerifications`.
+pub fn check_requirement_usage_requirement_verification_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    through_from_library(
+        db,
+        project,
+        x,
+        M::RequirementUsage,
+        M::RequirementVerificationMembership,
+        "VerificationCases::VerificationCase::obj::requirementVerifications",
+    )
+}
+
+/// SysML 8.3.21.9 checkRequirementUsageSpecialization:
+/// `specializesFromLibrary('Requirements::requirementChecks')`.
+pub fn check_requirement_usage_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    from_library(
+        db,
+        project,
+        x,
+        M::RequirementUsage,
+        "Requirements::requirementChecks",
+    )
+}
+
+/// SysML 8.3.21.9 checkRequirementUsageSubrequirementSpecialization: `isComposite and
+/// owningType` a RequirementDefinition or RequirementUsage implies
+/// `specializesFromLibrary('Requirements::RequirementCheck::subrequirements')`.
+pub fn check_requirement_usage_subrequirement_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    composite_in(
+        db,
+        project,
+        x,
+        M::RequirementUsage,
+        &[M::RequirementDefinition, M::RequirementUsage],
+        "Requirements::RequirementCheck::subrequirements",
+    )
+}
+
+/// SysML 8.3.21.10 checkSatisfyRequirementUsageBindingConnector: exactly one owned binding
+/// connector relates the `subjectParameter` and another feature. The binding of the subject's
+/// FeatureValue, which KerML's checkFeatureValueBindingConnector makes the subject own, counts as
+/// the satisfy requirement usage's: it "effectively also meets" the constraint (8.4.17.3; ADR
+/// 0028).
+pub fn check_satisfy_requirement_usage_binding_connector(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    if !is(db, project, x, M::SatisfyRequirementUsage) {
+        return true;
+    }
+    let Some(s) = d::subject_parameter(db, project, x) else {
+        return false;
+    };
+    let mut members = d::owned_member(db, project, x);
+    members.extend(d::owned_member(db, project, s));
+    members
+        .into_iter()
+        .filter(|c| is(db, project, *c, M::BindingConnector))
+        .filter(|c| {
+            let related: Vec<Global> = d::related_feature(db, project, *c)
+                .into_iter()
+                .map(|f| d::feature_target(db, project, f))
+                .collect();
+            related.contains(&s) && related.iter().any(|r| *r != s)
+        })
+        .count()
+        == 1
+}
+
+/// SysML 8.3.21.10 checkSatisfyRequirementUsageSpecialization:
+/// `Requirements::notSatisfiedRequirementChecks` if `isNegated`, else
+/// `Requirements::satisfiedRequirementChecks`.
+pub fn check_satisfy_requirement_usage_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    negated_or_not(
+        db,
+        project,
+        x,
+        M::SatisfyRequirementUsage,
+        "Requirements::notSatisfiedRequirementChecks",
+        "Requirements::satisfiedRequirementChecks",
+    )
+}
+
+// ---- Cases (SysML 8.3.22) ----
+
+/// SysML 8.3.22.2 checkCaseDefinitionSpecialization: `specializesFromLibrary('Cases::Case')`.
+pub fn check_case_definition_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    from_library(db, project, x, M::CaseDefinition, "Cases::Case")
+}
+
+/// SysML 8.3.22.3 checkCaseUsageSpecialization: `specializesFromLibrary('Cases::cases')`.
+pub fn check_case_usage_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    from_library(db, project, x, M::CaseUsage, "Cases::cases")
+}
+
+/// SysML 8.3.22.3 checkCaseUsageSubcaseSpecialization: `isComposite and owningType` a
+/// CaseDefinition or CaseUsage implies `specializesFromLibrary('Cases::Case::subcases')`.
+pub fn check_case_usage_subcase_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    composite_in(
+        db,
+        project,
+        x,
+        M::CaseUsage,
+        &[M::CaseDefinition, M::CaseUsage],
+        "Cases::Case::subcases",
+    )
+}
+
+// ---- Analysis cases (SysML 8.3.23) ----
+
+/// SysML 8.3.23.2 checkAnalysisCaseDefinitionSpecialization:
+/// `specializesFromLibrary('AnalysisCases::AnalysisCase')`.
+pub fn check_analysis_case_definition_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    from_library(
+        db,
+        project,
+        x,
+        M::AnalysisCaseDefinition,
+        "AnalysisCases::AnalysisCase",
+    )
+}
+
+/// SysML 8.3.23.3 checkAnalysisCaseUsageSpecialization:
+/// `specializesFromLibrary('AnalysisCases::analysisCases')`.
+pub fn check_analysis_case_usage_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    from_library(
+        db,
+        project,
+        x,
+        M::AnalysisCaseUsage,
+        "AnalysisCases::analysisCases",
+    )
+}
+
+/// SysML 8.3.23.3 checkAnalysisCaseUsageSubAnalysisCaseSpecialization: `isComposite and
+/// owningType` an AnalysisCaseDefinition or AnalysisCaseUsage implies
+/// `specializesFromLibrary('AnalysisCases::AnalysisCase::subAnalysisCases')`.
+pub fn check_analysis_case_usage_sub_analysis_case_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    composite_in(
+        db,
+        project,
+        x,
+        M::AnalysisCaseUsage,
+        &[M::AnalysisCaseDefinition, M::AnalysisCaseUsage],
+        "AnalysisCases::AnalysisCase::subAnalysisCases",
+    )
+}
+
+// ---- Verification cases (SysML 8.3.24) ----
+
+/// SysML 8.3.24.3 checkVerificationCaseSpecialization:
+/// `specializesFromLibrary('VerificationCases::VerificationCase')`.
+pub fn check_verification_case_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    from_library(
+        db,
+        project,
+        x,
+        M::VerificationCaseDefinition,
+        "VerificationCases::VerificationCase",
+    )
+}
+
+/// SysML 8.3.24.4 checkVerificationCaseUsageSpecialization:
+/// `specializesFromLibrary('VerificationCases::verificationCases')`.
+pub fn check_verification_case_usage_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    from_library(
+        db,
+        project,
+        x,
+        M::VerificationCaseUsage,
+        "VerificationCases::verificationCases",
+    )
+}
+
+/// SysML 8.3.24.4 checkVerificationCaseUsageSubVerificationCaseSpecialization: `isComposite
+/// and owningType` a VerificationCaseDefinition or VerificationCaseUsage implies
+/// `specializesFromLibrary('VerificationCases::VerificationCase::subVerificationCases')`.
+pub fn check_verification_case_usage_sub_verification_case_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    composite_in(
+        db,
+        project,
+        x,
+        M::VerificationCaseUsage,
+        &[M::VerificationCaseDefinition, M::VerificationCaseUsage],
+        "VerificationCases::VerificationCase::subVerificationCases",
+    )
+}
+
+// ---- Use cases (SysML 8.3.25) ----
+
+/// SysML 8.3.25.2 checkIncludeUseCaseSpecialization: `owningType` a UseCaseDefinition or
+/// UseCaseUsage implies `specializesFromLibrary('UseCases::UseCase::includedUseCases')` (its
+/// parentheses read so).
+pub fn check_include_use_case_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    owned_in(
+        db,
+        project,
+        x,
+        M::IncludeUseCaseUsage,
+        &[M::UseCaseDefinition, M::UseCaseUsage],
+        "UseCases::UseCase::includedUseCases",
+    )
+}
+
+/// SysML 8.3.25.3 checkUseCaseDefinitionSpecialization:
+/// `specializesFromLibrary('UseCases::UseCase')`.
+pub fn check_use_case_definition_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    from_library(db, project, x, M::UseCaseDefinition, "UseCases::UseCase")
+}
+
+/// SysML 8.3.25.4 checkUseCaseUsageSpecialization: `specializesFromLibrary('UseCases::useCases')`.
+pub fn check_use_case_usage_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    from_library(db, project, x, M::UseCaseUsage, "UseCases::useCases")
+}
+
+/// SysML 8.3.25.4 checkUseCaseUsageSubUseCaseSpecialization: `isComposite and owningType` a
+/// UseCaseDefinition or UseCaseUsage implies
+/// `specializesFromLibrary('UseCases::UseCase::subUseCases')`.
+pub fn check_use_case_usage_sub_use_case_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    composite_in(
+        db,
+        project,
+        x,
+        M::UseCaseUsage,
+        &[M::UseCaseDefinition, M::UseCaseUsage],
+        "UseCases::UseCase::subUseCases",
+    )
+}
+
+// ---- Views and viewpoints (SysML 8.3.26) ----
+
+/// SysML 8.3.26.5 checkRenderingDefinitionSpecialization:
+/// `specializesFromLibrary('Views::Rendering')`.
+pub fn check_rendering_definition_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    from_library(db, project, x, M::RenderingDefinition, "Views::Rendering")
+}
+
+/// SysML 8.3.26.6 checkRenderingUsageRedefinition: a rendering owned through a
+/// ViewRenderingMembership `redefinesFromLibrary('Views::View::viewRendering')`.
+pub fn check_rendering_usage_redefinition(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    !is(db, project, x, M::RenderingUsage)
+        || !owned_through(db, project, x, M::ViewRenderingMembership)
+        || d::redefines_from_library(db, project, x, "Views::View::viewRendering")
+}
+
+/// SysML 8.3.26.6 checkRenderingUsageSpecialization: `specializesFromLibrary('Views::renderings')`.
+pub fn check_rendering_usage_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    from_library(db, project, x, M::RenderingUsage, "Views::renderings")
+}
+
+/// SysML 8.3.26.6 checkRenderingUsageSubrenderingSpecialization: `owningType` a
+/// RenderingDefinition or RenderingUsage implies
+/// `specializesFromLibrary('Views::Rendering::subrenderings')`.
+pub fn check_rendering_usage_subrendering_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    owned_in(
+        db,
+        project,
+        x,
+        M::RenderingUsage,
+        &[M::RenderingDefinition, M::RenderingUsage],
+        "Views::Rendering::subrenderings",
+    )
+}
+
+/// SysML 8.3.26.7 checkViewDefinitionSpecialization: `specializesFromLibrary('Views::View')`.
+pub fn check_view_definition_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    from_library(db, project, x, M::ViewDefinition, "Views::View")
+}
+
+/// SysML 8.3.26.11 checkViewUsageSpecialization: `specializesFromLibrary('Views::views')`.
+pub fn check_view_usage_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    from_library(db, project, x, M::ViewUsage, "Views::views")
+}
+
+/// SysML 8.3.26.11 checkViewUsageSubviewSpecialization: `owningType` a ViewDefinition or
+/// ViewUsage implies `specializesFromLibrary('Views::View::subviews')`.
+pub fn check_view_usage_subview_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    owned_in(
+        db,
+        project,
+        x,
+        M::ViewUsage,
+        &[M::ViewDefinition, M::ViewUsage],
+        "Views::View::subviews",
+    )
+}
+
+/// SysML 8.3.26.8 checkViewpointDefinitionSpecialization: `specializesFromLibrary(
+/// 'Views::Viewpoint')`, which the library declares as `Views::ViewpointCheck`, as 8.4.22.3 names
+/// it (ADR 0028).
+pub fn check_viewpoint_definition_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    from_library(
+        db,
+        project,
+        x,
+        M::ViewpointDefinition,
+        "Views::ViewpointCheck",
+    )
+}
+
+/// SysML 8.3.26.9 checkViewpointUsageSpecialization: `specializesFromLibrary(
+/// 'Views::viewpoints')`, which the library declares as `Views::viewpointChecks`, as 8.4.22.4
+/// names it (ADR 0028).
+pub fn check_viewpoint_usage_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    from_library(db, project, x, M::ViewpointUsage, "Views::viewpointChecks")
+}
+
+/// SysML 8.3.26.9 checkViewpointUsageViewpointSatisfactionSpecialization: `isComposite and
+/// owningType` a ViewDefinition or ViewUsage implies
+/// `specializesFromLibrary('Views::View::viewpointSatisfactions')`.
+pub fn check_viewpoint_usage_viewpoint_satisfaction_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    composite_in(
+        db,
+        project,
+        x,
+        M::ViewpointUsage,
+        &[M::ViewDefinition, M::ViewUsage],
+        "Views::View::viewpointSatisfactions",
+    )
+}
+
+// ---- Metadata (SysML 8.3.27) ----
+
+/// SysML 8.3.27.2 checkMetadataDefinitionSpecialization:
+/// `specializesFromLibrary('Metadata::MetadataItem')`.
+pub fn check_metadata_definition_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    from_library(
+        db,
+        project,
+        x,
+        M::MetadataDefinition,
+        "Metadata::MetadataItem",
+    )
+}
+
+/// SysML 8.3.27.3 checkMetadataUsageSpecialization:
+/// `specializesFromLibrary('Metadata::metadataItems')`.
+pub fn check_metadata_usage_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    from_library(db, project, x, M::MetadataUsage, "Metadata::metadataItems")
 }

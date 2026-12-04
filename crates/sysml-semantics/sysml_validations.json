@@ -7,12 +7,13 @@
       "function": "validate_accept_action_usage_parameters"
     },
     "ActorMembership::validateActorMembershipOwningType": {
-      "status": "open",
-      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+      "status": "done",
+      "function": "validate_actor_membership_owning_type",
+      "negative": "step 1b.6: the grammar writes actors only in requirement and case bodies (SysML 8.2.2.21, 8.2.2.22)"
     },
     "AssertConstraintUsage::validateAssertConstraintUsageReference": {
-      "status": "open",
-      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+      "status": "done",
+      "function": "validate_assert_constraint_usage_reference"
     },
     "AssignmentActionUsage::validateAssignmentActionUsage": {
       "status": "done",
@@ -37,28 +38,28 @@
       "negative": "step 1b.6: the lowering makes every attribute usage referential (ADR 0027, decision 1)"
     },
     "CaseDefinition::validateCaseDefinitionOnlyOneObjective": {
-      "status": "open",
-      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+      "status": "done",
+      "function": "validate_case_definition_only_one_objective"
     },
     "CaseDefinition::validateCaseDefinitionOnlyOneSubject": {
-      "status": "open",
-      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+      "status": "done",
+      "function": "validate_case_definition_only_one_subject"
     },
     "CaseDefinition::validateCaseDefinitionSubjectParameterPosition": {
-      "status": "open",
-      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+      "status": "done",
+      "function": "validate_case_definition_subject_parameter_position"
     },
     "CaseUsage::validateCaseUsageOnlyOneObjective": {
-      "status": "open",
-      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+      "status": "done",
+      "function": "validate_case_usage_only_one_objective"
     },
     "CaseUsage::validateCaseUsageOnlyOneSubject": {
-      "status": "open",
-      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+      "status": "done",
+      "function": "validate_case_usage_only_one_subject"
     },
     "CaseUsage::validateCaseUsageSubjectParameterPosition": {
-      "status": "open",
-      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+      "status": "done",
+      "function": "validate_case_usage_subject_parameter_position"
     },
     "ConjugatedPortDefinition::validateConjugatedPortDefinitionConjugatedPortDefinitionIsEmpty": {
       "status": "done",
@@ -133,16 +134,19 @@
       "function": "validate_exhibit_state_usage_reference"
     },
     "Expose::validateExposeIsImportAll": {
-      "status": "open",
-      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+      "status": "done",
+      "function": "validate_expose_is_import_all",
+      "negative": "step 1b.6: the grammar makes every expose import all (SysML 8.2.2.26.2)"
     },
     "Expose::validateExposeOwningNamespace": {
-      "status": "open",
-      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+      "status": "done",
+      "function": "validate_expose_owning_namespace",
+      "negative": "step 1b.6: the grammar writes exposes only in view usage bodies (SysML 8.2.2.26.2)"
     },
     "Expose::validateExposeVisibility": {
-      "status": "open",
-      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+      "status": "done",
+      "function": "validate_expose_visibility",
+      "negative": "step 1b.6: the grammar writes no visibility on an expose, which is protected (SysML 8.2.2.26.2)"
     },
     "FlowDefinition::validateFlowDefinitionFlowEnds": {
       "status": "done",
@@ -163,8 +167,9 @@
       "function": "validate_fork_node_incoming_successions"
     },
     "FramedConcernMembership::validateFramedConcernMembershipConstraintKind": {
-      "status": "open",
-      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+      "status": "done",
+      "function": "validate_framed_concern_membership_constraint_kind",
+      "negative": "step 1b.6: the grammar gives every framed concern the kind requirement (SysML 8.2.2.21.2)"
     },
     "IfActionUsage::validateIfActionUsageParameters": {
       "status": "done",
@@ -172,8 +177,8 @@
       "negative": "step 1b.6: the grammar writes the test and the then clause of every if action (SysML 8.2.2.17.7)"
     },
     "IncludeUseCaseUsage::validateIncludeUseCaseUsageReference": {
-      "status": "open",
-      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+      "status": "done",
+      "function": "validate_include_use_case_usage_reference"
     },
     "JoinNode::validateJoinNodeOutgoingSuccessions": {
       "status": "done",
@@ -188,12 +193,14 @@
       "function": "validate_merge_node_outgoing_successions"
     },
     "ObjectiveMembership::validateObjectiveMembershipIsComposite": {
-      "status": "open",
-      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+      "status": "done",
+      "function": "validate_objective_membership_is_composite",
+      "negative": "step 1b.6: the grammar writes no `ref` before an objective (SysML 8.2.2.22)"
     },
     "ObjectiveMembership::validateObjectiveMembershipOwningType": {
-      "status": "open",
-      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+      "status": "done",
+      "function": "validate_objective_membership_owning_type",
+      "negative": "step 1b.6: the grammar writes objectives only in case bodies (SysML 8.2.2.22)"
     },
     "OccurrenceUsage::validateOccurrenceUsageIndividualDefinition": {
       "status": "done",
@@ -246,48 +253,52 @@
       "negative": "step 1b.6: the lowering makes every reference usage referential (ADR 0027, decision 1)"
     },
     "RequirementConstraintMembership::validateRequirementConstraintMembershipIsComposite": {
-      "status": "open",
-      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+      "status": "done",
+      "function": "validate_requirement_constraint_membership_is_composite",
+      "negative": "step 1b.6: the grammar writes no `ref` before an assumed or required constraint (SysML 8.2.2.21.2)"
     },
     "RequirementConstraintMembership::validateRequirementConstraintMembershipOwningType": {
-      "status": "open",
-      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+      "status": "done",
+      "function": "validate_requirement_constraint_membership_owning_type",
+      "negative": "step 1b.6: the grammar writes assumed and required constraints only in requirement bodies (SysML 8.2.2.21.2)"
     },
     "RequirementDefinition::validateRequirementDefinitionOnlyOneSubject": {
-      "status": "open",
-      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+      "status": "done",
+      "function": "validate_requirement_definition_only_one_subject"
     },
     "RequirementDefinition::validateRequirementDefinitionSubjectParameterPosition": {
-      "status": "open",
-      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+      "status": "done",
+      "function": "validate_requirement_definition_subject_parameter_position"
     },
     "RequirementUsage::validateRequirementUsageOnlyOneSubject": {
-      "status": "open",
-      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+      "status": "done",
+      "function": "validate_requirement_usage_only_one_subject"
     },
     "RequirementUsage::validateRequirementUsageSubjectParameterPosition": {
-      "status": "open",
-      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+      "status": "done",
+      "function": "validate_requirement_usage_subject_parameter_position"
     },
     "RequirementVerificationMembership::validateRequirementVerificationMembershipKind": {
-      "status": "open",
-      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+      "status": "done",
+      "function": "validate_requirement_verification_membership_kind",
+      "negative": "step 1b.6: the grammar gives every verified requirement the kind requirement (SysML 8.2.2.24)"
     },
     "RequirementVerificationMembership::validateRequirementVerificationMembershipOwningType": {
-      "status": "open",
-      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+      "status": "done",
+      "function": "validate_requirement_verification_membership_owning_type"
     },
     "SatisfyRequirementUsage::validateSatisfyRequirementUsageReference": {
-      "status": "open",
-      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+      "status": "done",
+      "function": "validate_satisfy_requirement_usage_reference"
     },
     "SendActionUsage::validateSendActionParameters": {
       "status": "done",
       "function": "validate_send_action_parameters"
     },
     "StakeholderMembership::validateStakeholderMembershipOwningType": {
-      "status": "open",
-      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+      "status": "done",
+      "function": "validate_stakeholder_membership_owning_type",
+      "negative": "step 1b.6: the grammar writes stakeholders only in requirement bodies (SysML 8.2.2.21.2)"
     },
     "StateDefinition::validateStateDefinitionParallelSubactions": {
       "status": "done",
@@ -311,8 +322,9 @@
       "function": "validate_state_usage_state_subaction_kind"
     },
     "SubjectMembership::validateSubjectMembershipOwningType": {
-      "status": "open",
-      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+      "status": "done",
+      "function": "validate_subject_membership_owning_type",
+      "negative": "step 1b.6: the grammar writes subjects only in requirement and case bodies, and the subject of a satisfy requirement usage in it (SysML 8.2.2.21, 8.2.2.22)"
     },
     "TransitionFeatureMembership::validateTransitionFeatureMembershipEffectAction": {
       "status": "done",
@@ -381,16 +393,17 @@
       "function": "validate_variant_membership_owning_namespace"
     },
     "ViewDefinition::validateViewDefinitionOnlyOneViewRendering": {
-      "status": "open",
-      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+      "status": "done",
+      "function": "validate_view_definition_only_one_view_rendering"
     },
     "ViewRenderingMembership::validateViewRenderingMembershipOwningType": {
-      "status": "open",
-      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+      "status": "done",
+      "function": "validate_view_rendering_membership_owning_type",
+      "negative": "step 1b.6: the grammar writes renderings only in view bodies (SysML 8.2.2.26.1)"
     },
     "ViewUsage::validateViewUsageOnlyOneViewRendering": {
-      "status": "open",
-      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+      "status": "done",
+      "function": "validate_view_usage_only_one_view_rendering"
     },
     "WhileLoopActionUsage::validateWhileLoopActionUsage": {
       "status": "done",

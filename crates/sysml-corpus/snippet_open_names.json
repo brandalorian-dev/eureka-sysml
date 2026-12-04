@@ -111,7 +111,7 @@
  "kerml/7.4.8.4/1": {"open": ["Assembly", "Assembly"], "diagnostics": []},
  "kerml/7.4.8.4/2": {"open": ["FuelTank", "fuelLevel", "maxFuelLevel"], "diagnostics": []},
  "kerml/7.4.8.5/1": {"open": ["isAssembled"], "diagnostics": []},
- "kerml/7.4.9.4/1": {"open": ["Anything", "Anything", "Anything", "Anything"], "diagnostics": ["validateInvocationExpressionParameterRedefinition"]},
+ "kerml/7.4.9.4/1": {"open": ["Anything", "Anything", "Anything", "Anything"], "diagnostics": []},
  "kerml/7.4.9.4/3": {"open": ["Image", "Image", "String", "image1"], "diagnostics": ["validateFeatureReferenceExpressionReferentIsFeature"]},
  "kerml/7.4.9.4/4": {"open": ["Integer", "String", "String"], "diagnostics": []},
  "kerml/7.4.9.4/5": {"open": ["Integer", "Integer", "UnaryFunction", "apply", "x", "x"], "diagnostics": ["validateFeatureReferenceExpressionReferentIsFeature", "validateFeatureReferenceExpressionReferentIsFeature", "validateInstantiationExpressionInstantiatedType"]},
