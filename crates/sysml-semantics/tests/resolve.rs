@@ -849,3 +849,26 @@ fn a_conjugated_port_typing_resolves_to_the_conjugate_of_the_port_definition() {
     "#]]
     .assert_eq(&resolutions(&db, project, file));
 }
+
+#[test]
+fn a_conjugated_port_definition_has_the_members_of_its_original() {
+    // KerML 8.3.3.1.10 `supertypes`: a conjugated type's supertype is its original type, here
+    // through a PortConjugation (SysML 8.3.12.4), a kind of Conjugation; so `q.x` names Q::x.
+    let db = Database::default();
+    let file = SourceFile::new(
+        &db,
+        FileId(0),
+        "test.sysml".to_string(),
+        Language::SysML,
+        "package P { port def Q { out item x; } part p { port q : ~Q; } ref r :> p.q.x; }"
+            .to_string(),
+    );
+    let project = Project::new(&db, vec![file]);
+    expect![[r#"
+        ConjugatedPortTyping Q -> P::Q::(ConjugatedPortDefinition)
+        FeatureChaining p -> P::p
+        FeatureChaining q -> P::p::q
+        FeatureChaining x -> P::Q::x
+    "#]]
+    .assert_eq(&resolutions(&db, project, file));
+}

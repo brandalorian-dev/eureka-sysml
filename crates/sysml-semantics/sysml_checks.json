@@ -48,14 +48,14 @@
       "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
     },
     "AllocationDefinition::checkAllocationDefinitionSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, second PR: 8.4.9\u20138.4.12, connections to flows"
+      "function": "check_allocation_definition_specialization"
     },
     "AllocationUsage::checkAllocationUsageSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, second PR: 8.4.9\u20138.4.12, connections to flows"
+      "function": "check_allocation_usage_specialization"
     },
     "AnalysisCaseDefinition::checkAnalysisCaseDefinitionSpecialization": {
       "status": "open",
@@ -153,24 +153,24 @@
       "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
     },
     "ConnectionDefinition::checkConnectionDefinitionBinarySpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, second PR: 8.4.9\u20138.4.12, connections to flows"
+      "function": "check_connection_definition_binary_specialization"
     },
     "ConnectionDefinition::checkConnectionDefinitionSpecializations": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, second PR: 8.4.9\u20138.4.12, connections to flows"
+      "function": "check_connection_definition_specializations"
     },
     "ConnectionUsage::checkConnectionUsageBinarySpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, second PR: 8.4.9\u20138.4.12, connections to flows"
+      "function": "check_connection_usage_binary_specialization"
     },
     "ConnectionUsage::checkConnectionUsageSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, second PR: 8.4.9\u20138.4.12, connections to flows"
+      "function": "check_connection_usage_specialization"
     },
     "ConstraintDefinition::checkConstraintDefinitionSpecialization": {
       "status": "open",
@@ -218,24 +218,24 @@
       "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
     },
     "FlowDefinition::checkFlowDefinitionBinarySpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, second PR: 8.4.9\u20138.4.12, connections to flows"
+      "function": "check_flow_definition_binary_specialization"
     },
     "FlowDefinition::checkFlowDefinitionSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, second PR: 8.4.9\u20138.4.12, connections to flows"
+      "function": "check_flow_definition_specialization"
     },
     "FlowUsage::checkFlowUsageFlowSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, second PR: 8.4.9\u20138.4.12, connections to flows"
+      "function": "check_flow_usage_flow_specialization"
     },
     "FlowUsage::checkFlowUsageSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, second PR: 8.4.9\u20138.4.12, connections to flows"
+      "function": "check_flow_usage_specialization"
     },
     "ForLoopActionUsage::checkForLoopActionUsageSpecialization": {
       "status": "open",
@@ -273,24 +273,24 @@
       "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
     },
     "InterfaceDefinition::checkInterfaceDefinitionBinarySpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, second PR: 8.4.9\u20138.4.12, connections to flows"
+      "function": "check_interface_definition_binary_specialization"
     },
     "InterfaceDefinition::checkInterfaceDefinitionSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, second PR: 8.4.9\u20138.4.12, connections to flows"
+      "function": "check_interface_definition_specialization"
     },
     "InterfaceUsage::checkInterfaceUsageBinarySpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, second PR: 8.4.9\u20138.4.12, connections to flows"
+      "function": "check_interface_usage_binary_specialization"
     },
     "InterfaceUsage::checkInterfaceUsageSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, second PR: 8.4.9\u20138.4.12, connections to flows"
+      "function": "check_interface_usage_specialization"
     },
     "ItemDefinition::checkItemDefinitionSpecialization": {
       "status": "done",
@@ -503,9 +503,9 @@
       "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
     },
     "SuccessionFlowUsage::checkSuccessionFlowUsageSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, second PR: 8.4.9\u20138.4.12, connections to flows"
+      "function": "check_succession_flow_usage_specialization"
     },
     "TerminateActionUsage::checkTerminateActionUsageSpecialization": {
       "status": "open",

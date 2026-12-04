@@ -70,8 +70,9 @@
       "negative": "step 1b.6: the grammar builds the port conjugation to the port definition that owns the conjugated one (SysML 8.2.2.12)"
     },
     "ConnectionDefinition::validateConnectionDefinitionIsSufficient": {
-      "status": "open",
-      "waits": "step 1b.3, second PR: 8.4.9\u20138.4.12, connections to flows"
+      "status": "done",
+      "function": "validate_connection_definition_is_sufficient",
+      "negative": "step 1b.6: a connection definition is always sufficient (its default, SysML 8.3.13.3), and no text can declare it otherwise"
     },
     "ControlNode::validateControlNodeIncomingSuccessions": {
       "status": "open",
@@ -121,8 +122,8 @@
       "negative": "step 1b.6: the lowering makes every event occurrence usage referential (ADR 0027, decision 1)"
     },
     "EventOccurrenceUsage::validateEventOccurrenceUsageReference": {
-      "status": "open",
-      "waits": "step 1b.3, second PR: 8.4.9\u20138.4.12, connections to flows"
+      "status": "done",
+      "function": "validate_event_occurrence_usage_reference"
     },
     "ExhibitStateUsage::validateExhibitStateUsageReference": {
       "status": "open",
@@ -141,8 +142,8 @@
       "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
     },
     "FlowDefinition::validateFlowDefinitionFlowEnds": {
-      "status": "open",
-      "waits": "step 1b.3, second PR: 8.4.9\u20138.4.12, connections to flows"
+      "status": "done",
+      "function": "validate_flow_definition_flow_ends"
     },
     "ForLoopActionUsage::validateForLoopActionUsageLoopVariable": {
       "status": "open",

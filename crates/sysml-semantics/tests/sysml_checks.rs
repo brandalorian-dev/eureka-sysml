@@ -469,3 +469,204 @@ fn check_port_usage_subport_specialization() {
         c::check_port_usage_subport_specialization,
     );
 }
+
+// ---- Connections (SysML 8.3.13) ----
+
+#[test]
+fn check_connection_definition_binary_specialization() {
+    // ownedEndFeature->size() = 2 implies specializesFromLibrary('Connections::BinaryConnection')
+    // (the OCL's `BinaryConnections`; ADR 0028)
+    golden(
+        "connection def C { end part a; end part b; }",
+        "C",
+        c::check_connection_definition_binary_specialization,
+        "Subclassification Connections::BinaryConnection",
+    );
+    not_applicable(
+        "connection def T { end part a; end part b; end part c; }",
+        "T",
+        c::check_connection_definition_binary_specialization,
+    );
+}
+
+#[test]
+fn check_connection_definition_specializations() {
+    // specializesFromLibrary('Connections::Connection')
+    golden(
+        "connection def C;",
+        "C",
+        c::check_connection_definition_specializations,
+        "Subclassification Connections::Connection",
+    );
+}
+
+#[test]
+fn check_connection_usage_binary_specialization() {
+    // ownedEndFeature->size() = 2 implies specializesFromLibrary('Connections::binaryConnections')
+    golden(
+        "part p; part q; connection k connect p to q;",
+        "k",
+        c::check_connection_usage_binary_specialization,
+        "Subsetting Connections::binaryConnections",
+    );
+    not_applicable(
+        "part p; part q; part r; connection k connect (p, q, r);",
+        "k",
+        c::check_connection_usage_binary_specialization,
+    );
+}
+
+#[test]
+fn check_connection_usage_specialization() {
+    // specializesFromLibrary('Connections::connections')
+    golden(
+        "connection k;",
+        "k",
+        c::check_connection_usage_specialization,
+        "Subsetting Connections::connections",
+    );
+}
+
+// ---- Interfaces (SysML 8.3.14) ----
+
+#[test]
+fn check_interface_definition_binary_specialization() {
+    // ownedEndFeature->size() = 2 implies specializesFromLibrary('Interfaces::BinaryInterface')
+    golden(
+        "port def P; interface def I { end port a : P; end port b : P; }",
+        "I",
+        c::check_interface_definition_binary_specialization,
+        "Subclassification Interfaces::BinaryInterface",
+    );
+    not_applicable(
+        "interface def I;",
+        "I",
+        c::check_interface_definition_binary_specialization,
+    );
+}
+
+#[test]
+fn check_interface_definition_specialization() {
+    // specializesFromLibrary('Interfaces::Interface')
+    golden(
+        "interface def I;",
+        "I",
+        c::check_interface_definition_specialization,
+        "Subclassification Interfaces::Interface",
+    );
+}
+
+#[test]
+fn check_interface_usage_binary_specialization() {
+    // ownedEndFeature->size() = 2 implies specializesFromLibrary('Interfaces::binaryInterfaces')
+    golden(
+        "port p; port q; interface i connect p to q;",
+        "i",
+        c::check_interface_usage_binary_specialization,
+        "Subsetting Interfaces::binaryInterfaces",
+    );
+    not_applicable(
+        "interface i;",
+        "i",
+        c::check_interface_usage_binary_specialization,
+    );
+}
+
+#[test]
+fn check_interface_usage_specialization() {
+    // specializesFromLibrary('Interfaces::interfaces')
+    golden(
+        "interface i;",
+        "i",
+        c::check_interface_usage_specialization,
+        "Subsetting Interfaces::interfaces",
+    );
+}
+
+// ---- Allocations (SysML 8.3.15) ----
+
+#[test]
+fn check_allocation_definition_specialization() {
+    // specializesFromLibrary('Allocations::Allocation')
+    golden(
+        "allocation def A;",
+        "A",
+        c::check_allocation_definition_specialization,
+        "Subclassification Allocations::Allocation",
+    );
+}
+
+#[test]
+fn check_allocation_usage_specialization() {
+    // specializesFromLibrary('Allocations::allocations')
+    golden(
+        "part p; part q; allocation a allocate p to q;",
+        "a",
+        c::check_allocation_usage_specialization,
+        "Subsetting Allocations::allocations",
+    );
+}
+
+// ---- Flows (SysML 8.3.16) ----
+
+#[test]
+fn check_flow_definition_binary_specialization() {
+    // flowEnd->size() = 2 implies specializesFromLibrary('Flows::Message')
+    golden(
+        "flow def F { end part a; end part b; }",
+        "F",
+        c::check_flow_definition_binary_specialization,
+        "Subclassification Flows::Message",
+    );
+    not_applicable(
+        "flow def M;",
+        "M",
+        c::check_flow_definition_binary_specialization,
+    );
+}
+
+#[test]
+fn check_flow_definition_specialization() {
+    // specializesFromLibrary('Flows::MessageAction')
+    golden(
+        "flow def M;",
+        "M",
+        c::check_flow_definition_specialization,
+        "Subclassification Flows::MessageAction",
+    );
+}
+
+#[test]
+fn check_flow_usage_flow_specialization() {
+    // ownedEndFeatures->notEmpty() implies specializesFromLibrary('Flows::flows'), with the owned
+    // end features read as the FlowEnds (ADR 0028): a message has none
+    golden(
+        "part a { out item x; } part b { in item y; } flow f from a.x to b.y;",
+        "f",
+        c::check_flow_usage_flow_specialization,
+        "Subsetting Flows::flows",
+    );
+    not_applicable("message m;", "m", c::check_flow_usage_flow_specialization);
+}
+
+#[test]
+fn check_flow_usage_specialization() {
+    // specializesFromLibrary('Flows::messages')
+    golden(
+        "message m;",
+        "m",
+        c::check_flow_usage_specialization,
+        "Subsetting Flows::messages",
+    );
+}
+
+#[test]
+fn check_succession_flow_usage_specialization() {
+    // specializesFromLibrary('Flows::successionFlows')
+    golden(
+        "part a { out item x; } part b { in item y; } succession flow s from a.x to b.y;",
+        "s",
+        c::check_succession_flow_usage_specialization,
+        "Subsetting Flows::successionFlows",
+    );
+}

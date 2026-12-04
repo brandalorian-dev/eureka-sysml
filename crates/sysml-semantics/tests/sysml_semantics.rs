@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The SysML semantics that no `check…` constraint of `SysML.xmi` names (step 1b.3): the default
-//! multiplicity `[1..1]` of SysML 7.6.3, `mayTimeVary` (SysML 8.3.6.4) as the `isVariable` of a
-//! usage, and the constancy of an end usage that may time vary (SysML 8.4.2.2); ADR 0028.
+//! multiplicity `[1..1]` of SysML 7.6.3 and 7.13.2, `mayTimeVary` (SysML 8.3.6.4) as the
+//! `isVariable` of a usage, and the constancy of an end usage that may time vary (SysML 8.4.2.2); ADR 0028.
 
 mod common;
 
@@ -65,6 +65,50 @@ fn other_usages_have_no_default_multiplicity() {
     // owned by a package, or as a variant (not through a FeatureMembership)
     for path in ["top", "V::v1"] {
         assert!(!has_default(&m, path), "{path}");
+    }
+}
+
+#[test]
+fn an_end_of_a_connection_or_flow_has_the_default_multiplicity() {
+    // SysML 7.13.2: "If a multiplicity is not explicitly declared for an end feature, then a
+    // default of 1..1 is implicitly declared for it (regardless of the usual conditions …)"; and
+    // so for a succession (7.13.5), a binding, and a flow definition or usage (ADR 0028)
+    let m = sysml_model_with_library(
+        "part x; part y;
+         connection def C { end part a; end part b :> x; end part c [0..1]; }
+         flow def F { end part s; end part t; }
+         part def P {
+            part p; part q;
+            connection k connect p to q;
+            bind p = q;
+            first p then q;
+            connect [0..*] p to q;
+         }",
+    );
+    // with an owned subsetting too, but not with a declared multiplicity
+    for path in ["C::a", "C::b", "F::s", "F::t"] {
+        assert!(has_default(&m, path), "{path}");
+    }
+    assert!(!has_default(&m, "C::c"));
+    let ends = |path: &str| d::owned_end_feature(&m.db, m.project, m.get(path));
+    for path in [
+        "P::k",
+        "P::BindingConnectorAsUsage#1",
+        "P::SuccessionAsUsage#1",
+    ] {
+        for e in ends(path) {
+            assert!(
+                sysml_semantics::default_multiplicity(&m.db, m.file, e.index),
+                "an end of {path}"
+            );
+        }
+    }
+    // a multiplicity written on a connector end is its cross multiplicity, owned by its cross
+    // feature (KerML 8.2.5.5.1), so the end still has the default
+    for e in ends("P::ConnectionUsage#2") {
+        assert!(sysml_semantics::default_multiplicity(
+            &m.db, m.file, e.index
+        ));
     }
 }
 
@@ -147,4 +191,57 @@ fn an_end_usage_that_may_time_vary_is_constant() {
     assert!(!v.flag(a.ix(), Attr::IsConstant));
     assert!(d::may_time_vary(&m.db, m.project, a));
     assert!(d::is_constant(&m.db, m.project, a));
+}
+
+#[test]
+fn a_connection_of_usages_that_may_time_vary_is_featured_within_them() {
+    // KerML checkConnectorTypeFeaturing: the connection and the usages it connects are featured
+    // by snapshots features, each redefining Occurrences::Occurrence::snapshots, which are
+    // compatible (KerML 8.3.3.3.4 Feature::isCompatibleWith: they redefine a common feature)
+    let m = sysml_model_with_library(
+        "item def S { item be [2]; connection k : Occurrences::MatesWith connect [1] be to [1] be; }",
+    );
+    let k = m.get("S::k");
+    let featuring = d::featuring_type(&m.db, m.project, k).clone();
+    let snapshots = d::library(&m.db, m.project, "Occurrences::Occurrence::snapshots").unwrap();
+    assert!(d::all_redefined_features(&m.db, m.project, featuring[0]).contains(&snapshots));
+    assert!(d::is_featured_within(
+        &m.db,
+        m.project,
+        m.get("S::be"),
+        Some(featuring[0])
+    ));
+    assert!(sysml_semantics::checks::check_connector_type_featuring(
+        &m.db, m.project, k
+    ));
+}
+
+#[test]
+fn a_flow_feature_has_the_direction_of_the_feature_it_redefines() {
+    // SysML 8.2.2.16, Note 1 (and KerML 8.2.5.9.2): "its direction must be set to the direction of
+    // its redefinedFeature, relative to its owning FlowEnd", so that it passes
+    // validateRedefinitionDirectionConformance; through a conjugated port the direction reverses
+    let m = sysml_model_with_library(
+        "port def P { out item x; }
+         part a { port p : P; } part b { port q : ~P; }
+         flow f from a.p.x to b.q.x;",
+    );
+    let f = m.get("f");
+    let ends = d::owned_end_feature(&m.db, m.project, f);
+    let feature = |i: usize| d::owned_feature(&m.db, m.project, ends[i])[0];
+    assert_eq!(
+        d::feature_direction(&m.db, m.project, feature(0)),
+        Some(d::Direction::Out)
+    );
+    assert_eq!(
+        d::feature_direction(&m.db, m.project, feature(1)),
+        Some(d::Direction::In)
+    );
+    let violations = sysml_semantics::validate::violations(&m.db, m.project, m.file);
+    assert!(
+        !violations
+            .iter()
+            .any(|v| v.constraint == "validateRedefinitionDirectionConformance"),
+        "{violations:?}"
+    );
 }

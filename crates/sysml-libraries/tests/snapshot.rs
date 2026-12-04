@@ -283,6 +283,49 @@ fn a_snapshot_whose_overlay_does_not_fit_its_fragment_is_not_loaded() {
 }
 
 /// What every name of `files` resolves to, as (file position, index), in `project`.
+#[test]
+fn an_end_crossing_a_library_feature_chain_is_checked_as_from_text() {
+    // The target of `crosses separateSpace.justOutsideOfOccurrences` (Occurrences::JustOutsideOf)
+    // is an owned feature chain, not a name: resolved from the structure, as from text, so the
+    // owned cross feature of an end that redefines it subsets justOutsideOfOccurrences (KerML
+    // checkFeatureOwnedCrossFeatureRedefinitionSpecialization)
+    let text = "connection def T :> Occurrences::JustOutsideOf {
+            end touchesToo [0..*] ref a :>> separateSpaceToo;
+            end touches [0..*] ref b :>> separateSpace;
+        }";
+    let violations = |db: &mut Database, libraries: Vec<SourceFile>| {
+        let user = SourceFile::new(
+            &*db,
+            FileId(100),
+            "user.sysml".into(),
+            Language::SysML,
+            text.into(),
+        );
+        let mut files = libraries.clone();
+        files.push(user);
+        let project = Project::new(&*db, files);
+        let mut found: Vec<String> = sysml_semantics::checks::violations(&*db, project, user)
+            .iter()
+            .map(|v| v.constraint)
+            .chain(
+                sysml_semantics::validate::violations(&*db, project, user)
+                    .iter()
+                    .map(|v| v.constraint),
+            )
+            .map(str::to_owned)
+            .collect();
+        found.sort();
+        found
+    };
+    let mut text_db = Database::default();
+    let (_, text_files) = from_text(&text_db);
+    let mut db = Database::default();
+    let libraries = sysml_libraries::load_builtin(&mut db, FileId(0));
+    let ours = violations(&mut db, libraries.files);
+    assert_eq!(ours, violations(&mut text_db, text_files));
+    assert!(!ours.iter().any(|c| c.contains("CrossFeature")), "{ours:?}");
+}
+
 fn resolutions(db: &Database, project: Project, files: &[SourceFile]) -> Vec<Option<(usize, u32)>> {
     files
         .iter()

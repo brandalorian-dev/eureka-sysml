@@ -120,6 +120,43 @@ fn sysml_usage_generals(
             }
         }
     }
+    // SysML 8.3.16.4 checkSuccessionFlowUsageSpecialization, 8.3.16.3
+    // checkFlowUsageFlowSpecialization (`ownedEndFeatures` read as the FlowEnds, as for KerML's
+    // flows; ADR 0028), checkFlowUsageSpecialization
+    if m.specializes(M::SuccessionFlowUsage) {
+        push(subset, lib("Flows::successionFlows"));
+    }
+    if m.specializes(M::FlowUsage) {
+        if owned_features(g, x).any(|f| g.metaclass(f) == M::FlowEnd) {
+            push(subset, lib("Flows::flows"));
+        }
+        push(subset, lib("Flows::messages"));
+    }
+    // SysML 8.3.15.3 checkAllocationUsageSpecialization, 8.3.14.3
+    // checkInterfaceUsageBinarySpecialization, checkInterfaceUsageSpecialization, 8.3.13.4
+    // checkConnectionUsageBinarySpecialization, checkConnectionUsageSpecialization: binary is
+    // `ownedEndFeature->size() = 2`.
+    let owned_binary = || {
+        owned_features(g, x)
+            .filter(|f| g.flag(*f, Attr::IsEnd))
+            .count()
+            == 2
+    };
+    if m.specializes(M::AllocationUsage) {
+        push(subset, lib("Allocations::allocations"));
+    }
+    if m.specializes(M::InterfaceUsage) {
+        if owned_binary() {
+            push(subset, lib("Interfaces::binaryInterfaces"));
+        }
+        push(subset, lib("Interfaces::interfaces"));
+    }
+    if m.specializes(M::ConnectionUsage) {
+        if owned_binary() {
+            push(subset, lib("Connections::binaryConnections"));
+        }
+        push(subset, lib("Connections::connections"));
+    }
     // SysML 8.3.12.6 checkPortUsageSubportSpecialization, checkPortUsageOwnedPortSpecialization,
     // checkPortUsageSpecialization
     if m.specializes(M::PortUsage) {
@@ -783,6 +820,40 @@ pub fn implied_generals(
         // 8.3.10.2 checkItemDefinitionSpecialization
         if m.specializes(M::OccurrenceDefinition) && g.flag(x, Attr::IsIndividual) {
             push(sub, lib("Occurrences::Life"));
+        }
+        // SysML 8.3.16.2 checkFlowDefinitionBinarySpecialization (`flowEnd`, which redefines
+        // `associationEnd`: the end features, owned or inherited), checkFlowDefinitionSpecialization
+        if m.specializes(M::FlowDefinition) {
+            if binary() {
+                push(sub, lib("Flows::Message"));
+            }
+            push(sub, lib("Flows::MessageAction"));
+        }
+        // SysML 8.3.15.2 checkAllocationDefinitionSpecialization, 8.3.14.2
+        // checkInterfaceDefinitionBinarySpecialization, checkInterfaceDefinitionSpecialization,
+        // 8.3.13.3 checkConnectionDefinitionBinarySpecialization (`Connections::BinaryConnection`,
+        // which the OCL names `BinaryConnections`; ADR 0028), checkConnectionDefinitionSpecializations:
+        // binary is `ownedEndFeature->size() = 2`.
+        let owned_binary = || {
+            owned_features(g, x)
+                .filter(|f| g.flag(*f, Attr::IsEnd))
+                .count()
+                == 2
+        };
+        if m.specializes(M::AllocationDefinition) {
+            push(sub, lib("Allocations::Allocation"));
+        }
+        if m.specializes(M::InterfaceDefinition) {
+            if owned_binary() {
+                push(sub, lib("Interfaces::BinaryInterface"));
+            }
+            push(sub, lib("Interfaces::Interface"));
+        }
+        if m.specializes(M::ConnectionDefinition) {
+            if owned_binary() {
+                push(sub, lib("Connections::BinaryConnection"));
+            }
+            push(sub, lib("Connections::Connection"));
         }
         if m.specializes(M::PortDefinition) {
             push(sub, lib("Ports::Port"));
@@ -1617,6 +1688,10 @@ pub fn implied_featurings(
 /// usage; … owned by a definition or another usage (not a package); … does not have any explicit
 /// owned subsettings or owned redefinitions", and it declares no multiplicity. Owned means through
 /// a FeatureMembership, so a variant has none (ADR 0028).
+///
+/// An end usage of a connection definition or usage has the default "regardless of the usual
+/// conditions" (SysML 7.13.2), and so has one of a succession ("as for regular connection usages",
+/// 7.13.5), a binding, or a flow definition or usage, as the pilot gives them (ADR 0028).
 pub fn default_multiplicity(db: &dyn salsa::Database, file: SourceFile, x: u32) -> bool {
     if !crate::resolve::in_fragment(db, file, x) {
         return false;
@@ -1625,20 +1700,35 @@ pub fn default_multiplicity(db: &dyn salsa::Database, file: SourceFile, x: u32) 
     let g = l.graph();
     let e = ix(x);
     let m = g.metaclass(e);
+    if !m.specializes(M::Usage) {
+        return false;
+    }
+    let Some(owner) = owning_type(g, e).map(|t| g.metaclass(t)) else {
+        return false;
+    };
+    let owns = |which: &dyn Fn(M) -> bool| {
+        g.owned_relationships(e).iter().any(|r| {
+            let rm = g.metaclass(*r);
+            which(rm)
+                || (rm.specializes(M::OwningMembership)
+                    && g.owned_related_elements(*r)
+                        .iter()
+                        .any(|c| g.metaclass(*c).specializes(M::Multiplicity)))
+        })
+    };
+    let connecting = [
+        M::ConnectionDefinition,
+        M::FlowDefinition,
+        M::ConnectorAsUsage,
+    ];
+    if g.flag(e, Attr::IsEnd) && connecting.iter().any(|k| owner.specializes(*k)) {
+        return !owns(&|_| false);
+    }
     let kind = m.specializes(M::AttributeUsage)
         || (m.specializes(M::ItemUsage) && !m.specializes(M::ConnectionUsage))
         || m.specializes(M::PortUsage);
-    kind && owning_type(g, e).is_some_and(|t| {
-        let o = g.metaclass(t);
-        o.specializes(M::Definition) || o.specializes(M::Usage)
-    }) && !g.owned_relationships(e).iter().any(|r| {
-        let rm = g.metaclass(*r);
-        rm.specializes(M::Subsetting)
-            || (rm.specializes(M::OwningMembership)
-                && g.owned_related_elements(*r)
-                    .iter()
-                    .any(|c| g.metaclass(*c).specializes(M::Multiplicity)))
-    })
+    kind && (owner.specializes(M::Definition) || owner.specializes(M::Usage))
+        && !owns(&|rm| rm.specializes(M::Subsetting))
 }
 
 /// SysML 8.3.6.4 deriveUsageMayTimeVary: `owningType <> null and

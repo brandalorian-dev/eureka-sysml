@@ -6,8 +6,8 @@
 use sysml_model::{Attr, Metaclass as M, Value};
 
 use super::{
-    metaclass, owned_conjugator, owned_feature, owned_member, owned_reference_subsetting,
-    owning_membership, owning_namespace, r#type, target,
+    end_feature, metaclass, owned_conjugator, owned_feature, owned_member,
+    owned_reference_subsetting, owning_membership, owning_namespace, r#type, target,
 };
 use crate::materialize::view;
 use crate::resolve::{Global, Project};
@@ -191,4 +191,14 @@ pub fn conjugation_original_port_definition(
     r: Global,
 ) -> Option<Global> {
     target(db, project, r).first().copied()
+}
+
+/// SysML 8.3.16.2 `FlowDefinition::flowEnd`, which redefines `associationEnd` (KerML 8.3.4.4.2,
+/// itself `endFeature`): the end features, owned or inherited, that are Usages. `SysML.xmi` gives
+/// no rule.
+pub fn flow_definition_end(db: &dyn salsa::Database, project: Project, f: Global) -> Vec<Global> {
+    end_feature(db, project, f)
+        .into_iter()
+        .filter(|e| is(db, project, *e, M::Usage))
+        .collect()
 }

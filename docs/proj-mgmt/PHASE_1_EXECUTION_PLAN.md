@@ -1,6 +1,6 @@
 # Eureka SysML: Phase 1 execution plan
 
-Status: Draft v1.33 · 2026-12-03 · Covers PROJECT_PLAN v0.7 §6, Phases 1a and 1b (Release 0.1 "Language")
+Status: Draft v1.34 · 2026-12-03 · Covers PROJECT_PLAN v0.7 §6, Phases 1a and 1b (Release 0.1 "Language")
 
 This plan breaks Phase 1 into ordered steps, each small enough for one or a few pull requests. PROJECT_PLAN.md remains the source of truth for scope, architecture and budgets. Where this plan finds something the project plan does not settle, it is listed under [decisions](#24-decisions-and-their-recommended-defaults), and settled by the [decision methodology](#25-decision-methodology): each recommended default is evaluated during the step that first depends on it.
 
@@ -39,6 +39,7 @@ Change history:
 - v1.31: step 1b.2's third PR, 8.2.2.17–8.2.2.18: actions (the parameters of accept, send, assignment, terminate, if and loop nodes; target and guarded successions) and states (entry transitions, transition usages), each production tested against a snapshot (`tests/lower_sysml_actions.rs`). `Actions.sysml` now lowers to the pilot's abstract syntax, so 57 of the 58 SysML library files do. Every transition usage has its transitionLinkSource parameter (ADR 0027).
 - v1.32: step 1b.2 done: the fourth PR adds 8.2.2.19–8.2.2.26 (calculations, constraints, requirements and concerns, cases, views, viewpoints and renderings; `tests/lower_sysml_requirements.rs`), with the subject of a satisfy and `isNegated`. All 58 SysML library files lower to the pilot's abstract syntax, element by element, and the per-metaclass element counts of the SysML libraries and SimpleVehicleModel are reviewed snapshots (`tests/lower_sysml_counts.rs`).
 - v1.33: step 1b.3 in progress, in four PRs by clause group as the owner chose: 8.4.2–8.4.8, 8.4.9–8.4.12, 8.4.13–8.4.14 and 8.4.15–8.4.23. The first adds the SysML constraints to the generated metamodel and their inventories, and the 23 checks and 25 validations of definitions and usages, attributes, enumerations, occurrences, items, parts and ports, with the default multiplicity of SysML 7.6.3 and `mayTimeVary`. ADR 0028 records the readings.
+- v1.34: step 1b.3's second PR, 8.4.9–8.4.12: the 15 checks and 2 validations of connections, interfaces, allocations and flows, with `validateEventOccurrenceUsageReference`, the default multiplicity of ends (SysML 7.13.2) and the direction of flow features (8.2.2.16, Note 1). It fixes the members of a conjugated port definition and the feature-chain ends of the library snapshot. Of the SysML libraries, only Actions, StateSpaceRepresentation and TradeStudies have diagnostics; 4 of the valid KerML snippets' recorded diagnostics are gone (114).
 
 ## 1. Executive summary
 
@@ -386,7 +387,7 @@ Each step below gives its goal, the spec clauses, what it delivers, the tests to
 #### 1a.12 Phase 1a close-out and recalibration
 - **Status:** done 2026-11-29 (evidence in `docs/proj-mgmt/evidence/1a.12-phase-1a-close-out.md`).
   - **The exit criteria** (§5.1) hold. Deferred with the owner's approval: the 2 `check…` constraints without OCL, and 38 negative validation tests, to step 1b.6. The 10-library `library-load` figure comes with the SysML libraries in 1b.4 and 1b.9.
-  - **X1.2**, as the owner chose: of the 191 valid KerML snippets, 43 resolve with zero diagnostics. The other 148 name what the specification declares elsewhere, and give exactly what `crates/sysml-corpus/snippet_open_names.json` records: every occurrence of a name left open, 507 in all, and every diagnostic, 118 (`crates/sysml-libraries/tests/snippets.rs`, ADR 0016).
+  - **X1.2**, as the owner chose: of the 191 valid KerML snippets, 43 resolve with zero diagnostics. The other 148 name what the specification declares elsewhere, and give exactly what `crates/sysml-corpus/snippet_open_names.json` records: every occurrence of a name left open, 507 in all, and every diagnostic, 114 (118 until step 1b.3 gave flow features their direction; `crates/sysml-libraries/tests/snippets.rs`, ADR 0016).
   - **Throughput:** 26 PRs in 10 calendar days; 166 constraints within 3 days; at least 141 review findings fixed in 25 review rounds, about 7 per PR.
   - **Recalibration**, as the owner chose: Phase 1b at the measured rate (an estimated week is 0.7–1.0 calendar days), Phases 2–10 at a damped factor of 3. PROJECT_PLAN §6 v0.9 and §3.3 here are updated.
 - **Work:**
@@ -438,7 +439,7 @@ Each step below gives its goal, the spec clauses, what it delivers, the tests to
 #### 1b.3 SysML semantics and validation
 - **Status:** in progress, in four PRs by clause group, as the owner chose on 2026-12-03:
   - **First PR:** 8.4.2–8.4.8: definitions and usages, attributes, enumerations, occurrences, items, parts and ports. `sysml-model` generates `SYSML_CONSTRAINTS` from `SysML.xmi`; `sysml_checks.json` and `sysml_validations.json` are the inventories, with the later parts' constraints open. The 23 checks and 25 validations of these clauses are done (`tests/sysml_checks.rs`, `tests/sysml_validate.rs`), with their implied specializations, the default multiplicity `[1..1]` (SysML 7.6.3), and `mayTimeVary` as a usage's `isVariable` (`tests/sysml_semantics.rs`). ADR 0028 records the readings.
-  - **Second PR:** 8.4.9–8.4.12, connections, interfaces, allocations and flows (15 checks, 2 validations).
+  - **Second PR:** 8.4.9–8.4.12, connections, interfaces, allocations and flows. Their 15 checks and 2 validations are done, with `validateEventOccurrenceUsageReference` from the first part's clauses, which needs a message to specialize `Flows::messages`; so are the default multiplicity of ends (SysML 7.13.2) and the direction of flow features (8.2.2.16, Note 1; `tests/sysml_semantics.rs`). Fixed on the way: a conjugated port definition has the members of its original, and a snapshot library file resolves an owned feature chain end, such as the target of a `crosses`, as its text does. ShapeItems and Items now have no diagnostics.
   - **Third PR:** 8.4.13–8.4.14, actions and states (47 checks, 35 validations).
   - **Fourth PR:** 8.4.15–8.4.23, calculations to metadata (43 checks, 29 validations), and the criterion that the Systems Library and the six domain libraries resolve with zero diagnostics.
 - **Goal:** the SysML implicit specializations and the other implied relationships, and SysML validation.
