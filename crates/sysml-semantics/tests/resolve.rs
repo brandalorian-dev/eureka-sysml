@@ -872,3 +872,28 @@ fn a_conjugated_port_definition_has_the_members_of_its_original() {
     "#]]
     .assert_eq(&resolutions(&db, project, file));
 }
+
+#[test]
+fn a_conjugated_port_definition_is_that_of_the_port_definition_it_is_owned_by() {
+    // SysML 8.2.2.12, Note 1: the PortConjugation's ends are elements, the ConjugatedPortDefinition
+    // and the PortDefinition that owns it, so an inner `Q` that shadows the outer one is the
+    // original of its own conjugate, whatever namespace a name would be resolved in
+    let db = Database::default();
+    let file = SourceFile::new(
+        &db,
+        FileId(0),
+        "test.sysml".to_string(),
+        Language::SysML,
+        "package P { port def Q { out item x; }
+            part p { port def Q { out item y; } port q : ~Q; } ref r :> p.q.y; }"
+            .to_string(),
+    );
+    let project = Project::new(&db, vec![file]);
+    expect![[r#"
+        ConjugatedPortTyping Q -> P::p::Q::(ConjugatedPortDefinition)
+        FeatureChaining p -> P::p
+        FeatureChaining q -> P::p::q
+        FeatureChaining y -> P::p::Q::y
+    "#]]
+    .assert_eq(&resolutions(&db, project, file));
+}

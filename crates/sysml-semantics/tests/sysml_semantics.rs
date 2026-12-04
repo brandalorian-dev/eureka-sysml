@@ -77,6 +77,7 @@ fn an_end_of_a_connection_or_flow_has_the_default_multiplicity() {
         "part x; part y;
          connection def C { end part a; end part b :> x; end part c [0..1]; }
          flow def F { end part s; end part t; }
+         flow def M :> Flows::Message { end occurrence u :>> source; }
          part def P {
             part p; part q;
             connection k connect p to q;
@@ -85,8 +86,9 @@ fn an_end_of_a_connection_or_flow_has_the_default_multiplicity() {
             connect [0..*] p to q;
          }",
     );
-    // with an owned subsetting too, but not with a declared multiplicity
-    for path in ["C::a", "C::b", "F::s", "F::t"] {
+    // with an owned subsetting or redefinition too, as the pilot gives `Flows::Message::source`
+    // (`:>> Transfer::source`) its empty multiplicity, but not with a declared multiplicity
+    for path in ["C::a", "C::b", "F::s", "F::t", "M::u"] {
         assert!(has_default(&m, path), "{path}");
     }
     assert!(!has_default(&m, "C::c"));
@@ -96,6 +98,7 @@ fn an_end_of_a_connection_or_flow_has_the_default_multiplicity() {
         "P::BindingConnectorAsUsage#1",
         "P::SuccessionAsUsage#1",
     ] {
+        assert_eq!(ends(path).len(), 2, "{path}");
         for e in ends(path) {
             assert!(
                 sysml_semantics::default_multiplicity(&m.db, m.file, e.index),
@@ -105,6 +108,7 @@ fn an_end_of_a_connection_or_flow_has_the_default_multiplicity() {
     }
     // a multiplicity written on a connector end is its cross multiplicity, owned by its cross
     // feature (KerML 8.2.5.5.1), so the end still has the default
+    assert_eq!(ends("P::ConnectionUsage#2").len(), 2);
     for e in ends("P::ConnectionUsage#2") {
         assert!(sysml_semantics::default_multiplicity(
             &m.db, m.file, e.index

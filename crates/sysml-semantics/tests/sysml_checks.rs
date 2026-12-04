@@ -623,6 +623,25 @@ fn check_flow_definition_binary_specialization() {
         "M",
         c::check_flow_definition_binary_specialization,
     );
+    // the ends may be inherited, from each general: one from F1 and one from F2
+    let both = "flow def F1 { end part a; } flow def F2 { end part b; }";
+    golden(
+        &format!("{both} flow def G :> F1, F2;"),
+        "G",
+        c::check_flow_definition_binary_specialization,
+        "Subclassification Flows::Message",
+    );
+    // an owned end redefines the inherited one at its position, so G2 has one end, not two
+    let m = sysml_model_with_library(&format!("{both} flow def G2 :> F1 {{ end part c; }}"));
+    let g2 = m.get("G2");
+    assert!(!implied(&m, g2)
+        .iter()
+        .any(|s| s == "Subclassification Flows::Message"));
+    assert!(holds(
+        &m,
+        c::check_flow_definition_binary_specialization,
+        g2
+    ));
 }
 
 #[test]
