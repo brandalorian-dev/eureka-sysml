@@ -559,6 +559,13 @@ fn validate_decision_node_outgoing_successions() {
         "A::d",
         c,
     );
+    // the guarded notation (8.2.2.17.8) writes no multiplicity; its transitions are exempt (ADR
+    // 0028)
+    satisfies(
+        "action def A { action a1; action a2; decide d; if true then a1; else a2; }",
+        "A::d",
+        c,
+    );
     violates(
         "action def A { action a1; decide d; first d then a1; }",
         "A::d",
@@ -634,6 +641,11 @@ fn validate_merge_node_incoming_successions() {
     let c = "validateMergeNodeIncomingSuccessions";
     satisfies(
         "action def A { action a1; action a2; first [0..1] a1 then m; first [0..1] a2 then m; merge m; }",
+        "A::m",
+        c,
+    );
+    satisfies(
+        "action def A { action a1; action a2; first [0..1] a1 then m; if true then m; merge m; }",
         "A::m",
         c,
     );

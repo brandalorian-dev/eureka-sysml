@@ -94,6 +94,7 @@ pub fn library_inherited(
                     None => {
                         crate::resolve::inherited_memberships(db, project, ns.file, ns.index, false)
                             .iter()
+                            .filter(|e| !e.hidden)
                             .find(|e| e.named(s))?
                             .clone()
                     }
@@ -271,8 +272,6 @@ fn sysml_usage_generals(
     }
 }
 
-/// Every direct or indirect general type of a type (KerML 8.3.3.1.10 `allSupertypes`, without
-/// the type itself unless specializations are circular): a fixpoint from the empty set.
 /// The specializations of the action usage `x` that the specialization constraints of SysML
 /// 8.3.17 and 8.3.18 require (SysML 8.4.1 Table 32), most specific first.
 fn action_usage_generals(
@@ -427,6 +426,8 @@ fn action_usage_generals(
     push(subset, lib("Actions::actions"));
 }
 
+/// Every direct or indirect general type of a type (KerML 8.3.3.1.10 `allSupertypes`, without
+/// the type itself unless specializations are circular): a fixpoint from the empty set.
 #[salsa::tracked(returns(ref), cycle_initial = no_globals, cycle_fn = settle_globals)]
 pub fn supertypes(
     db: &dyn salsa::Database,
@@ -992,10 +993,11 @@ pub(crate) fn instantiated_type(
     if g.metaclass(x.ix())
         .specializes(M::TriggerInvocationExpression)
     {
-        return match membership_kind(g, x.ix()) {
+        return match enumeration(g, x.ix(), Attr::Kind) {
             Some("when") => *library(db, project, "Triggers::TriggerWhen"),
             Some("at") => *library(db, project, "Triggers::TriggerAt"),
-            _ => *library(db, project, "Triggers::TriggerAfter"),
+            Some("after") => *library(db, project, "Triggers::TriggerAfter"),
+            _ => None,
         };
     }
     // The member element, written or, for an owned feature chain such as
@@ -2203,7 +2205,12 @@ fn in_fragment_global(db: &dyn salsa::Database, x: Global) -> bool {
 
 /// The `kind` of a StateSubactionMembership or TransitionFeatureMembership, stored.
 fn membership_kind(g: &Graph, r: ElementIx) -> Option<&'static str> {
-    match g.values(r, Attr::Kind).next() {
+    enumeration(g, r, Attr::Kind)
+}
+
+/// The value of the enumeration attribute `a` of `x`, if it has one.
+fn enumeration(g: &Graph, x: ElementIx, a: Attr) -> Option<&'static str> {
+    match g.values(x, a).next() {
         Some(sysml_model::Value::Enumeration(k)) => Some(k),
         _ => None,
     }
@@ -2300,7 +2307,9 @@ fn membership_member(
 }
 
 /// SysML 8.3.18.9 `TransitionUsage::sourceFeature()`: the first member owned through a Membership
-/// that is not a FeatureMembership that is a Feature whose featureTarget is an ActionUsage.
+/// that is not a FeatureMembership that is a Feature whose featureTarget is an ActionUsage. Only
+/// the membership of the written source is a candidate, not an alias in the transition's body
+/// (`crate::resolve::transition_source_membership`, ADR 0028).
 pub(crate) fn transition_source_feature(
     db: &dyn salsa::Database,
     project: Project,
@@ -2310,18 +2319,11 @@ pub(crate) fn transition_source_feature(
         return None;
     }
     let l = structure(db, t.file);
-    let g = l.graph();
-    g.owned_relationships(t.ix())
-        .iter()
-        .filter(|r| {
-            let m = g.metaclass(**r);
-            m.specializes(M::Membership) && !m.specializes(M::FeatureMembership)
-        })
-        .filter_map(|r| membership_member(db, project, t.file, *r))
-        .find(|f| {
-            metaclass(db, *f).specializes(M::Feature)
-                && metaclass(db, chain_target(db, project, *f)).specializes(M::ActionUsage)
-        })
+    let r = crate::resolve::transition_source_membership(l.graph(), t.ix())?;
+    membership_member(db, project, t.file, r).filter(|f| {
+        metaclass(db, *f).specializes(M::Feature)
+            && metaclass(db, chain_target(db, project, *f)).specializes(M::ActionUsage)
+    })
 }
 
 /// SysML 8.3.18.9 deriveTransitionUsageSource: `sourceFeature().featureTarget`. A transition that
@@ -2337,11 +2339,12 @@ pub(crate) fn transition_source(
     if !in_fragment_global(db, t) || !metaclass(db, t).specializes(M::TransitionUsage) {
         return None;
     }
-    if let Some(f) = transition_source_feature(db, project, t) {
-        return Some(chain_target(db, project, f));
-    }
     let l = structure(db, t.file);
     let g = l.graph();
+    // A written source, even one that does not resolve to an action: no lexical fallback then.
+    if crate::resolve::transition_source_membership(g, t.ix()).is_some() {
+        return transition_source_feature(db, project, t).map(|f| chain_target(db, project, f));
+    }
     let in_state = owning_type(g, t.ix()).is_some_and(|o| {
         let m = g.metaclass(o);
         m.specializes(M::StateDefinition) || m.specializes(M::StateUsage)
