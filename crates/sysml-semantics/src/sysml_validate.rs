@@ -195,6 +195,218 @@ pub const VALIDATIONS: &[(M, &str, &str, Validation)] = &[
         "SysML 8.3.16.2",
         validate_flow_definition_flow_ends,
     ),
+    // ---- Actions (SysML 8.3.17) ----
+    (
+        M::AcceptActionUsage,
+        "validateAcceptActionUsageParameters",
+        "SysML 8.3.17.2",
+        validate_accept_action_usage_parameters,
+    ),
+    (
+        M::AssignmentActionUsage,
+        "validateAssignmentActionUsage",
+        "SysML 8.3.17.5",
+        validate_assignment_action_usage,
+    ),
+    (
+        M::AssignmentActionUsage,
+        "validateAssignmentActionUsageReferent",
+        "SysML 8.3.17.5",
+        validate_assignment_action_usage_referent,
+    ),
+    (
+        M::ControlNode,
+        "validateControlNodeIncomingSuccessions",
+        "SysML 8.3.17.6",
+        validate_control_node_incoming_successions,
+    ),
+    (
+        M::ControlNode,
+        "validateControlNodeIsComposite",
+        "SysML 8.3.17.6",
+        validate_control_node_is_composite,
+    ),
+    (
+        M::ControlNode,
+        "validateControlNodeOutgoingSuccessions",
+        "SysML 8.3.17.6",
+        validate_control_node_outgoing_successions,
+    ),
+    (
+        M::ControlNode,
+        "validateControlNodeOwningType",
+        "SysML 8.3.17.6",
+        validate_control_node_owning_type,
+    ),
+    (
+        M::DecisionNode,
+        "validateDecisionNodeIncomingSuccessions",
+        "SysML 8.3.17.7",
+        validate_decision_node_incoming_successions,
+    ),
+    (
+        M::DecisionNode,
+        "validateDecisionNodeOutgoingSuccessions",
+        "SysML 8.3.17.7",
+        validate_decision_node_outgoing_successions,
+    ),
+    (
+        M::ForkNode,
+        "validateForkNodeIncomingSuccessions",
+        "SysML 8.3.17.8",
+        validate_fork_node_incoming_successions,
+    ),
+    (
+        M::ForLoopActionUsage,
+        "validateForLoopActionUsageLoopVariable",
+        "SysML 8.3.17.9",
+        validate_for_loop_action_usage_loop_variable,
+    ),
+    (
+        M::ForLoopActionUsage,
+        "validateForLoopActionUsageParameters",
+        "SysML 8.3.17.9",
+        validate_for_loop_action_usage_parameters,
+    ),
+    (
+        M::IfActionUsage,
+        "validateIfActionUsageParameters",
+        "SysML 8.3.17.10",
+        validate_if_action_usage_parameters,
+    ),
+    (
+        M::JoinNode,
+        "validateJoinNodeOutgoingSuccessions",
+        "SysML 8.3.17.11",
+        validate_join_node_outgoing_successions,
+    ),
+    (
+        M::MergeNode,
+        "validateMergeNodeIncomingSuccessions",
+        "SysML 8.3.17.13",
+        validate_merge_node_incoming_successions,
+    ),
+    (
+        M::MergeNode,
+        "validateMergeNodeOutgoingSuccessions",
+        "SysML 8.3.17.13",
+        validate_merge_node_outgoing_successions,
+    ),
+    (
+        M::PerformActionUsage,
+        "validatePerformActionUsageReference",
+        "SysML 8.3.17.14",
+        validate_perform_action_usage_reference,
+    ),
+    (
+        M::SendActionUsage,
+        "validateSendActionParameters",
+        "SysML 8.3.17.15",
+        validate_send_action_parameters,
+    ),
+    (
+        M::TriggerInvocationExpression,
+        "validateTriggerInvocationExpressionAfterArgument",
+        "SysML 8.3.17.17",
+        validate_trigger_invocation_expression_after_argument,
+    ),
+    (
+        M::TriggerInvocationExpression,
+        "validateTriggerInvocationExpressionAtArgument",
+        "SysML 8.3.17.17",
+        validate_trigger_invocation_expression_at_argument,
+    ),
+    (
+        M::TriggerInvocationExpression,
+        "validateTriggerInvocationExpressionWhenArgument",
+        "SysML 8.3.17.17",
+        validate_trigger_invocation_expression_when_argument,
+    ),
+    (
+        M::WhileLoopActionUsage,
+        "validateWhileLoopActionUsage",
+        "SysML 8.3.17.19",
+        validate_while_loop_action_usage,
+    ),
+    // ---- States (SysML 8.3.18) ----
+    (
+        M::ExhibitStateUsage,
+        "validateExhibitStateUsageReference",
+        "SysML 8.3.18.2",
+        validate_exhibit_state_usage_reference,
+    ),
+    (
+        M::StateDefinition,
+        "validateStateDefinitionParallelSubactions",
+        "SysML 8.3.18.5",
+        validate_state_definition_parallel_subactions,
+    ),
+    (
+        M::StateDefinition,
+        "validateStateDefinitionStateSubactionKind",
+        "SysML 8.3.18.5",
+        validate_state_definition_state_subaction_kind,
+    ),
+    (
+        M::StateSubactionMembership,
+        "validateStateSubactionMembershipOwningType",
+        "SysML 8.3.18.4",
+        validate_state_subaction_membership_owning_type,
+    ),
+    (
+        M::StateUsage,
+        "validateStateUsageParallelSubactions",
+        "SysML 8.3.18.6",
+        validate_state_usage_parallel_subactions,
+    ),
+    (
+        M::StateUsage,
+        "validateStateUsageStateSubactionKind",
+        "SysML 8.3.18.6",
+        validate_state_usage_state_subaction_kind,
+    ),
+    (
+        M::TransitionFeatureMembership,
+        "validateTransitionFeatureMembershipEffectAction",
+        "SysML 8.3.18.8",
+        validate_transition_feature_membership_effect_action,
+    ),
+    (
+        M::TransitionFeatureMembership,
+        "validateTransitionFeatureMembershipGuardExpression",
+        "SysML 8.3.18.8",
+        validate_transition_feature_membership_guard_expression,
+    ),
+    (
+        M::TransitionFeatureMembership,
+        "validateTransitionFeatureMembershipOwningType",
+        "SysML 8.3.18.8",
+        validate_transition_feature_membership_owning_type,
+    ),
+    (
+        M::TransitionFeatureMembership,
+        "validateTransitionFeatureMembershipTriggerAction",
+        "SysML 8.3.18.8",
+        validate_transition_feature_membership_trigger_action,
+    ),
+    (
+        M::TransitionUsage,
+        "validateTransitionUsageParameters",
+        "SysML 8.3.18.9",
+        validate_transition_usage_parameters,
+    ),
+    (
+        M::TransitionUsage,
+        "validateTransitionUsageSuccession",
+        "SysML 8.3.18.9",
+        validate_transition_usage_succession,
+    ),
+    (
+        M::TransitionUsage,
+        "validateTransitionUsageTriggerActions",
+        "SysML 8.3.18.9",
+        validate_transition_usage_trigger_actions,
+    ),
 ];
 
 // ---- helpers ----
@@ -599,4 +811,566 @@ pub fn validate_flow_definition_flow_ends(
     x: Global,
 ) -> bool {
     !is(db, project, x, M::FlowDefinition) || d::flow_definition_end(db, project, x).len() <= 2
+}
+
+// ---- Actions (SysML 8.3.17) ----
+
+/// `inputParameters()->size()` compared with `n` by `ok`, for an element of a metaclass.
+fn input_count(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+    m: M,
+    ok: impl Fn(usize) -> bool,
+) -> bool {
+    !is(db, project, x, m) || ok(d::input_parameters(db, project, x).len())
+}
+
+/// `input->size() >= n`: the inputs of an action node, inherited ones included, which the
+/// notation leaves to the action definition when it does not write them: the receiver of an
+/// accept (`via`, SysML 8.2.2.17.4), the sender and receiver of a send. `inputParameters()`
+/// counts only the owned ones, which `accept s;` and `send p;` would violate (ADR 0028).
+fn inputs_at_least(db: &dyn salsa::Database, project: Project, x: Global, m: M, n: usize) -> bool {
+    !is(db, project, x, m) || d::input(db, project, x).len() >= n
+}
+
+/// SysML 8.3.17.2 validateAcceptActionUsageParameters: `inputParameters()->size() >= 2`, with
+/// the inherited inputs (`inputs_at_least`).
+pub fn validate_accept_action_usage_parameters(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    inputs_at_least(db, project, x, M::AcceptActionUsage, 2)
+}
+
+/// SysML 8.3.17.5 validateAssignmentActionUsage: `referent <> null implies
+/// referent.featureTarget.mayTimeVary`, read as `isVariable`, which a usage's `mayTimeVary`
+/// redefines, so that a referent that is not a usage is read too (ADR 0028).
+pub fn validate_assignment_action_usage(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    !is(db, project, x, M::AssignmentActionUsage)
+        || d::referent_of_assignment(db, project, x)
+            .is_none_or(|r| d::is_variable(db, project, d::feature_target(db, project, r)))
+}
+
+/// SysML 8.3.17.5 validateAssignmentActionUsageReferent: `ownedMembership->exists(not
+/// oclIsKindOf(OwningMembership) and memberElement.oclIsKindOf(Feature))`.
+pub fn validate_assignment_action_usage_referent(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    !is(db, project, x, M::AssignmentActionUsage)
+        || d::owned_membership(db, project, x).into_iter().any(|m| {
+            !is(db, project, m, M::OwningMembership)
+                && d::membership_member_element(db, project, m)
+                    .is_some_and(|e| is(db, project, e, M::Feature))
+        })
+}
+
+/// The multiplicity of the end at a position (from 1) of a connector: the one written for it,
+/// which is the multiplicity of its owned cross feature (KerML 8.2.5.5.1), else its own. SysML
+/// 8.4.13.4 writes `first a1[0..1] then m[1..1]` to satisfy the constraints of control nodes, so
+/// they read the written multiplicity (ADR 0028).
+fn end_multiplicity(
+    db: &dyn salsa::Database,
+    project: Project,
+    c: Global,
+    i: usize,
+) -> Option<Global> {
+    let end = *d::end_feature(db, project, c).get(i - 1)?;
+    d::owned_cross_feature(db, project, end)
+        .and_then(|x| d::multiplicity(db, project, x))
+        .or_else(|| d::multiplicity(db, project, end))
+}
+
+/// Whether every succession among `ss` has, at end `i`, a multiplicity with these bounds.
+fn ends_bounded(
+    db: &dyn salsa::Database,
+    project: Project,
+    ss: Vec<Global>,
+    i: usize,
+    lower: u64,
+    upper: u64,
+) -> bool {
+    ss.into_iter().all(|s| {
+        d::multiplicity_has_bounds(
+            db,
+            project,
+            end_multiplicity(db, project, s, i),
+            d::Natural::Value(lower),
+            d::Natural::Value(upper),
+        )
+    })
+}
+
+/// SysML 8.3.17.6 validateControlNodeIncomingSuccessions: `targetConnector->selectByKind(
+/// Succession)->collect(connectorEnd->at(2).multiplicity)->forAll(targetMult |
+/// multiplicityHasBounds(targetMult, 1, 1))`.
+pub fn validate_control_node_incoming_successions(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    !is(db, project, x, M::ControlNode)
+        || ends_bounded(db, project, d::target_successions(db, project, x), 2, 1, 1)
+}
+
+/// SysML 8.3.17.6 validateControlNodeIsComposite: `isComposite`.
+pub fn validate_control_node_is_composite(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    !is(db, project, x, M::ControlNode) || flag(db, project, x, Attr::IsComposite)
+}
+
+/// SysML 8.3.17.6 validateControlNodeOutgoingSuccessions: `sourceConnector->selectByKind(
+/// Succession)->collect(connectorEnd->at(1).multiplicity)->forAll(sourceMult |
+/// multiplicityHasBounds(sourceMult, 1, 1))`.
+pub fn validate_control_node_outgoing_successions(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    !is(db, project, x, M::ControlNode)
+        || ends_bounded(db, project, d::source_successions(db, project, x), 1, 1, 1)
+}
+
+/// SysML 8.3.17.6 validateControlNodeOwningType: `owningType <> null and
+/// (owningType.oclIsKindOf(ActionDefinition) or owningType.oclIsKindOf(ActionUsage))`.
+pub fn validate_control_node_owning_type(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    !is(db, project, x, M::ControlNode)
+        || d::owning_type(db, project, x).is_some_and(|t| {
+            is(db, project, t, M::ActionDefinition) || is(db, project, t, M::ActionUsage)
+        })
+}
+
+/// SysML 8.3.17.7 validateDecisionNodeIncomingSuccessions: `targetConnector->selectByKind(
+/// Succession)->size() <= 1`.
+pub fn validate_decision_node_incoming_successions(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    !is(db, project, x, M::DecisionNode) || d::target_successions(db, project, x).len() <= 1
+}
+
+/// SysML 8.3.17.7 validateDecisionNodeOutgoingSuccessions: `sourceConnector->selectAsKind(
+/// Succession)->collect(connectorEnd->at(2))->forAll(targetMult | multiplicityHasBounds(targetMult,
+/// 0, 1))`, the end read as its multiplicity, as validateControlNodeIncomingSuccessions writes it
+/// (ADR 0028).
+pub fn validate_decision_node_outgoing_successions(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    !is(db, project, x, M::DecisionNode)
+        || ends_bounded(db, project, d::source_successions(db, project, x), 2, 0, 1)
+}
+
+/// SysML 8.3.17.8 validateForkNodeIncomingSuccessions: `targetConnector->selectByKind(
+/// Succession)->size() <= 1`.
+pub fn validate_fork_node_incoming_successions(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    !is(db, project, x, M::ForkNode) || d::target_successions(db, project, x).len() <= 1
+}
+
+/// SysML 8.3.17.9 validateForLoopActionUsageLoopVariable: `ownedFeature->notEmpty() and
+/// ownedFeature->at(1).oclIsKindOf(ReferenceUsage)`.
+pub fn validate_for_loop_action_usage_loop_variable(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    !is(db, project, x, M::ForLoopActionUsage) || d::loop_variable(db, project, x).is_some()
+}
+
+/// SysML 8.3.17.9 validateForLoopActionUsageParameters: `inputParameters()->size() = 2`.
+pub fn validate_for_loop_action_usage_parameters(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    input_count(db, project, x, M::ForLoopActionUsage, |n| n == 2)
+}
+
+/// SysML 8.3.17.10 validateIfActionUsageParameters: `inputParameters()->size() >= 2`.
+pub fn validate_if_action_usage_parameters(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    input_count(db, project, x, M::IfActionUsage, |n| n >= 2)
+}
+
+/// SysML 8.3.17.11 validateJoinNodeOutgoingSuccessions: `sourceConnector->selectByKind(
+/// Succession)->size() <= 1`.
+pub fn validate_join_node_outgoing_successions(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    !is(db, project, x, M::JoinNode) || d::source_successions(db, project, x).len() <= 1
+}
+
+/// SysML 8.3.17.13 validateMergeNodeIncomingSuccessions: `targetConnector->selectByKind(
+/// Succession)->collect(connectorEnd->at(1))->forAll(sourceMult | multiplicityHasBounds(
+/// sourceMult, 0, 1))`, the end read as its multiplicity (ADR 0028).
+pub fn validate_merge_node_incoming_successions(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    !is(db, project, x, M::MergeNode)
+        || ends_bounded(db, project, d::target_successions(db, project, x), 1, 0, 1)
+}
+
+/// SysML 8.3.17.13 validateMergeNodeOutgoingSuccessions: `sourceConnector->selectAsKind(
+/// Succession)->size() <= 1`.
+pub fn validate_merge_node_outgoing_successions(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    !is(db, project, x, M::MergeNode) || d::source_successions(db, project, x).len() <= 1
+}
+
+/// SysML 8.3.17.14 validatePerformActionUsageReference: `referencedFeatureTarget() <> null
+/// implies referencedFeatureTarget().oclIsKindOf(ActionUsage)`.
+pub fn validate_perform_action_usage_reference(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    !is(db, project, x, M::PerformActionUsage)
+        || d::referenced_feature_target(db, project, x)
+            .is_none_or(|t| is(db, project, t, M::ActionUsage))
+}
+
+/// SysML 8.3.17.15 validateSendActionParameters: `inputParameters()->size() >= 3`, with the
+/// inherited inputs (`inputs_at_least`).
+pub fn validate_send_action_parameters(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    inputs_at_least(db, project, x, M::SendActionUsage, 3)
+}
+
+/// The first argument of a TriggerInvocationExpression of a kind, or `None` when it is of another
+/// kind; `Some(None)` when it has none.
+fn trigger_argument(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+    kind: &str,
+) -> Option<Option<Global>> {
+    (is(db, project, x, M::TriggerInvocationExpression) && d::kind(db, project, x) == Some(kind))
+        .then(|| d::argument(db, project, x).first().copied())
+}
+
+/// SysML 8.3.17.17 validateTriggerInvocationExpressionAfterArgument: `kind = TriggerKind::after
+/// implies argument->notEmpty() and argument->at(1).result.specializesFromLibrary(
+/// 'Quantities::ScalarQuantityValue') and …feature->select(ownedRedefinition.redefinedFeature->
+/// closure(…)->includes(mRef))->exists(specializesFromLibrary('ISQBase::DurationUnit'))`, with
+/// `mRef` the feature `Quantities::TensorQuantityValue::mRef`.
+pub fn validate_trigger_invocation_expression_after_argument(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    let Some(argument) = trigger_argument(db, project, x, "after") else {
+        return true;
+    };
+    let Some(result) = argument.and_then(|a| d::result(db, project, a)) else {
+        return false;
+    };
+    let m_ref = d::library(db, project, "Quantities::TensorQuantityValue::mRef");
+    d::specializes_from_library(db, project, result, "Quantities::ScalarQuantityValue")
+        && d::feature(db, project, result).into_iter().any(|f| {
+            m_ref.is_some_and(|m| d::all_redefined_features(db, project, f).contains(&m))
+                && d::specializes_from_library(db, project, f, "ISQBase::DurationUnit")
+        })
+}
+
+/// SysML 8.3.17.17 validateTriggerInvocationExpressionAtArgument: `kind = TriggerKind::at implies
+/// argument->notEmpty() and argument->at(1).result.specializesFromLibrary('Time::TimeInstantValue')`.
+pub fn validate_trigger_invocation_expression_at_argument(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    let Some(argument) = trigger_argument(db, project, x, "at") else {
+        return true;
+    };
+    argument
+        .and_then(|a| d::result(db, project, a))
+        .is_some_and(|r| d::specializes_from_library(db, project, r, "Time::TimeInstantValue"))
+}
+
+/// SysML 8.3.17.17 validateTriggerInvocationExpressionWhenArgument: `kind = TriggerKind::when
+/// implies argument->notEmpty() and argument->at(1).oclIsKindOf(FeatureReferenceExpression) and
+/// … referent.oclIsKindOf(Expression) and referent.oclAsType(Expression).result
+/// .specializesFromLibrary('ScalarValues::Boolean')`.
+pub fn validate_trigger_invocation_expression_when_argument(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    let Some(argument) = trigger_argument(db, project, x, "when") else {
+        return true;
+    };
+    argument
+        .filter(|a| is(db, project, *a, M::FeatureReferenceExpression))
+        .and_then(|a| d::referent(db, project, a))
+        .filter(|r| is(db, project, *r, M::Expression))
+        .and_then(|r| d::result(db, project, r))
+        .is_some_and(|r| d::specializes_from_library(db, project, r, "ScalarValues::Boolean"))
+}
+
+/// SysML 8.3.17.19 validateWhileLoopActionUsage: `inputParameters()->size() >= 2`.
+pub fn validate_while_loop_action_usage(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    input_count(db, project, x, M::WhileLoopActionUsage, |n| n >= 2)
+}
+
+// ---- States (SysML 8.3.18) ----
+
+/// SysML 8.3.18.2 validateExhibitStateUsageReference: `referencedFeatureTarget() <> null implies
+/// referencedFeatureTarget().oclIsKindOf(StateUsage)`.
+pub fn validate_exhibit_state_usage_reference(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    !is(db, project, x, M::ExhibitStateUsage)
+        || d::referenced_feature_target(db, project, x)
+            .is_none_or(|t| is(db, project, t, M::StateUsage))
+}
+
+/// `isParallel implies action.incomingTransition->isEmpty() and
+/// action.outgoingTransition->isEmpty()` over the owned action usages, for an element of a
+/// metaclass.
+fn parallel_subactions(db: &dyn salsa::Database, project: Project, x: Global, m: M) -> bool {
+    !is(db, project, x, m)
+        || !flag(db, project, x, Attr::IsParallel)
+        || d::owned_feature(db, project, x)
+            .into_iter()
+            .filter(|a| {
+                is(db, project, *a, M::ActionUsage) && !is(db, project, *a, M::TransitionUsage)
+            })
+            .all(|a| {
+                d::incoming_transition(db, project, a).is_empty()
+                    && d::outgoing_transition(db, project, a).is_empty()
+            })
+}
+
+/// `ownedMembership->selectByKind(StateSubactionMembership)->isUnique(kind)`.
+fn unique_subaction_kinds(db: &dyn salsa::Database, project: Project, x: Global, m: M) -> bool {
+    if !is(db, project, x, m) {
+        return true;
+    }
+    let kinds: Vec<Option<&str>> = d::owned_membership(db, project, x)
+        .into_iter()
+        .filter(|r| is(db, project, *r, M::StateSubactionMembership))
+        .map(|r| d::kind(db, project, r))
+        .collect();
+    kinds
+        .iter()
+        .enumerate()
+        .all(|(i, k)| !kinds[..i].contains(k))
+}
+
+/// SysML 8.3.18.5 validateStateDefinitionParallelSubactions: `isParallel implies
+/// ownedAction.incomingTransition->isEmpty() and ownedAction.outgoingTransition->isEmpty()`.
+/// `ownedAction` is read without the transition usages, which are action usages themselves
+/// (ADR 0028).
+pub fn validate_state_definition_parallel_subactions(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    parallel_subactions(db, project, x, M::StateDefinition)
+}
+
+/// SysML 8.3.18.5 validateStateDefinitionStateSubactionKind: `ownedMembership->
+/// selectByKind(StateSubactionMembership)->isUnique(kind)`.
+pub fn validate_state_definition_state_subaction_kind(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    unique_subaction_kinds(db, project, x, M::StateDefinition)
+}
+
+/// SysML 8.3.18.4 validateStateSubactionMembershipOwningType:
+/// `owningType.oclIsKindOf(StateDefinition) or owningType.oclIsKindOf(StateUsage)`.
+pub fn validate_state_subaction_membership_owning_type(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    !is(db, project, x, M::StateSubactionMembership)
+        || d::membership_owning_type(db, project, x).is_some_and(|t| {
+            is(db, project, t, M::StateDefinition) || is(db, project, t, M::StateUsage)
+        })
+}
+
+/// SysML 8.3.18.6 validateStateUsageParallelSubactions: `isParallel implies
+/// nestedAction.incomingTransition->isEmpty() and nestedAction.outgoingTransition->isEmpty()`.
+pub fn validate_state_usage_parallel_subactions(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    parallel_subactions(db, project, x, M::StateUsage)
+}
+
+/// SysML 8.3.18.6 validateStateUsageStateSubactionKind: `ownedMembership->
+/// selectByKind(StateSubactionMembership)->isUnique(kind)`.
+pub fn validate_state_usage_state_subaction_kind(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    unique_subaction_kinds(db, project, x, M::StateUsage)
+}
+
+/// A TransitionFeatureMembership of a kind, and its transitionFeature (the owned member
+/// feature).
+fn transition_feature(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+    kind: &str,
+) -> Option<Option<Global>> {
+    (is(db, project, x, M::TransitionFeatureMembership) && d::kind(db, project, x) == Some(kind))
+        .then(|| d::membership_member_element(db, project, x))
+}
+
+/// SysML 8.3.18.8 validateTransitionFeatureMembershipEffectAction: `kind =
+/// TransitionFeatureKind::effect implies transitionFeature.oclIsKindOf(ActionUsage)`.
+pub fn validate_transition_feature_membership_effect_action(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    transition_feature(db, project, x, "effect")
+        .is_none_or(|f| f.is_some_and(|f| is(db, project, f, M::ActionUsage)))
+}
+
+/// SysML 8.3.18.8 validateTransitionFeatureMembershipGuardExpression: `kind =
+/// TransitionFeatureKind::guard implies transitionFeature.oclIsKindOf(Expression) and …
+/// guard.result.specializesFromLibrary('ScalarValues::Boolean') and guard.result.multiplicity <>
+/// null and guard.result.multiplicity.hasBounds(1,1)`. `hasBounds` is read through the
+/// multiplicity's supertypes, as multiplicityHasBounds does, so a result of the default
+/// multiplicity has it (ADR 0028).
+pub fn validate_transition_feature_membership_guard_expression(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    let Some(f) = transition_feature(db, project, x, "guard") else {
+        return true;
+    };
+    let Some(result) = f
+        .filter(|g| is(db, project, *g, M::Expression))
+        .and_then(|g| d::result(db, project, g))
+    else {
+        return false;
+    };
+    let one = d::Natural::Value(1);
+    d::specializes_from_library(db, project, result, "ScalarValues::Boolean")
+        && d::multiplicities(db, project, result)
+            .into_iter()
+            .any(|m| d::multiplicity_has_bounds(db, project, Some(m), one, one))
+}
+
+/// SysML 8.3.18.8 validateTransitionFeatureMembershipOwningType:
+/// `owningType.oclIsKindOf(TransitionUsage)`.
+pub fn validate_transition_feature_membership_owning_type(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    !is(db, project, x, M::TransitionFeatureMembership)
+        || d::membership_owning_type(db, project, x)
+            .is_some_and(|t| is(db, project, t, M::TransitionUsage))
+}
+
+/// SysML 8.3.18.8 validateTransitionFeatureMembershipTriggerAction: `kind =
+/// TransitionFeatureKind::trigger implies transitionFeature.oclIsKindOf(AcceptActionUsage)`.
+pub fn validate_transition_feature_membership_trigger_action(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    transition_feature(db, project, x, "trigger")
+        .is_none_or(|f| f.is_some_and(|f| is(db, project, f, M::AcceptActionUsage)))
+}
+
+/// SysML 8.3.18.9 validateTransitionUsageParameters: `if triggerAction->isEmpty() then
+/// inputParameters()->size() >= 1 else inputParameters()->size() >= 2 endif`.
+pub fn validate_transition_usage_parameters(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    if !is(db, project, x, M::TransitionUsage) {
+        return true;
+    }
+    let needed = if d::trigger_action(db, project, x).is_empty() {
+        1
+    } else {
+        2
+    };
+    d::input_parameters(db, project, x).len() >= needed
+}
+
+/// SysML 8.3.18.9 validateTransitionUsageSuccession: `let successions = ownedMember->
+/// selectByKind(Succession) in successions->notEmpty() and successions->at(1).targetFeature
+/// .featureTarget->forAll(oclIsKindOf(ActionUsage))`.
+pub fn validate_transition_usage_succession(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    !is(db, project, x, M::TransitionUsage)
+        || d::succession(db, project, x).is_some_and(|s| {
+            d::target_feature(db, project, s).into_iter().all(|f| {
+                is(
+                    db,
+                    project,
+                    d::feature_target(db, project, f),
+                    M::ActionUsage,
+                )
+            })
+        })
+}
+
+/// SysML 8.3.18.9 validateTransitionUsageTriggerActions: `source <> null and not
+/// source.oclIsKindOf(StateUsage) implies triggerAction->isEmpty()`.
+pub fn validate_transition_usage_trigger_actions(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    !is(db, project, x, M::TransitionUsage)
+        || !d::transition_source(db, project, x).is_some_and(|s| !is(db, project, s, M::StateUsage))
+        || d::trigger_action(db, project, x).is_empty()
 }

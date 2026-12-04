@@ -436,3 +436,493 @@ fn an_implied_subsetting_of_a_unique_library_feature_needs_a_unique_usage() {
     assert!(implied_violates("part def P { port q[*] nonunique; }"));
     assert!(!implied_violates("part def P { port q[*]; }"));
 }
+
+// ---- Actions (SysML 8.3.17) ----
+
+#[test]
+fn validate_accept_action_usage_parameters() {
+    // inputParameters()->size() >= 2, read with the inputs inherited from AcceptAction, which an
+    // accept without `via` leaves its receiver to (ADR 0028)
+    let text = "action def A { action acpt accept x; }";
+    satisfies(text, "A::acpt", "validateAcceptActionUsageParameters");
+    bare_violates(text, "A::acpt", "validateAcceptActionUsageParameters");
+}
+
+#[test]
+fn validate_assignment_action_usage() {
+    // referent <> null implies referent.featureTarget.mayTimeVary: a feature of an occurrence may
+    // be assigned, one of a package not
+    satisfies(
+        "part def P { attribute x; action a { action asg assign x := 1; } }",
+        "P::a::asg",
+        "validateAssignmentActionUsage",
+    );
+    violates(
+        "attribute x; action def A { action asg assign x := 1; }",
+        "A::asg",
+        "validateAssignmentActionUsage",
+    );
+}
+
+#[test]
+fn validate_assignment_action_usage_referent() {
+    // ownedMembership->exists(not oclIsKindOf(OwningMembership) and
+    // memberElement.oclIsKindOf(Feature)): the grammar always writes the referent
+    satisfies(
+        "action def A { attribute x; action asg assign x := 1; }",
+        "A::asg",
+        "validateAssignmentActionUsageReferent",
+    );
+}
+
+#[test]
+fn validate_control_node_incoming_successions() {
+    // every incoming succession has target multiplicity 1..1: its end's default (ADR 0028,
+    // decision 14) or the one written
+    let c = "validateControlNodeIncomingSuccessions";
+    satisfies(
+        "action def A { action a1; first a1 then j; join j; }",
+        "A::j",
+        c,
+    );
+    violates(
+        "action def A { action a1; first a1 then [0..1] j; join j; }",
+        "A::j",
+        c,
+    );
+}
+
+#[test]
+fn validate_control_node_is_composite() {
+    // isComposite: the grammar writes a control node composite
+    satisfies(
+        "action def A { merge m; }",
+        "A::m",
+        "validateControlNodeIsComposite",
+    );
+}
+
+#[test]
+fn validate_control_node_outgoing_successions() {
+    // every outgoing succession has source multiplicity 1..1
+    let c = "validateControlNodeOutgoingSuccessions";
+    satisfies(
+        "action def A { action a1; fork f; first f then a1; }",
+        "A::f",
+        c,
+    );
+    violates(
+        "action def A { action a1; fork f; first [0..1] f then a1; }",
+        "A::f",
+        c,
+    );
+}
+
+#[test]
+fn validate_control_node_owning_type() {
+    // the owningType is an ActionDefinition or ActionUsage: the grammar writes control nodes only
+    // in action bodies
+    satisfies(
+        "action def A { merge m; }",
+        "A::m",
+        "validateControlNodeOwningType",
+    );
+    satisfies(
+        "action a { decide d; }",
+        "a::d",
+        "validateControlNodeOwningType",
+    );
+}
+
+#[test]
+fn validate_decision_node_incoming_successions() {
+    // at most one incoming succession
+    let c = "validateDecisionNodeIncomingSuccessions";
+    satisfies(
+        "action def A { action a1; first a1 then d; decide d; }",
+        "A::d",
+        c,
+    );
+    violates(
+        "action def A { action a1; action a2; first a1 then d; first a2 then d; decide d; }",
+        "A::d",
+        c,
+    );
+}
+
+#[test]
+fn validate_decision_node_outgoing_successions() {
+    // every outgoing succession has target multiplicity 0..1, written on its end (8.4.13.4)
+    let c = "validateDecisionNodeOutgoingSuccessions";
+    satisfies(
+        "action def A { action a1; action a2; decide d; first d then [0..1] a1; first d then [0..1] a2; }",
+        "A::d",
+        c,
+    );
+    violates(
+        "action def A { action a1; decide d; first d then a1; }",
+        "A::d",
+        c,
+    );
+}
+
+#[test]
+fn validate_fork_node_incoming_successions() {
+    // at most one incoming succession
+    let c = "validateForkNodeIncomingSuccessions";
+    satisfies(
+        "action def A { action a1; first a1 then f; fork f; }",
+        "A::f",
+        c,
+    );
+    violates(
+        "action def A { action a1; action a2; first a1 then f; first a2 then f; fork f; }",
+        "A::f",
+        c,
+    );
+}
+
+#[test]
+fn validate_for_loop_action_usage_loop_variable() {
+    // the first owned feature is a ReferenceUsage: the grammar writes the loop variable first
+    satisfies(
+        "action def A { action l for v in (1, 2) { } }",
+        "A::l",
+        "validateForLoopActionUsageLoopVariable",
+    );
+}
+
+#[test]
+fn validate_for_loop_action_usage_parameters() {
+    // inputParameters()->size() = 2: the grammar writes the sequence and the body
+    satisfies(
+        "action def A { action l for v in (1, 2) { } }",
+        "A::l",
+        "validateForLoopActionUsageParameters",
+    );
+}
+
+#[test]
+fn validate_if_action_usage_parameters() {
+    // inputParameters()->size() >= 2: the grammar writes the test and the then clause
+    satisfies(
+        "action def A { action i if true { } }",
+        "A::i",
+        "validateIfActionUsageParameters",
+    );
+}
+
+#[test]
+fn validate_join_node_outgoing_successions() {
+    // at most one outgoing succession
+    let c = "validateJoinNodeOutgoingSuccessions";
+    satisfies(
+        "action def A { action a1; join j; first j then a1; }",
+        "A::j",
+        c,
+    );
+    violates(
+        "action def A { action a1; action a2; join j; first j then a1; first j then a2; }",
+        "A::j",
+        c,
+    );
+}
+
+#[test]
+fn validate_merge_node_incoming_successions() {
+    // every incoming succession has source multiplicity 0..1, written on its end (8.4.13.4)
+    let c = "validateMergeNodeIncomingSuccessions";
+    satisfies(
+        "action def A { action a1; action a2; first [0..1] a1 then m; first [0..1] a2 then m; merge m; }",
+        "A::m",
+        c,
+    );
+    violates(
+        "action def A { action a1; first a1 then m; merge m; }",
+        "A::m",
+        c,
+    );
+}
+
+#[test]
+fn validate_merge_node_outgoing_successions() {
+    // at most one outgoing succession
+    let c = "validateMergeNodeOutgoingSuccessions";
+    satisfies(
+        "action def A { action a1; merge m; first m then a1; }",
+        "A::m",
+        c,
+    );
+    violates(
+        "action def A { action a1; action a2; merge m; first m then a1; first m then a2; }",
+        "A::m",
+        c,
+    );
+}
+
+#[test]
+fn validate_perform_action_usage_reference() {
+    // referencedFeatureTarget() <> null implies referencedFeatureTarget().oclIsKindOf(ActionUsage)
+    let c = "validatePerformActionUsageReference";
+    satisfies(
+        "action act; part p { perform act; }",
+        "p::PerformActionUsage#1",
+        c,
+    );
+    violates(
+        "part q; part p { perform q; }",
+        "p::PerformActionUsage#1",
+        c,
+    );
+}
+
+#[test]
+fn validate_send_action_parameters() {
+    // inputParameters()->size() >= 3, read with the inputs inherited from SendAction, which a send
+    // without `via` or `to` leaves its sender and receiver to (ADR 0028)
+    let text = "action def A { action s send 1; }";
+    satisfies(text, "A::s", "validateSendActionParameters");
+    bare_violates(text, "A::s", "validateSendActionParameters");
+}
+
+#[test]
+fn validate_trigger_invocation_expression_after_argument() {
+    // kind = after implies the argument is a ScalarQuantityValue with a DurationUnit as its mRef,
+    // as the model types it: a DurationValue
+    let c = "validateTriggerInvocationExpressionAfterArgument";
+    satisfies(
+        "action def A { attribute d : ISQBase::DurationValue; action acpt accept after d; }",
+        "A::acpt::ReferenceUsage#1::TriggerInvocationExpression#1",
+        c,
+    );
+    violates(
+        "action def A { action acpt accept after 30; }",
+        "A::acpt::ReferenceUsage#1::TriggerInvocationExpression#1",
+        c,
+    );
+}
+
+#[test]
+fn validate_trigger_invocation_expression_at_argument() {
+    // kind = at implies the argument's result specializes Time::TimeInstantValue
+    let c = "validateTriggerInvocationExpressionAtArgument";
+    satisfies(
+        "action def A { attribute t : Time::TimeInstantValue; action acpt accept at t; }",
+        "A::acpt::ReferenceUsage#1::TriggerInvocationExpression#1",
+        c,
+    );
+    violates(
+        "action def A { action acpt accept at 1; }",
+        "A::acpt::ReferenceUsage#1::TriggerInvocationExpression#1",
+        c,
+    );
+}
+
+#[test]
+fn validate_trigger_invocation_expression_when_argument() {
+    // kind = when implies the argument refers to an Expression whose result is a Boolean
+    let c = "validateTriggerInvocationExpressionWhenArgument";
+    satisfies(
+        "action def A { attribute n : ScalarValues::Integer; action acpt accept when n > 0; }",
+        "A::acpt::ReferenceUsage#1::TriggerInvocationExpression#1",
+        c,
+    );
+    violates(
+        "action def A { action acpt accept when 1; }",
+        "A::acpt::ReferenceUsage#1::TriggerInvocationExpression#1",
+        c,
+    );
+}
+
+#[test]
+fn validate_while_loop_action_usage() {
+    // inputParameters()->size() >= 2: the grammar writes the test (or an empty parameter for
+    // `loop`) and the body
+    satisfies(
+        "action def A { action w while true { } }",
+        "A::w",
+        "validateWhileLoopActionUsage",
+    );
+    satisfies(
+        "action def A { action w loop { } }",
+        "A::w",
+        "validateWhileLoopActionUsage",
+    );
+}
+
+// ---- States (SysML 8.3.18) ----
+
+#[test]
+fn validate_exhibit_state_usage_reference() {
+    // referencedFeatureTarget() <> null implies referencedFeatureTarget().oclIsKindOf(StateUsage)
+    let c = "validateExhibitStateUsageReference";
+    satisfies(
+        "state st; part p { exhibit st; }",
+        "p::ExhibitStateUsage#1",
+        c,
+    );
+    violates(
+        "action act; part p { exhibit act; }",
+        "p::ExhibitStateUsage#1",
+        c,
+    );
+}
+
+#[test]
+fn validate_state_definition_parallel_subactions() {
+    // isParallel implies ownedAction.incomingTransition->isEmpty() and
+    // ownedAction.outgoingTransition->isEmpty()
+    let c = "validateStateDefinitionParallelSubactions";
+    satisfies("state def S parallel { state s1; state s2; }", "S", c);
+    violates(
+        "state def S parallel { state s1; state s2; transition first s1 then s2; }",
+        "S",
+        c,
+    );
+}
+
+#[test]
+fn validate_state_definition_state_subaction_kind() {
+    // the StateSubactionMemberships have distinct kinds
+    let c = "validateStateDefinitionStateSubactionKind";
+    satisfies(
+        "state def S { entry action a; do action b; exit action e; }",
+        "S",
+        c,
+    );
+    violates("state def S { entry action a; entry action b; }", "S", c);
+}
+
+#[test]
+fn validate_state_subaction_membership_owning_type() {
+    // the owningType is a StateDefinition or StateUsage: the grammar writes entry, do and exit
+    // actions only in state bodies
+    let m = sysml_model_with_library("state def S { entry action a; }");
+    let r = m.relationship("S", Metaclass::StateSubactionMembership, 1);
+    assert!(!violated(&m, r).contains(&"validateStateSubactionMembershipOwningType"));
+}
+
+#[test]
+fn validate_state_usage_parallel_subactions() {
+    // isParallel implies nestedAction.incomingTransition->isEmpty() and
+    // nestedAction.outgoingTransition->isEmpty()
+    let c = "validateStateUsageParallelSubactions";
+    satisfies("state s parallel { state s1; state s2; }", "s", c);
+    violates(
+        "state s parallel { state s1; state s2; transition first s1 then s2; }",
+        "s",
+        c,
+    );
+}
+
+#[test]
+fn validate_state_usage_state_subaction_kind() {
+    // the StateSubactionMemberships have distinct kinds
+    let c = "validateStateUsageStateSubactionKind";
+    satisfies("state s { entry action a; exit action e; }", "s", c);
+    violates("state s { exit action a; exit action b; }", "s", c);
+}
+
+/// The n-th TransitionFeatureMembership of the transition `t` in a state definition `S`.
+fn transition_feature_violated(text: &str, n: usize, constraint: &str) -> bool {
+    let m = sysml_model_with_library(text);
+    let r = m.relationship("S::t", Metaclass::TransitionFeatureMembership, n);
+    violated(&m, r).contains(&constraint)
+}
+
+#[test]
+fn validate_transition_feature_membership_effect_action() {
+    // kind = effect implies transitionFeature.oclIsKindOf(ActionUsage): the grammar writes an
+    // action usage
+    let text = "state def S { state s1; transition t first s1 do send 1 then s1; }";
+    assert!(!transition_feature_violated(
+        text,
+        1,
+        "validateTransitionFeatureMembershipEffectAction"
+    ));
+}
+
+#[test]
+fn validate_transition_feature_membership_guard_expression() {
+    // kind = guard implies the guard is an Expression with a Boolean result of multiplicity 1..1.
+    // A guard subsets `TransitionAction::guard`, whose result its result redefines, so with the
+    // libraries every guard's result is a Boolean; without them it is not
+    let c = "validateTransitionFeatureMembershipGuardExpression";
+    let text = "state def S { state s1; transition t first s1 if true then s1; }";
+    assert!(!transition_feature_violated(text, 1, c));
+    let bare = sysml_model(text);
+    let r = bare.relationship("S::t", Metaclass::TransitionFeatureMembership, 1);
+    assert!(violated(&bare, r).contains(&c));
+}
+
+#[test]
+fn validate_transition_feature_membership_owning_type() {
+    // the owningType is a TransitionUsage: the grammar writes transition features only there
+    let text = "state def S { state s1; transition t first s1 accept x then s1; }";
+    assert!(!transition_feature_violated(
+        text,
+        1,
+        "validateTransitionFeatureMembershipOwningType"
+    ));
+}
+
+#[test]
+fn validate_transition_feature_membership_trigger_action() {
+    // kind = trigger implies transitionFeature.oclIsKindOf(AcceptActionUsage): the grammar writes
+    // an accept action usage
+    let text = "state def S { state s1; transition t first s1 accept x then s1; }";
+    assert!(!transition_feature_violated(
+        text,
+        1,
+        "validateTransitionFeatureMembershipTriggerAction"
+    ));
+}
+
+#[test]
+fn validate_transition_usage_parameters() {
+    // inputParameters()->size() >= 1, or >= 2 with a triggerAction: the lowering writes the
+    // transitionLinkSource parameter, and the payload one with a trigger (ADR 0027)
+    let c = "validateTransitionUsageParameters";
+    satisfies(
+        "state def S { state s1; transition t first s1 then s1; }",
+        "S::t",
+        c,
+    );
+    satisfies(
+        "state def S { state s1; transition t first s1 accept x then s1; }",
+        "S::t",
+        c,
+    );
+}
+
+#[test]
+fn validate_transition_usage_succession() {
+    // the first owned Succession has an ActionUsage as the featureTarget of its targetFeature
+    let c = "validateTransitionUsageSuccession";
+    satisfies(
+        "state def S { state s1; transition t first s1 then s1; }",
+        "S::t",
+        c,
+    );
+    violates(
+        "state def S { state s1; attribute x; transition t first s1 then x; }",
+        "S::t",
+        c,
+    );
+}
+
+#[test]
+fn validate_transition_usage_trigger_actions() {
+    // a transition whose source is not a state has no triggerAction
+    let c = "validateTransitionUsageTriggerActions";
+    satisfies(
+        "state def S { state s1; transition t first s1 accept x then s1; }",
+        "S::t",
+        c,
+    );
+    violates(
+        "state def S { entry action e; state s1; transition t first e accept x then s1; }",
+        "S::t",
+        c,
+    );
+}

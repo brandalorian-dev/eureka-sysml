@@ -69,6 +69,40 @@ fn qualified(db: &dyn salsa::Database, project: Project, segments: &[&str]) -> O
         })
 }
 
+/// A feature of the libraries named by a qualified name whose later segments may name inherited
+/// members, as `Actions::TransitionAction::guard` (inherited from
+/// `TransitionPerformances::TransitionPerformance`) and `Actions::AssignmentAction::target::
+/// startingAt` do (KerML 8.2.3.5.1: the visible members of a type include its inherited ones).
+#[salsa::tracked(cycle_initial = no_library, cycle_fn = settle_global)]
+pub fn library_inherited(
+    db: &dyn salsa::Database,
+    project: Project,
+    name: &'static str,
+) -> Option<Global> {
+    let segments: Vec<&str> = name.split("::").collect();
+    let (first, rest) = segments.split_first()?;
+    global_namespace(db, project)
+        .iter()
+        .filter(|e| e.named(first))
+        .find_map(|root| {
+            let mut entry = root.clone();
+            for s in rest {
+                let ns = member_element(db, project, &entry)?;
+                let owned = owned_memberships(db, project, ns.file, ns.index);
+                entry = match owned.iter().find(|e| e.named(s)) {
+                    Some(e) => e.clone(),
+                    None => {
+                        crate::resolve::inherited_memberships(db, project, ns.file, ns.index, false)
+                            .iter()
+                            .find(|e| e.named(s))?
+                            .clone()
+                    }
+                };
+            }
+            member_element(db, project, &entry)
+        })
+}
+
 settle!(settle_global, Option<Global>, (Project, &'static str));
 settle!(settle_globals, Vec<Global>, (Project, SourceFile, u32));
 settle!(settle_result, Option<Global>, (Project, SourceFile, u32));
@@ -119,6 +153,9 @@ fn sysml_usage_generals(
                 push(feature_specialization(db, v), Some(v));
             }
         }
+    }
+    if m.specializes(M::ActionUsage) {
+        action_usage_generals(db, project, file, x, push);
     }
     // SysML 8.3.16.4 checkSuccessionFlowUsageSpecialization, 8.3.16.3
     // checkFlowUsageFlowSpecialization (`ownedEndFeatures` read as the FlowEnds, as for KerML's
@@ -236,6 +273,160 @@ fn sysml_usage_generals(
 
 /// Every direct or indirect general type of a type (KerML 8.3.3.1.10 `allSupertypes`, without
 /// the type itself unless specializations are circular): a fixpoint from the empty set.
+/// The specializations of the action usage `x` that the specialization constraints of SysML
+/// 8.3.17 and 8.3.18 require (SysML 8.4.1 Table 32), most specific first.
+fn action_usage_generals(
+    db: &dyn salsa::Database,
+    project: Project,
+    file: SourceFile,
+    x: ElementIx,
+    push: &dyn Fn(M, Option<Global>),
+) {
+    let l = structure(db, file);
+    let g = l.graph();
+    let m = g.metaclass(x);
+    let here = at(file, x);
+    let lib = |n: &'static str| *library(db, project, n);
+    let subset = M::Subsetting;
+    let composite = g.flag(x, Attr::IsComposite);
+    let owner = owning_type(g, x).map(|t| g.metaclass(t));
+    let owned_by = |kinds: &[M]| owner.is_some_and(|o| kinds.iter().any(|k| o.specializes(*k)));
+    let part_owned = owned_by(&[M::PartDefinition, M::PartUsage]);
+    let subaction = is_subaction_usage(db, here);
+    // SysML 8.3.18.9 checkTransitionUsageStateSpecialization, checkTransitionUsageActionSpecialization,
+    // checkTransitionUsageSpecialization
+    if m.specializes(M::TransitionUsage) {
+        let source = transition_source(db, project, here).map(|s| metaclass(db, s));
+        let from_state = source.is_some_and(|s| s.specializes(M::StateUsage));
+        if composite && owned_by(&[M::StateDefinition, M::StateUsage]) && from_state {
+            push(subset, lib("States::StateAction::stateTransitions"));
+        }
+        if composite
+            && owned_by(&[M::ActionDefinition, M::ActionUsage])
+            && source.is_some()
+            && !from_state
+        {
+            push(subset, lib("Actions::Action::decisionTransitions"));
+        }
+        push(subset, lib("Actions::transitionActions"));
+    }
+    // SysML 8.3.17.2 checkAcceptActionUsageTriggerActionSpecialization,
+    // checkAcceptActionUsageSubactionSpecialization, checkAcceptActionUsageSpecialization; and
+    // 8.3.18.9 checkTransitionUsageTransitionFeatureSpecialization for a trigger action
+    if m.specializes(M::AcceptActionUsage) {
+        if is_trigger_action(db, here) {
+            push(subset, lib("Actions::TransitionAction::accepter"));
+        } else {
+            if subaction {
+                push(subset, lib("Actions::Action::acceptSubactions"));
+            }
+            push(subset, lib("Actions::acceptActions"));
+        }
+    }
+    // SysML 8.3.17.15 checkSendActionUsageSubactionSpecialization (whose OCL names
+    // `Actions::Action::acceptSubactions`; read as `sendSubactions`, as 8.4.13.5 and Table 32 name
+    // it; ADR 0028), checkSendActionUsageSpecialization
+    if m.specializes(M::SendActionUsage) {
+        if subaction {
+            push(subset, lib("Actions::Action::sendSubactions"));
+        }
+        push(subset, lib("Actions::sendActions"));
+    }
+    // 8.3.17.5 checkAssignmentActionUsageSubactionSpecialization, checkAssignmentActionUsageSpecialization
+    if m.specializes(M::AssignmentActionUsage) {
+        if subaction {
+            push(subset, lib("Actions::Action::assignments"));
+        }
+        push(subset, lib("Actions::assignmentActions"));
+    }
+    // 8.3.17.16 checkTerminateActionUsageSubactionSpecialization, checkTerminateActionUsageSpecialization
+    if m.specializes(M::TerminateActionUsage) {
+        if subaction {
+            push(subset, lib("Actions::Action::terminateSubactions"));
+        }
+        push(subset, lib("Actions::terminateActions"));
+    }
+    // 8.3.17.10 checkIfActionUsageSubactionSpecialization, checkIfActionUsageSpecialization (an elseAction is
+    // an ActionUsage as the third input parameter, deriveIfActionUsageElseAction)
+    if m.specializes(M::IfActionUsage) {
+        if subaction {
+            push(subset, lib("Actions::Action::ifSubactions"));
+        }
+        let else_action = input_parameters(g, x)
+            .get(2)
+            .is_some_and(|p| g.metaclass(*p).specializes(M::ActionUsage));
+        if else_action {
+            push(subset, lib("Actions::ifThenElseActions"));
+        } else {
+            push(subset, lib("Actions::ifThenActions"));
+        }
+    }
+    // 8.3.17.19 checkWhileLoopActionUsageSubactionSpecialization, checkWhileLoopActionUsageSpecialization,
+    // 8.3.17.9 checkForLoopActionUsageSubactionSpecialization, checkForLoopActionUsageSpecialization
+    if m.specializes(M::WhileLoopActionUsage) {
+        if subaction {
+            push(subset, lib("Actions::Action::whileLoops"));
+        }
+        push(subset, lib("Actions::whileLoopActions"));
+    }
+    if m.specializes(M::ForLoopActionUsage) {
+        if subaction {
+            push(subset, lib("Actions::Action::forLoops"));
+        }
+        push(subset, lib("Actions::forLoopActions"));
+    }
+    // 8.3.17.13 checkMergeNodeSpecialization, 8.3.17.7 checkDecisionNodeSpecialization, 8.3.17.11 checkJoinNodeSpecialization
+    // (whose OCL names `Actions::Action::join`; read as `joins`, as 8.4.13.4 and Table 32 name it),
+    // 8.3.17.8 checkForkNodeSpecialization, 8.3.17.6 checkControlNodeSpecialization (whose OCL names
+    // `Action::Action::controls`; read as `Actions::Action::controls`; ADR 0028)
+    if m.specializes(M::MergeNode) {
+        push(subset, lib("Actions::Action::merges"));
+    }
+    if m.specializes(M::DecisionNode) {
+        push(subset, lib("Actions::Action::decisions"));
+    }
+    if m.specializes(M::JoinNode) {
+        push(subset, lib("Actions::Action::joins"));
+    }
+    if m.specializes(M::ForkNode) {
+        push(subset, lib("Actions::Action::forks"));
+    }
+    if m.specializes(M::ControlNode) {
+        push(subset, lib("Actions::Action::controls"));
+    }
+    // SysML 8.3.18.2 checkExhibitStateUsageSpecialization, 8.3.17.14 checkPerformActionUsageSpecialization
+    if m.specializes(M::ExhibitStateUsage) && part_owned {
+        push(subset, lib("Parts::Part::exhibitedStates"));
+    }
+    if m.specializes(M::PerformActionUsage) && part_owned {
+        push(subset, lib("Parts::Part::performedActions"));
+    }
+    // SysML 8.3.18.6 checkStateUsageExclusiveStateSpecialization,
+    // checkStateUsageSubstateSpecialization, checkStateUsageOwnedStateSpecialization,
+    // checkStateUsageSpecialization
+    if m.specializes(M::StateUsage) {
+        if is_substate_usage(db, here, false) {
+            push(subset, lib("States::StateAction::exclusiveStates"));
+        }
+        if is_substate_usage(db, here, true) {
+            push(subset, lib("States::StateAction::substates"));
+        }
+        if composite && part_owned {
+            push(subset, lib("Parts::Part::ownedStates"));
+        }
+        push(subset, lib("States::stateActions"));
+    }
+    // SysML 8.3.17.4 checkActionUsageOwnedActionSpecialization,
+    // checkActionUsageSubactionSpecialization, checkActionUsageSpecialization
+    if composite && part_owned {
+        push(subset, lib("Parts::Part::ownedActions"));
+    }
+    if subaction {
+        push(subset, lib("Actions::Action::subactions"));
+    }
+    push(subset, lib("Actions::actions"));
+}
+
 #[salsa::tracked(returns(ref), cycle_initial = no_globals, cycle_fn = settle_globals)]
 pub fn supertypes(
     db: &dyn salsa::Database,
@@ -796,6 +987,17 @@ pub(crate) fn instantiated_type(
         let op = g.string(x.ix(), Attr::Operator)?;
         return *operator_function(db, project, op.to_owned());
     }
+    // SysML 8.3.17.17 `TriggerInvocationExpression::instantiatedType()`: `Triggers::TriggerWhen`,
+    // `TriggerAt` or `TriggerAfter`, by its kind.
+    if g.metaclass(x.ix())
+        .specializes(M::TriggerInvocationExpression)
+    {
+        return match membership_kind(g, x.ix()) {
+            Some("when") => *library(db, project, "Triggers::TriggerWhen"),
+            Some("at") => *library(db, project, "Triggers::TriggerAt"),
+            _ => *library(db, project, "Triggers::TriggerAfter"),
+        };
+    }
     // The member element, written or, for an owned feature chain such as
     // `changeSignal.signalCondition()`, owned (KerML 8.2.5.8.3 InstantiatedTypeMember).
     let e = first_member_not(db, project, x, M::FeatureMembership)?;
@@ -878,6 +1080,14 @@ pub fn implied_generals(
                 push(sub, lib("Flows::Message"));
             }
             push(sub, lib("Flows::MessageAction"));
+        }
+        // SysML 8.3.18.5 checkStateDefinitionSpecialization, 8.3.17.3
+        // checkActionDefinitionSpecialization
+        if m.specializes(M::StateDefinition) {
+            push(sub, lib("States::StateAction"));
+        }
+        if m.specializes(M::ActionDefinition) {
+            push(sub, lib("Actions::Action"));
         }
         // SysML 8.3.15.2 checkAllocationDefinitionSpecialization, 8.3.14.2
         // checkInterfaceDefinitionBinarySpecialization, checkInterfaceDefinitionSpecialization,
@@ -977,6 +1187,27 @@ pub fn implied_generals(
                 .any(|t| metaclass(db, *t).specializes(kind))
         };
         let composite = g.flag(x, Attr::IsComposite);
+        // SysML 8.3.18.9 checkTransitionUsageTransitionFeatureSpecialization: the triggerAction,
+        // guardExpression and effectAction of a transition usage specialize the accepter, guard and
+        // effect of `Actions::TransitionAction`. (The OCL's guardExpression selects the trigger
+        // memberships; read with the guard ones, as the text says; ADR 0028.)
+        if owner.is_some_and(|t| metaclass(db, t).specializes(M::TransitionUsage)) {
+            match transition_feature_kind(g, x) {
+                Some("trigger") if m.specializes(M::AcceptActionUsage) => {
+                    push(subset, lib("Actions::TransitionAction::accepter"));
+                }
+                Some("guard") if m.specializes(M::Expression) => {
+                    push(
+                        subset,
+                        *library_inherited(db, project, "Actions::TransitionAction::guard"),
+                    );
+                }
+                Some("effect") if m.specializes(M::ActionUsage) => {
+                    push(subset, lib("Actions::TransitionAction::effect"));
+                }
+                _ => {}
+            }
+        }
         sysml_usage_generals(db, project, file, x, &push);
         // KerML 8.3.4.8.9–8.3.4.8.14 checkLiteral*Specialization, 8.3.4.8.16
         // checkNullExpression…, 8.3.4.8.15 checkMetadataAccessExpression…, 8.3.4.8.3
@@ -1274,6 +1505,67 @@ pub fn implied_generals(
         }
     }
 
+    // The end of a succession written without the feature it references: the source of its
+    // transition usage (SysML 8.3.18.9 checkTransitionUsageSuccessionSourceSpecialization, "a
+    // ReferenceSubsetting", Table 32), or the occurrence usage a succession shorthand gives
+    // (7.17.4; ADR 0028).
+    if let Some(f) = implied_end_reference(db, project, here) {
+        direct.push(Implied {
+            kind: M::ReferenceSubsetting,
+            general: f,
+            chain: None,
+        });
+    }
+    // SysML 8.3.18.9 checkTransitionUsagePayloadSpecialization: the payload parameter (the second
+    // input parameter) of a transition usage with a triggerAction subsets the chain of the
+    // triggerAction and its payloadParameter (`subsetsChain`).
+    if let Some(t) = owning_type(g, x).filter(|t| g.metaclass(*t).specializes(M::TransitionUsage)) {
+        if input_parameters(g, t).get(1) == Some(&x) {
+            if let Some(a) = transition_trigger(g, t) {
+                if let Some(p) = input_parameters(g, a).first() {
+                    direct.push(Implied {
+                        kind: M::Subsetting,
+                        general: at(file, *p),
+                        chain: Some(at(file, a)),
+                    });
+                }
+            }
+        }
+    }
+    // SysML 8.3.17.7 checkDecisionNodeOutgoingSuccessionSpecialization (whose OCL names
+    // `ControlPerformances::MergePerformance::outgoingHBLink`; read as DecisionPerformance's, as
+    // 8.4.13.4 and Table 32 name it; ADR 0028), 8.3.17.13
+    // checkMergeNodeIncomingSuccessionSpecialization: a succession from a decision node subsets
+    // its outgoingHBLink, one to a merge node its incomingHBLink (`subsetsChain(node, link)`).
+    if m.specializes(M::Succession) {
+        let ends = succession_ends(db, project, here);
+        let node = |f: &Option<Global>, kind: M| {
+            f.map(|f| chain_target(db, project, f))
+                .filter(|n| metaclass(db, *n).specializes(kind))
+        };
+        let mut link = |n: Option<Global>, name: &'static str| {
+            if let (Some(n), Some(l)) = (n, lib(name)) {
+                direct.push(Implied {
+                    kind: M::Subsetting,
+                    general: l,
+                    chain: Some(n),
+                });
+            }
+        };
+        if let Some(source) = ends.first() {
+            link(
+                node(source, M::DecisionNode),
+                "ControlPerformances::DecisionPerformance::outgoingHBLink",
+            );
+        }
+        for target in ends.iter().skip(1) {
+            link(
+                node(target, M::MergeNode),
+                "ControlPerformances::MergePerformance::incomingHBLink",
+            );
+        }
+    }
+
     let redefinitions = implied_redefinitions(db, project, file, ty).clone();
     // KerML 8.4.2: drop the specializations already implied, by an owned specialization, another
     // implied specialization, or an implied redefinition (which itself is never dropped).
@@ -1472,6 +1764,59 @@ pub fn implied_redefinitions(
         // KerML 8.3.4.9.5 checkPayloadFeatureRedefinition
         if m == M::PayloadFeature {
             redefine(lib("Transfers::Transfer::payload"));
+        }
+        // SysML 8.3.17.4 checkActionUsageStateActionRedefinition: an action usage owned through a
+        // StateSubactionMembership redefines the entryAction, doAction or exitAction of
+        // `States::StateAction`, by its kind.
+        if m.specializes(M::ActionUsage) {
+            match state_subaction_kind(g, x) {
+                Some("entry") => redefine(lib("States::StateAction::entryAction")),
+                Some("do") => redefine(lib("States::StateAction::doAction")),
+                Some("exit") => redefine(lib("States::StateAction::exitAction")),
+                _ => {}
+            }
+        }
+        if let Some(o) = owning_type(g, x) {
+            let om = g.metaclass(o);
+            let first = |t: ElementIx| owned_features(g, t).next();
+            // SysML 8.3.17.9 checkForLoopActionUsageVarRedefinition: the loopVariable (the first
+            // owned feature, a ReferenceUsage) redefines `Actions::ForLoopAction::var`.
+            if om.specializes(M::ForLoopActionUsage)
+                && first(o) == Some(x)
+                && m == M::ReferenceUsage
+            {
+                redefine(lib("Actions::ForLoopAction::var"));
+            }
+            // SysML 8.3.17.5 checkAssignmentActionUsageStartingAtRedefinition: the first owned
+            // feature of the target parameter (the first input parameter) redefines
+            // `AssignmentAction::target::startingAt`; checkAssignmentActionUsageAccessedFeature
+            // Redefinition (whose OCL names `AssigmentAction`; ADR 0028) and
+            // checkAssignmentActionUsageReferentRedefinition: the first owned feature of that one
+            // redefines its `accessedFeature` and the referent.
+            let target_of = |a: ElementIx| {
+                g.metaclass(a)
+                    .specializes(M::AssignmentActionUsage)
+                    .then(|| input_parameters(g, a).first().copied())
+                    .flatten()
+            };
+            if owning_type(g, o).and_then(target_of) == Some(o) && first(o) == Some(x) {
+                redefine(*library_inherited(
+                    db,
+                    project,
+                    "Actions::AssignmentAction::target::startingAt",
+                ));
+            }
+            let assignment = owning_type(g, o).and_then(|p| owning_type(g, p).map(|a| (p, a)));
+            if let Some((p, a)) = assignment {
+                if target_of(a) == Some(p) && first(p) == Some(o) && first(o) == Some(x) {
+                    redefine(*library_inherited(
+                        db,
+                        project,
+                        "Actions::AssignmentAction::target::startingAt::accessedFeature",
+                    ));
+                    redefine(assignment_referent(db, project, at(file, a)));
+                }
+            }
         }
     }
     redefinitions
@@ -1755,9 +2100,16 @@ pub fn default_multiplicity(db: &dyn salsa::Database, file: SourceFile, x: u32) 
     if !m.specializes(M::Usage) {
         return false;
     }
-    let Some(owner) = owning_type(g, e).map(|t| g.metaclass(t)) else {
+    let Some(owner_ix) = owning_type(g, e) else {
         return false;
     };
+    let owner = g.metaclass(owner_ix);
+    // The succession of a transition usage (TransitionSuccession : Succession, SysML 8.2.2.18.3)
+    // has its ends as a succession as usage does (7.13.5), as the pilot gives them (ADR 0028).
+    let transition_succession = owner.specializes(M::Succession)
+        && g.owning_relationship(owner_ix)
+            .and_then(|r| g.owning_related_element(r))
+            .is_some_and(|t| g.metaclass(t).specializes(M::TransitionUsage));
     let owns = |which: &dyn Fn(M) -> bool| {
         g.owned_relationships(e).iter().any(|r| {
             let rm = g.metaclass(*r);
@@ -1773,7 +2125,9 @@ pub fn default_multiplicity(db: &dyn salsa::Database, file: SourceFile, x: u32) 
         M::FlowDefinition,
         M::ConnectorAsUsage,
     ];
-    if g.flag(e, Attr::IsEnd) && connecting.iter().any(|k| owner.specializes(*k)) {
+    if g.flag(e, Attr::IsEnd)
+        && (transition_succession || connecting.iter().any(|k| owner.specializes(*k)))
+    {
         return !owns(&|_| false);
     }
     let kind = m.specializes(M::AttributeUsage)
@@ -1839,6 +2193,379 @@ pub(crate) fn is_constant(db: &dyn salsa::Database, project: Project, f: Global)
 
 fn in_fragment_global(db: &dyn salsa::Database, x: Global) -> bool {
     crate::resolve::in_fragment(db, x.file, x.index)
+}
+
+// ---- actions and states (SysML 8.3.17, 8.3.18) ----
+//
+// Read on the structure of the fragment and the queries of resolution, as the implied
+// relationships need them; the checks call the same functions, so the two cannot read a condition
+// differently.
+
+/// The `kind` of a StateSubactionMembership or TransitionFeatureMembership, stored.
+fn membership_kind(g: &Graph, r: ElementIx) -> Option<&'static str> {
+    match g.values(r, Attr::Kind).next() {
+        Some(sysml_model::Value::Enumeration(k)) => Some(k),
+        _ => None,
+    }
+}
+
+/// The kind of the StateSubactionMembership that owns `x`, if one does.
+fn state_subaction_kind(g: &Graph, x: ElementIx) -> Option<&'static str> {
+    let r = g.owning_relationship(x)?;
+    g.metaclass(r)
+        .specializes(M::StateSubactionMembership)
+        .then(|| membership_kind(g, r))
+        .flatten()
+}
+
+/// The kind of the TransitionFeatureMembership that owns `x`, if one does.
+fn transition_feature_kind(g: &Graph, x: ElementIx) -> Option<&'static str> {
+    let r = g.owning_relationship(x)?;
+    g.metaclass(r)
+        .specializes(M::TransitionFeatureMembership)
+        .then(|| membership_kind(g, r))
+        .flatten()
+}
+
+/// SysML 8.3.17.4 `ActionUsage::isSubactionUsage()`: `isComposite and owningType <> null and
+/// (owningType.oclIsKindOf(ActionDefinition) or owningType.oclIsKindOf(ActionUsage)) and
+/// (owningFeatureMembership.oclIsKindOf(StateSubactionMembership) implies
+/// owningFeatureMembership.oclAsType(StateSubactionMembership).kind = StateSubactionKind::do)`.
+pub(crate) fn is_subaction_usage(db: &dyn salsa::Database, u: Global) -> bool {
+    if !in_fragment_global(db, u) {
+        return false;
+    }
+    let l = structure(db, u.file);
+    let g = l.graph();
+    let x = u.ix();
+    g.flag(x, Attr::IsComposite)
+        && owning_type(g, x).is_some_and(|t| {
+            let m = g.metaclass(t);
+            m.specializes(M::ActionDefinition) || m.specializes(M::ActionUsage)
+        })
+        && state_subaction_kind(g, x).is_none_or(|k| k == "do")
+}
+
+/// SysML 8.3.18.6 `StateUsage::isSubstateUsage(isParallel)`: `isComposite and owningType <> null
+/// and (owningType.oclIsKindOf(StateDefinition) and owningType.oclAsType(StateDefinition)
+/// .isParallel = isParallel or owningType.oclIsKindOf(StateUsage) and
+/// owningType.oclAsType(StateUsage).isParallel = isParallel) and not
+/// owningFeatureMembership.oclIsKindOf(StateSubactionMembership)`.
+pub(crate) fn is_substate_usage(db: &dyn salsa::Database, u: Global, parallel: bool) -> bool {
+    if !in_fragment_global(db, u) {
+        return false;
+    }
+    let l = structure(db, u.file);
+    let g = l.graph();
+    let x = u.ix();
+    g.flag(x, Attr::IsComposite)
+        && owning_type(g, x).is_some_and(|t| {
+            let m = g.metaclass(t);
+            (m.specializes(M::StateDefinition) || m.specializes(M::StateUsage))
+                && g.flag(t, Attr::IsParallel) == parallel
+        })
+        && state_subaction_kind(g, x).is_none()
+}
+
+/// SysML 8.3.17.2 `AcceptActionUsage::isTriggerAction()`: `owningType <> null and
+/// owningType.oclIsKindOf(TransitionUsage) and
+/// owningType.oclAsType(TransitionUsage).triggerAction->includes(self)`: owned through a
+/// TransitionFeatureMembership of kind trigger (deriveTransitionUsageTriggerAction).
+pub(crate) fn is_trigger_action(db: &dyn salsa::Database, u: Global) -> bool {
+    if !in_fragment_global(db, u) {
+        return false;
+    }
+    let l = structure(db, u.file);
+    let g = l.graph();
+    let x = u.ix();
+    g.metaclass(x).specializes(M::AcceptActionUsage)
+        && owning_type(g, x).is_some_and(|t| g.metaclass(t).specializes(M::TransitionUsage))
+        && transition_feature_kind(g, x) == Some("trigger")
+}
+
+/// The member element of a membership of the fragment: the element an OwningMembership owns,
+/// else the one its name resolves to (KerML 8.3.2.4.5, 8.3.2.4.6).
+fn membership_member(
+    db: &dyn salsa::Database,
+    project: Project,
+    file: SourceFile,
+    r: ElementIx,
+) -> Option<Global> {
+    let l = structure(db, file);
+    let g = l.graph();
+    if g.metaclass(r).specializes(M::OwningMembership) {
+        return g.owned_related_elements(r).first().map(|e| at(file, *e));
+    }
+    end_of(db, project, at(file, r), sysml_model::Slot::Target)
+}
+
+/// SysML 8.3.18.9 `TransitionUsage::sourceFeature()`: the first member owned through a Membership
+/// that is not a FeatureMembership that is a Feature whose featureTarget is an ActionUsage.
+pub(crate) fn transition_source_feature(
+    db: &dyn salsa::Database,
+    project: Project,
+    t: Global,
+) -> Option<Global> {
+    if !in_fragment_global(db, t) {
+        return None;
+    }
+    let l = structure(db, t.file);
+    let g = l.graph();
+    g.owned_relationships(t.ix())
+        .iter()
+        .filter(|r| {
+            let m = g.metaclass(**r);
+            m.specializes(M::Membership) && !m.specializes(M::FeatureMembership)
+        })
+        .filter_map(|r| membership_member(db, project, t.file, *r))
+        .find(|f| {
+            metaclass(db, *f).specializes(M::Feature)
+                && metaclass(db, chain_target(db, project, *f)).specializes(M::ActionUsage)
+        })
+}
+
+/// SysML 8.3.18.9 deriveTransitionUsageSource: `sourceFeature().featureTarget`. A transition that
+/// writes no source (TargetTransitionUsage, GuardedTargetSuccession, DefaultTargetSuccession) has
+/// the one its notation gives: "the closest lexically previous state usage", or the entry action
+/// (7.18.3), in a state; the nearest lexically previous occurrence usage other than a transition
+/// (7.17.5), in an action (ADR 0028).
+pub(crate) fn transition_source(
+    db: &dyn salsa::Database,
+    project: Project,
+    t: Global,
+) -> Option<Global> {
+    if !in_fragment_global(db, t) || !metaclass(db, t).specializes(M::TransitionUsage) {
+        return None;
+    }
+    if let Some(f) = transition_source_feature(db, project, t) {
+        return Some(chain_target(db, project, f));
+    }
+    let l = structure(db, t.file);
+    let g = l.graph();
+    let in_state = owning_type(g, t.ix()).is_some_and(|o| {
+        let m = g.metaclass(o);
+        m.specializes(M::StateDefinition) || m.specializes(M::StateUsage)
+    });
+    previous_occurrence(db, project, t, in_state)
+}
+
+/// The occurrence usage lexically previous to the member `x` of its namespace (SysML 7.17.4): the
+/// member element of the nearest earlier membership that is an occurrence usage, skipping other
+/// usages and conditional successions (transition usages). With `states`, the nearest state usage
+/// or entry action instead (7.18.3).
+pub(crate) fn previous_occurrence(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+    states: bool,
+) -> Option<Global> {
+    neighbor_occurrence(db, project, x, states, true)
+}
+
+/// The occurrence usage lexically next to the member `x` of its namespace: the usage that a
+/// source succession leads to (SysML 8.2.2.9.3, 7.17.4).
+pub(crate) fn next_occurrence(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> Option<Global> {
+    neighbor_occurrence(db, project, x, false, false)
+}
+
+fn neighbor_occurrence(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+    states: bool,
+    before: bool,
+) -> Option<Global> {
+    if !in_fragment_global(db, x) {
+        return None;
+    }
+    let l = structure(db, x.file);
+    let g = l.graph();
+    let r = g.owning_relationship(x.ix())?;
+    let ns = g.owning_related_element(r)?;
+    let rels = g.owned_relationships(ns);
+    let i = rels.iter().position(|o| *o == r)?;
+    let candidates: Vec<ElementIx> = if before {
+        rels[..i].iter().rev().copied().collect()
+    } else {
+        rels[i + 1..].to_vec()
+    };
+    candidates
+        .into_iter()
+        .filter(|o| g.metaclass(*o).specializes(M::Membership))
+        .filter_map(|o| membership_member(db, project, x.file, o).map(|e| (o, e)))
+        .find(|(o, e)| {
+            let m = metaclass(db, *e);
+            if states {
+                m.specializes(M::StateUsage)
+                    || (g.metaclass(*o).specializes(M::StateSubactionMembership)
+                        && membership_kind(g, *o) == Some("entry"))
+            } else {
+                m.specializes(M::OccurrenceUsage) && !m.specializes(M::TransitionUsage)
+            }
+        })
+        .map(|(_, e)| e)
+}
+
+/// The feature an end of a connector references (KerML 8.3.4.5.3 `relatedFeature`): the target
+/// of its written ReferenceSubsetting, else of the one implied for it (`implied_end_reference`).
+fn end_reference(db: &dyn salsa::Database, project: Project, end: Global) -> Option<Global> {
+    let l = structure(db, end.file);
+    let g = l.graph();
+    g.owned_relationships(end.ix())
+        .iter()
+        .find(|r| g.metaclass(**r) == M::ReferenceSubsetting)
+        .map(|r| end_of(db, project, at(end.file, *r), sysml_model::Slot::Target))
+        .unwrap_or_else(|| implied_end_reference(db, project, end))
+}
+
+/// The feature that an end of a succession written without one is implied to reference (ADR
+/// 0028): for the succession of a transition usage, the source of the transition
+/// (checkTransitionUsageSuccessionSourceSpecialization, SysML 8.3.18.9); for a succession of the
+/// succession shorthands (SourceSuccession, TargetSuccession), the occurrence usage lexically
+/// previous to it for its first end and, for its second, the one it leads to (SysML 7.17.4).
+pub(crate) fn implied_end_reference(
+    db: &dyn salsa::Database,
+    project: Project,
+    end: Global,
+) -> Option<Global> {
+    if !in_fragment_global(db, end) {
+        return None;
+    }
+    let l = structure(db, end.file);
+    let g = l.graph();
+    let e = end.ix();
+    if !g.flag(e, Attr::IsEnd)
+        || g.owned_relationships(e).iter().any(|r| {
+            let m = g.metaclass(*r);
+            m == M::ReferenceSubsetting || m == M::FeatureChaining
+        })
+    {
+        return None;
+    }
+    let s = owning_type(g, e).filter(|s| g.metaclass(*s).specializes(M::Succession))?;
+    let position = owned_features(g, s)
+        .filter(|f| g.flag(*f, Attr::IsEnd))
+        .position(|f| f == e)?;
+    let owner = g
+        .owning_relationship(s)
+        .and_then(|r| g.owning_related_element(r));
+    if let Some(t) = owner.filter(|t| g.metaclass(*t).specializes(M::TransitionUsage)) {
+        return (position == 0)
+            .then(|| transition_source(db, project, at(end.file, t)))
+            .flatten();
+    }
+    if !g.metaclass(s).specializes(M::SuccessionAsUsage) {
+        return None;
+    }
+    match position {
+        0 => previous_occurrence(db, project, at(end.file, s), false),
+        1 => next_occurrence(db, project, at(end.file, s)),
+        _ => None,
+    }
+}
+
+/// The features a succession of the fragment relates (KerML 8.3.4.5.3 `relatedFeature`), as
+/// `end_reference` gives them, by end.
+fn succession_ends(db: &dyn salsa::Database, project: Project, s: Global) -> Vec<Option<Global>> {
+    let l = structure(db, s.file);
+    let g = l.graph();
+    owned_features(g, s.ix())
+        .filter(|f| g.flag(*f, Attr::IsEnd))
+        .map(|f| end_reference(db, project, at(s.file, f)))
+        .collect()
+}
+
+/// `parameter` of a Behavior or Step (KerML 8.3.4.6.2, 8.3.4.6.3 `directedFeature`): its features
+/// with a direction, the owned ones first, then the inherited ones, read on the queries of
+/// resolution.
+fn parameters(db: &dyn salsa::Database, project: Project, t: Global) -> Vec<Global> {
+    if !in_fragment_global(db, t) {
+        return Vec::new();
+    }
+    let directed = |x: &Global| {
+        in_fragment_global(db, *x)
+            && structure(db, x.file)
+                .graph()
+                .values(x.ix(), Attr::Direction)
+                .next()
+                .is_some()
+    };
+    let owned = owned_memberships(db, project, t.file, t.index);
+    let inherited = crate::resolve::inherited_memberships(db, project, t.file, t.index, false);
+    owned
+        .iter()
+        .chain(inherited.iter().filter(|e| !e.hidden))
+        .filter(|e| metaclass(db, e.membership).specializes(M::FeatureMembership))
+        .filter_map(|e| member_element(db, project, e))
+        .filter(directed)
+        .collect()
+}
+
+/// The receiver parameter of an accept action usage or a TriggerInvocationExpression (SysML 8.4.1
+/// Table 33, checkAcceptActionUsageReceiverBindingConnector): the parameter named `receiver`, the
+/// name `Transfers::AcceptPerformance` and the `Triggers` functions give it. The OCL's
+/// `parameter->at(2)` depends on which inherited parameters the owned ones redefine, which the
+/// parameters of an action node do not by position (ADR 0020), so it is read by role (ADR 0028).
+pub(crate) fn receiver_parameter(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> Option<Global> {
+    parameters(db, project, x).into_iter().find(|p| {
+        crate::resolve::effective_names(db, project, p.file, p.index)
+            .0
+            .as_deref()
+            == Some("receiver")
+    })
+}
+
+/// SysML 8.3.17.5 deriveAssignmentActionUsageReferent: the first member that is a Feature owned
+/// through a membership that is not a FeatureMembership.
+pub(crate) fn assignment_referent(
+    db: &dyn salsa::Database,
+    project: Project,
+    a: Global,
+) -> Option<Global> {
+    if !in_fragment_global(db, a) {
+        return None;
+    }
+    let l = structure(db, a.file);
+    let g = l.graph();
+    g.owned_relationships(a.ix())
+        .iter()
+        .filter(|r| {
+            let m = g.metaclass(**r);
+            m.specializes(M::Membership) && !m.specializes(M::FeatureMembership)
+        })
+        .filter_map(|r| membership_member(db, project, a.file, *r))
+        .find(|f| metaclass(db, *f).specializes(M::Feature))
+}
+
+/// SysML 8.3.18.9 deriveTransitionUsageTriggerAction, first: the AcceptActionUsage a transition
+/// usage owns through a TransitionFeatureMembership of kind trigger.
+pub(crate) fn transition_trigger(g: &Graph, t: ElementIx) -> Option<ElementIx> {
+    owned_features(g, t).find(|f| {
+        g.metaclass(*f).specializes(M::AcceptActionUsage)
+            && transition_feature_kind(g, *f) == Some("trigger")
+    })
+}
+
+/// SysML 8.3.17.4 `ActionUsage::inputParameters()`: `input->select(f | f.owner = self)`: the
+/// owned features with direction in or inout, in order, read on the structure: a parameter of an
+/// action node is written with its direction (8.2.2.17; ADR 0027).
+pub(crate) fn input_parameters(g: &Graph, x: ElementIx) -> Vec<ElementIx> {
+    owned_features(g, x)
+        .filter(|f| {
+            matches!(
+                g.values(*f, Attr::Direction).next(),
+                Some(sysml_model::Value::Enumeration("in" | "inout"))
+            )
+        })
+        .collect()
 }
 
 /// `endFeature` (KerML 8.3.3.1.10) as the derived property gives it: the owned end features,
@@ -2037,6 +2764,62 @@ pub fn implied_bindings(
                 if let Some(er) = *result_parameter(db, project, file, e.index() as u32) {
                     out.push(owned(BindingEnd::Feature(r), BindingEnd::Feature(er)));
                 }
+            }
+        }
+    }
+    // SysML 8.3.18.9 checkTransitionUsageSuccessionBindingConnector and
+    // checkTransitionUsageSourceBindingConnector: a transition usage owns (as members, featured as
+    // the transition is; 8.4.14.3) a binding of its succession to
+    // `TransitionPerformances::TransitionPerformance::transitionLink`, and one of its source to its
+    // transitionLinkSource parameter (the first input parameter).
+    if m.specializes(M::TransitionUsage) {
+        let member = |a: Global, b: Global| Binding {
+            ends: [BindingEnd::Feature(a), BindingEnd::Feature(b)],
+            featuring: BindingFeaturing::Copy,
+        };
+        let succession = g
+            .owned_relationships(f)
+            .iter()
+            .filter(|r| g.metaclass(**r).specializes(M::Membership))
+            .filter_map(|r| g.owned_related_elements(*r).first())
+            .find(|e| g.metaclass(**e).specializes(M::Succession));
+        let link = *library(
+            db,
+            project,
+            "TransitionPerformances::TransitionPerformance::transitionLink",
+        );
+        if let (Some(s), Some(l)) = (succession, link) {
+            out.push(member(at(file, *s), l));
+        }
+        let source = transition_source(db, project, here);
+        if let (Some(s), Some(p)) = (source, input_parameters(g, f).first()) {
+            out.push(member(s, at(file, *p)));
+        }
+    }
+    // SysML 8.3.17.2 checkAcceptActionUsageReceiverBindingConnector: an accept action usage whose
+    // payloadArgument is a TriggerInvocationExpression owns a binding of its second parameter (its
+    // receiver) to the invocation's second parameter, through the invocation when it is inherited.
+    if m.specializes(M::AcceptActionUsage) {
+        let invocation = input_parameters(g, f)
+            .first()
+            .and_then(|p| {
+                g.owned_relationships(*p)
+                    .iter()
+                    .find(|r| g.metaclass(**r).specializes(M::FeatureValue))
+            })
+            .and_then(|r| g.owned_related_elements(*r).first().copied())
+            .filter(|v| g.metaclass(*v).specializes(M::TriggerInvocationExpression));
+        if let Some(i) = invocation {
+            let ig = at(file, i);
+            let receiver = receiver_parameter(db, project, here);
+            let other = receiver_parameter(db, project, ig);
+            if let (Some(r), Some(o)) = (receiver, other) {
+                let end = if o.file == file && g.owner(o.ix()) == Some(i) {
+                    BindingEnd::Feature(o)
+                } else {
+                    BindingEnd::Chain(ig, o)
+                };
+                out.push(owned(BindingEnd::Feature(r), end));
             }
         }
     }

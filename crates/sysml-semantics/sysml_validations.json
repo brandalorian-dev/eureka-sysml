@@ -3,8 +3,8 @@
   "about": "Every validate\u2026 constraint of the SysML metaclasses (SysML.xmi), with its status in sysml-semantics (step 1b.3). Kept equal to SysML.xmi by tests/sysml_validations_inventory.rs. done: implemented by the function in sysml_semantics::sysml_validate, listed in VALIDATIONS there, and tested by the test of the same name in tests/sysml_validate.rs, with a model that violates it unless negative says why no text can, and that the negative test comes with interchange input in step 1b.6; open: not yet, with the PR of step 1b.3 it waits for.",
   "validations": {
     "AcceptActionUsage::validateAcceptActionUsageParameters": {
-      "status": "open",
-      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+      "status": "done",
+      "function": "validate_accept_action_usage_parameters"
     },
     "ActorMembership::validateActorMembershipOwningType": {
       "status": "open",
@@ -15,12 +15,13 @@
       "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
     },
     "AssignmentActionUsage::validateAssignmentActionUsage": {
-      "status": "open",
-      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+      "status": "done",
+      "function": "validate_assignment_action_usage"
     },
     "AssignmentActionUsage::validateAssignmentActionUsageReferent": {
-      "status": "open",
-      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+      "status": "done",
+      "function": "validate_assignment_action_usage_referent",
+      "negative": "step 1b.6: the grammar writes the referent of every assignment (SysML 8.2.2.17.5)"
     },
     "AttributeDefinition::validateAttributeDefinitionFeatures": {
       "status": "done",
@@ -75,28 +76,30 @@
       "negative": "step 1b.6: a connection definition is always sufficient (its default, SysML 8.3.13.3), and no text can declare it otherwise"
     },
     "ControlNode::validateControlNodeIncomingSuccessions": {
-      "status": "open",
-      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+      "status": "done",
+      "function": "validate_control_node_incoming_successions"
     },
     "ControlNode::validateControlNodeIsComposite": {
-      "status": "open",
-      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+      "status": "done",
+      "function": "validate_control_node_is_composite",
+      "negative": "step 1b.6: the grammar writes every control node composite (SysML 8.2.2.17.3)"
     },
     "ControlNode::validateControlNodeOutgoingSuccessions": {
-      "status": "open",
-      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+      "status": "done",
+      "function": "validate_control_node_outgoing_successions"
     },
     "ControlNode::validateControlNodeOwningType": {
-      "status": "open",
-      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+      "status": "done",
+      "function": "validate_control_node_owning_type",
+      "negative": "step 1b.6: the grammar writes control nodes only in action bodies (SysML 8.2.2.17.3)"
     },
     "DecisionNode::validateDecisionNodeIncomingSuccessions": {
-      "status": "open",
-      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+      "status": "done",
+      "function": "validate_decision_node_incoming_successions"
     },
     "DecisionNode::validateDecisionNodeOutgoingSuccessions": {
-      "status": "open",
-      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+      "status": "done",
+      "function": "validate_decision_node_outgoing_successions"
     },
     "Definition::validateDefinitionVariationIsAbstract": {
       "status": "done",
@@ -126,8 +129,8 @@
       "function": "validate_event_occurrence_usage_reference"
     },
     "ExhibitStateUsage::validateExhibitStateUsageReference": {
-      "status": "open",
-      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+      "status": "done",
+      "function": "validate_exhibit_state_usage_reference"
     },
     "Expose::validateExposeIsImportAll": {
       "status": "open",
@@ -146,40 +149,43 @@
       "function": "validate_flow_definition_flow_ends"
     },
     "ForLoopActionUsage::validateForLoopActionUsageLoopVariable": {
-      "status": "open",
-      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+      "status": "done",
+      "function": "validate_for_loop_action_usage_loop_variable",
+      "negative": "step 1b.6: the grammar writes the loop variable first (SysML 8.2.2.17.7)"
     },
     "ForLoopActionUsage::validateForLoopActionUsageParameters": {
-      "status": "open",
-      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+      "status": "done",
+      "function": "validate_for_loop_action_usage_parameters",
+      "negative": "step 1b.6: the grammar writes the sequence and the body of every for loop (SysML 8.2.2.17.7)"
     },
     "ForkNode::validateForkNodeIncomingSuccessions": {
-      "status": "open",
-      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+      "status": "done",
+      "function": "validate_fork_node_incoming_successions"
     },
     "FramedConcernMembership::validateFramedConcernMembershipConstraintKind": {
       "status": "open",
       "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
     },
     "IfActionUsage::validateIfActionUsageParameters": {
-      "status": "open",
-      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+      "status": "done",
+      "function": "validate_if_action_usage_parameters",
+      "negative": "step 1b.6: the grammar writes the test and the then clause of every if action (SysML 8.2.2.17.7)"
     },
     "IncludeUseCaseUsage::validateIncludeUseCaseUsageReference": {
       "status": "open",
       "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
     },
     "JoinNode::validateJoinNodeOutgoingSuccessions": {
-      "status": "open",
-      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+      "status": "done",
+      "function": "validate_join_node_outgoing_successions"
     },
     "MergeNode::validateMergeNodeIncomingSuccessions": {
-      "status": "open",
-      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+      "status": "done",
+      "function": "validate_merge_node_incoming_successions"
     },
     "MergeNode::validateMergeNodeOutgoingSuccessions": {
-      "status": "open",
-      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+      "status": "done",
+      "function": "validate_merge_node_outgoing_successions"
     },
     "ObjectiveMembership::validateObjectiveMembershipIsComposite": {
       "status": "open",
@@ -211,8 +217,8 @@
       "function": "validate_part_usage_part_definition"
     },
     "PerformActionUsage::validatePerformActionUsageReference": {
-      "status": "open",
-      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+      "status": "done",
+      "function": "validate_perform_action_usage_reference"
     },
     "PortDefinition::validatePortDefinitionConjugatedPortDefinition": {
       "status": "done",
@@ -276,76 +282,81 @@
       "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
     },
     "SendActionUsage::validateSendActionParameters": {
-      "status": "open",
-      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+      "status": "done",
+      "function": "validate_send_action_parameters"
     },
     "StakeholderMembership::validateStakeholderMembershipOwningType": {
       "status": "open",
       "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
     },
     "StateDefinition::validateStateDefinitionParallelSubactions": {
-      "status": "open",
-      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+      "status": "done",
+      "function": "validate_state_definition_parallel_subactions"
     },
     "StateDefinition::validateStateDefinitionStateSubactionKind": {
-      "status": "open",
-      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+      "status": "done",
+      "function": "validate_state_definition_state_subaction_kind"
     },
     "StateSubactionMembership::validateStateSubactionMembershipOwningType": {
-      "status": "open",
-      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+      "status": "done",
+      "function": "validate_state_subaction_membership_owning_type",
+      "negative": "step 1b.6: the grammar writes entry, do and exit actions only in state bodies (SysML 8.2.2.18.1)"
     },
     "StateUsage::validateStateUsageParallelSubactions": {
-      "status": "open",
-      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+      "status": "done",
+      "function": "validate_state_usage_parallel_subactions"
     },
     "StateUsage::validateStateUsageStateSubactionKind": {
-      "status": "open",
-      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+      "status": "done",
+      "function": "validate_state_usage_state_subaction_kind"
     },
     "SubjectMembership::validateSubjectMembershipOwningType": {
       "status": "open",
       "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
     },
     "TransitionFeatureMembership::validateTransitionFeatureMembershipEffectAction": {
-      "status": "open",
-      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+      "status": "done",
+      "function": "validate_transition_feature_membership_effect_action",
+      "negative": "step 1b.6: the grammar writes an action usage as the effect (SysML 8.2.2.18.3)"
     },
     "TransitionFeatureMembership::validateTransitionFeatureMembershipGuardExpression": {
-      "status": "open",
-      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+      "status": "done",
+      "function": "validate_transition_feature_membership_guard_expression"
     },
     "TransitionFeatureMembership::validateTransitionFeatureMembershipOwningType": {
-      "status": "open",
-      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+      "status": "done",
+      "function": "validate_transition_feature_membership_owning_type",
+      "negative": "step 1b.6: the grammar writes transition features only in transition usages (SysML 8.2.2.17.8, 8.2.2.18.3)"
     },
     "TransitionFeatureMembership::validateTransitionFeatureMembershipTriggerAction": {
-      "status": "open",
-      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+      "status": "done",
+      "function": "validate_transition_feature_membership_trigger_action",
+      "negative": "step 1b.6: the grammar writes an accept action usage as the trigger (SysML 8.2.2.18.3)"
     },
     "TransitionUsage::validateTransitionUsageParameters": {
-      "status": "open",
-      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+      "status": "done",
+      "function": "validate_transition_usage_parameters",
+      "negative": "step 1b.6: the lowering gives every transition usage its transitionLinkSource parameter, and the payload parameter with a trigger (ADR 0027)"
     },
     "TransitionUsage::validateTransitionUsageSuccession": {
-      "status": "open",
-      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+      "status": "done",
+      "function": "validate_transition_usage_succession"
     },
     "TransitionUsage::validateTransitionUsageTriggerActions": {
-      "status": "open",
-      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+      "status": "done",
+      "function": "validate_transition_usage_trigger_actions"
     },
     "TriggerInvocationExpression::validateTriggerInvocationExpressionAfterArgument": {
-      "status": "open",
-      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+      "status": "done",
+      "function": "validate_trigger_invocation_expression_after_argument"
     },
     "TriggerInvocationExpression::validateTriggerInvocationExpressionAtArgument": {
-      "status": "open",
-      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+      "status": "done",
+      "function": "validate_trigger_invocation_expression_at_argument"
     },
     "TriggerInvocationExpression::validateTriggerInvocationExpressionWhenArgument": {
-      "status": "open",
-      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+      "status": "done",
+      "function": "validate_trigger_invocation_expression_when_argument"
     },
     "Usage::validateUsageIsReferential": {
       "status": "done",
@@ -382,8 +393,9 @@
       "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
     },
     "WhileLoopActionUsage::validateWhileLoopActionUsage": {
-      "status": "open",
-      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+      "status": "done",
+      "function": "validate_while_loop_action_usage",
+      "negative": "step 1b.6: the grammar writes the test (or an empty parameter for loop) and the body of every while loop (SysML 8.2.2.17.7)"
     }
   }
 }

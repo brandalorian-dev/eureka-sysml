@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The SysML semantics that no `check…` constraint of `SysML.xmi` names (step 1b.3): the default
 //! multiplicity `[1..1]` of SysML 7.6.3 and 7.13.2, `mayTimeVary` (SysML 8.3.6.4) as the
-//! `isVariable` of a usage, and the constancy of an end usage that may time vary (SysML 8.4.2.2); ADR 0028.
+//! `isVariable` of a usage, the constancy of an end usage that may time vary (SysML 8.4.2.2), the
+//! direction of a flow feature (8.2.2.16), the sources and targets of the succession shorthands and
+//! of transitions written without a source (7.17.4, 7.17.5, 7.18.3), where a transition's names
+//! resolve, and the name of its payload parameter (8.3.6.3); ADR 0028.
 
 mod common;
 
@@ -248,4 +251,137 @@ fn a_flow_feature_has_the_direction_of_the_feature_it_redefines() {
             .any(|v| v.constraint == "validateRedefinitionDirectionConformance"),
         "{violations:?}"
     );
+}
+
+/// The features a connector at `path` relates, by their qualified names or paths.
+fn related(m: &Model, path: &str) -> Vec<String> {
+    d::related_feature(&m.db, m.project, m.get(path))
+        .into_iter()
+        .map(|f| {
+            let f = d::feature_target(&m.db, m.project, f);
+            d::qualified_name(&m.db, m.project, f)
+                .as_deref()
+                .map(str::to_owned)
+                .unwrap_or_else(|| d::path(&m.db, m.project, f).to_string())
+        })
+        .collect()
+}
+
+#[test]
+fn a_succession_shorthand_relates_the_occurrences_lexically_around_it() {
+    // SysML 7.17.4: "then action a2" leads from the occurrence lexically previous to the usage it
+    // precedes; "then a3" after a fork leads from it, skipping the successions between
+    let m = sysml_model_with_library(
+        "action def A {
+            action a1;
+            then action a2;
+            fork f;
+                then a3;
+                then a4;
+            action a3; action a4;
+        }",
+    );
+    assert_eq!(related(&m, "A::SuccessionAsUsage#1"), ["A::a1", "A::a2"]);
+    assert_eq!(related(&m, "A::SuccessionAsUsage#2"), ["A::f", "A::a3"]);
+    assert_eq!(related(&m, "A::SuccessionAsUsage#3"), ["A::f", "A::a4"]);
+}
+
+#[test]
+fn a_transition_without_a_source_leaves_the_state_or_entry_action_before_it() {
+    // SysML 7.18.3: "the source is taken to be the closest lexically previous state usage", which
+    // "can also be used when the transition source is the entry action"
+    let m = sysml_model_with_library(
+        "state def S {
+            entry action initial;
+            then s1;
+            state s1;
+            accept x then s2;
+            state s2;
+        }",
+    );
+    assert_eq!(
+        related(&m, "S::SuccessionAsUsage#1"),
+        ["S::initial", "S::s1"]
+    );
+    let t = m.get("S::TransitionUsage#1");
+    assert_eq!(
+        d::transition_source(&m.db, m.project, t),
+        Some(m.get("S::s1"))
+    );
+    assert_eq!(
+        related(&m, "S::TransitionUsage#1::Succession#1"),
+        ["S::s1", "S::s2"]
+    );
+}
+
+#[test]
+fn a_transition_names_the_features_of_the_state_it_is_in() {
+    // the source and target of a transition resolve in its owning namespace, not among the
+    // `start` and `done` the transition inherits from Actions::Action (ADR 0028): here those of
+    // the state, StateAction's `start` and `done`, which are states
+    let m = sysml_model_with_library("state s { transition t first start accept x then done; }");
+    let t = m.get("s::t");
+    let source = d::transition_source(&m.db, m.project, t).expect("a source");
+    assert_eq!(
+        d::qualified_name(&m.db, m.project, source).as_deref(),
+        Some("States::StateAction::start")
+    );
+    assert_eq!(
+        related(&m, "s::t::Succession#1")[1],
+        "States::StateAction::done"
+    );
+}
+
+#[test]
+fn the_payload_parameter_of_a_transition_has_the_name_of_its_trigger_payload() {
+    // SysML 8.3.6.3 `ReferenceUsage::namingFeature()`: so a guard can name the payload
+    let m = sysml_model_with_library(
+        "state def S { state s1; transition t first s1 accept sig : ScalarValues::Integer if sig > 0 then s1; }",
+    );
+    let payload = m.get("S::t::ReferenceUsage#2");
+    assert_eq!(
+        d::effective_name(&m.db, m.project, payload).as_deref(),
+        Some("sig")
+    );
+    let open: Vec<_> = sysml_semantics::resolved_names(&m.db, m.project, m.file)
+        .iter()
+        .filter(|n| n.target.is_none())
+        .collect();
+    assert!(open.is_empty(), "{open:?}");
+}
+
+#[test]
+fn a_trigger_invocation_instantiates_its_trigger_function() {
+    // SysML 8.3.17.17 `instantiatedType()`: Triggers::TriggerWhen, TriggerAt or TriggerAfter
+    let m = sysml_model_with_library(
+        "action def A { ref t; action w accept when true; action a2 accept at t; action af accept after t; }",
+    );
+    for (path, function) in [
+        ("A::w", "Triggers::TriggerWhen"),
+        ("A::a2", "Triggers::TriggerAt"),
+        ("A::af", "Triggers::TriggerAfter"),
+    ] {
+        let x = m.get(&format!(
+            "{path}::ReferenceUsage#1::TriggerInvocationExpression#1"
+        ));
+        let t = d::instantiated_type(&m.db, m.project, x).expect("a type");
+        assert_eq!(
+            d::qualified_name(&m.db, m.project, t).as_deref(),
+            Some(function)
+        );
+    }
+}
+
+#[test]
+fn the_ends_of_a_transition_succession_have_the_default_multiplicity() {
+    // a transition's succession (a Succession, SysML 8.2.2.18.3) has its ends as a succession as
+    // usage does (7.13.5), as the pilot gives them (ADR 0028)
+    let m = sysml_model_with_library("state def S { state s1; transition t first s1 then s1; }");
+    let ends = d::owned_end_feature(&m.db, m.project, m.get("S::t::Succession#1"));
+    assert_eq!(ends.len(), 2);
+    for e in ends {
+        assert!(sysml_semantics::default_multiplicity(
+            &m.db, m.file, e.index
+        ));
+    }
 }
