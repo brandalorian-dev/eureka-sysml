@@ -844,7 +844,7 @@ fn a_conjugated_port_typing_resolves_to_the_conjugate_of_the_port_definition() {
     );
     let project = Project::new(&db, vec![file]);
     expect![[r#"
-        ConjugatedPortTyping Q -> P::Q::(ConjugatedPortDefinition)
+        ConjugatedPortTyping Q -> P::Q::~Q
         ConjugatedPortTyping N -> unresolved
     "#]]
     .assert_eq(&resolutions(&db, project, file));
@@ -865,7 +865,7 @@ fn a_conjugated_port_definition_has_the_members_of_its_original() {
     );
     let project = Project::new(&db, vec![file]);
     expect![[r#"
-        ConjugatedPortTyping Q -> P::Q::(ConjugatedPortDefinition)
+        ConjugatedPortTyping Q -> P::Q::~Q
         FeatureChaining p -> P::p
         FeatureChaining q -> P::p::q
         FeatureChaining x -> P::Q::x
@@ -890,7 +890,7 @@ fn a_conjugated_port_definition_is_that_of_the_port_definition_it_is_owned_by() 
     );
     let project = Project::new(&db, vec![file]);
     expect![[r#"
-        ConjugatedPortTyping Q -> P::p::Q::(ConjugatedPortDefinition)
+        ConjugatedPortTyping Q -> P::p::Q::~Q
         FeatureChaining p -> P::p
         FeatureChaining q -> P::p::q
         FeatureChaining y -> P::p::Q::y

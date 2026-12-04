@@ -5,16 +5,16 @@
 use sysml_semantics::image::FileImage;
 
 /// The version of this format. Changing [`Snapshot`] or what it holds changes it.
-pub const FORMAT: u32 = 2;
+pub const FORMAT: u32 = 3;
 
 /// What a snapshot was made from. A snapshot whose header is not the crate's own is not loaded.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Header {
     /// [`FORMAT`].
     pub format: u32,
-    /// The release of the libraries, as the URL of their archives gives it, for example
-    /// `https://www.omg.org/spec/KerML/20250201`.
-    pub release: String,
+    /// The releases of the libraries, as the URLs of their archives give them, in order: for
+    /// example `https://www.omg.org/spec/KerML/20250201` and `https://www.omg.org/spec/SysML/20250201`.
+    pub releases: Vec<String>,
     /// The archives, as the path and the SHA-256 that `specs.lock.json` pins.
     pub archives: Vec<(String, String)>,
     /// The version of the crate that wrote it, whose metamodel and queries the images follow.
@@ -48,7 +48,8 @@ pub struct SnapshotFile {
     pub image: FileImage,
 }
 
-/// The snapshot: a header, then the files, in the order their images refer to them.
+/// The snapshot: a header, then the files, in the order their images refer to them: the KerML
+/// libraries, then the SysML ones.
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct Snapshot {
     /// What it was made from.

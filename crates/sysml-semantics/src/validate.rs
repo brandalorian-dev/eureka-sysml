@@ -1245,7 +1245,9 @@ pub fn validate_redefinition_featuring_types(
 
 /// KerML 8.3.3.3.8 validateRedefinitionDirectionConformance: a feature redefining an `in` or `out`
 /// feature of each of its featuring types has that direction, and one redefining an `inout`
-/// feature has a direction.
+/// feature has a direction. The implied redefinition of `StateTransitionAction::payload`, `out` in
+/// the library, by the payload parameter of a transition usage, `in` by its production (SysML
+/// 8.2.2.18.3), which SysML 8.4.14 requires, is taken as conformant (ADR 0029).
 pub fn validate_redefinition_direction_conformance(
     db: &dyn salsa::Database,
     project: Project,
@@ -1257,6 +1259,9 @@ pub fn validate_redefinition_direction_conformance(
     let (Some(s), Some(t)) = ends(db, project, x) else {
         return true;
     };
+    if crate::view(db, project, x.file).is_implied(x.ix()) && is_transition_payload(db, s) {
+        return true;
+    }
     let featuring: Vec<Global> = if d::is_variable(db, project, s) {
         d::owning_type(db, project, s).into_iter().collect()
     } else {
@@ -1271,6 +1276,19 @@ pub fn validate_redefinition_direction_conformance(
             Some(Direction::Inout) => own.is_some(),
             None => true,
         })
+}
+
+/// Whether a feature is the payload parameter of a transition usage: its second input parameter
+/// (SysML 8.2.2.18.3, 8.3.18.9).
+fn is_transition_payload(db: &dyn salsa::Database, s: Global) -> bool {
+    if !crate::resolve::in_fragment(db, s.file, s.index) {
+        return false;
+    }
+    let l = crate::resolve::structure(db, s.file);
+    let g = l.graph();
+    crate::implied::owning_type(g, s.ix())
+        .filter(|t| g.metaclass(*t).specializes(M::TransitionUsage))
+        .is_some_and(|t| crate::implied::input_parameters(g, t).get(1) == Some(&s.ix()))
 }
 
 /// KerML 8.3.3.3.2 validateCrossSubsettingCrossingFeature: the crossing feature is an end of an

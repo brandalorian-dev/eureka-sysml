@@ -30,6 +30,10 @@ pub struct FileImage {
     pub ends: Vec<(u32, bool, u32, Option<EntryImage>)>,
     /// The overlay.
     pub overlay: OverlayImage,
+    /// The number of the snapshot's first files it was resolved among, which its references lead
+    /// into: the image answers in a project that holds them all (ADR 0024). The KerML libraries
+    /// are resolved among themselves, so a KerML project needs none of the SysML ones.
+    pub scope: u32,
 }
 
 /// A membership entry, as the snapshot holds it.
@@ -53,7 +57,7 @@ pub struct EntryImage {
 pub struct Loaded {
     /// The text the image was made from: the image stands for the file only while it has it.
     text: String,
-    /// The files of the snapshot, which its references lead to.
+    /// The files of the snapshot within its scope, which its references lead to.
     files: Arc<[SourceFile]>,
     pub(crate) lowered: Arc<Lowered>,
     ends: HashMap<(u32, bool, u32), Option<Entry>>,
@@ -106,8 +110,9 @@ impl std::fmt::Debug for Loaded {
     }
 }
 
-/// The image of each file of a project, in the project's order, from its queries. Every file a
-/// reference leads to must be one of the project's.
+/// The image of each file of a project, in the project's order, from its queries, each resolved
+/// among all the project's files (its scope). Every file a reference leads to must be one of the
+/// project's.
 ///
 /// # Panics
 ///
@@ -121,6 +126,7 @@ pub fn build(db: &dyn salsa::Database, project: Project) -> Vec<FileImage> {
         .map(|(i, f)| (*f, i as u32))
         .collect();
     let at = |g: Global| (position[&g.file], g.index);
+    let scope = files.len() as u32;
     files
         .iter()
         .map(|f| {
@@ -165,6 +171,7 @@ pub fn build(db: &dyn salsa::Database, project: Project) -> Vec<FileImage> {
                 },
                 ends,
                 overlay: crate::materialize::overlay(db, project, *f).to_image(&at),
+                scope,
             }
         })
         .collect()
@@ -172,7 +179,8 @@ pub fn build(db: &dyn salsa::Database, project: Project) -> Vec<FileImage> {
 
 /// The images of a snapshot, loaded for `files`, the database's files at the images' positions,
 /// with their texts. Each graph's spans are put in its file, and each reference is checked: a
-/// snapshot that refers to a file or an element it does not have is refused.
+/// snapshot that refers to a file or an element it does not have, or to a file beyond an image's
+/// scope, is refused.
 pub fn load(
     db: &dyn salsa::Database,
     images: Vec<FileImage>,
@@ -186,6 +194,13 @@ pub fn load(
         i.overlay
             .check(i.lowered.graph.len())
             .map_err(|e| format!("file {n}: {e}"))?;
+        if i.scope as usize > files.len() || (i.scope as usize) <= n {
+            return Err(format!(
+                "file {n}: a scope of {} files, of {}",
+                i.scope,
+                files.len()
+            ));
+        }
         let rels = i.lowered.graph.len();
         if let Some((r, ..)) = i.ends.iter().find(|(r, ..)| *r as usize >= rels) {
             return Err(format!(
@@ -198,13 +213,13 @@ pub fn load(
         .iter()
         .map(|i| i.lowered.graph.len() + i.overlay.len())
         .collect();
-    let check = |(f, i): At| match sizes.get(f as usize) {
-        Some(n) if (i as usize) < *n => Ok(()),
-        _ => Err(format!(
-            "a reference to element {i} of file {f}, which is not there"
-        )),
-    };
     for image in &images {
+        let check = |(f, i): At| match sizes[..image.scope as usize].get(f as usize) {
+            Some(n) if (i as usize) < *n => Ok(()),
+            _ => Err(format!(
+                "a reference to element {i} of file {f}, which is not there"
+            )),
+        };
         let ats = image.ends.iter().flat_map(|(_, _, _, e)| {
             e.iter()
                 .flat_map(|e| std::iter::once(e.membership).chain(e.owned_element))
@@ -215,7 +230,6 @@ pub fn load(
         file: files[f as usize],
         index: i,
     };
-    let snapshot: Arc<[SourceFile]> = files.into();
     Ok(images
         .into_iter()
         .zip(files)
@@ -240,9 +254,10 @@ pub fn load(
             lowered.graph.set_file(id);
             let mut overlay = i.overlay;
             overlay.set_file(id);
+            let scope: Arc<[SourceFile]> = files[..i.scope as usize].into();
             Arc::new(Loaded {
                 text: file.text(db).clone(),
-                files: snapshot.clone(),
+                files: scope,
                 lowered: Arc::new(lowered),
                 ends,
                 overlay: Overlay::from_image(overlay, &global),

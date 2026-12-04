@@ -1,6 +1,6 @@
 # Eureka SysML: Phase 1 execution plan
 
-Status: Draft v1.36 · 2026-12-04 · Covers PROJECT_PLAN v0.7 §6, Phases 1a and 1b (Release 0.1 "Language")
+Status: Draft v1.37 · 2026-12-04 · Covers PROJECT_PLAN v0.7 §6, Phases 1a and 1b (Release 0.1 "Language")
 
 This plan breaks Phase 1 into ordered steps, each small enough for one or a few pull requests. PROJECT_PLAN.md remains the source of truth for scope, architecture and budgets. Where this plan finds something the project plan does not settle, it is listed under [decisions](#24-decisions-and-their-recommended-defaults), and settled by the [decision methodology](#25-decision-methodology): each recommended default is evaluated during the step that first depends on it.
 
@@ -41,6 +41,7 @@ Change history:
 - v1.33: step 1b.3 in progress, in four PRs by clause group as the owner chose: 8.4.2–8.4.8, 8.4.9–8.4.12, 8.4.13–8.4.14 and 8.4.15–8.4.23. The first adds the SysML constraints to the generated metamodel and their inventories, and the 23 checks and 25 validations of definitions and usages, attributes, enumerations, occurrences, items, parts and ports, with the default multiplicity of SysML 7.6.3 and `mayTimeVary`. ADR 0028 records the readings.
 - v1.34: step 1b.3's second PR, 8.4.9–8.4.12: the 15 checks and 2 validations of connections, interfaces, allocations and flows, with `validateEventOccurrenceUsageReference`, the default multiplicity of ends (SysML 7.13.2) and the direction of flow features (8.2.2.16, Note 1). It fixes the members of a conjugated port definition and the feature-chain ends of the library snapshot. Of the SysML libraries, only Actions, StateSpaceRepresentation and TradeStudies have diagnostics; 4 of the valid KerML snippets' recorded diagnostics are gone (114).
 - v1.35: step 1b.3's third PR, 8.4.13–8.4.14: the 47 checks and 35 validations of actions and states, with their implied specializations, redefinitions and binding connectors. The succession shorthands and transitions without a source take the source their notation gives (SysML 7.17.4, 7.17.5, 7.18.3), and a transition's names resolve in the state or action around it. SimpleVehicleModel goes from 59 diagnostics to 19, none of them from actions or states.
+- v1.37: step 1b.4's first PR: the SysML libraries in the snapshot, in a second layer (ADR 0024, amended), and their element ids checked against the pilot's (SysML 9.1), all 83,548. The ids brought five readings (ADR 0029): the parameters of a general that owns none, the trigger, guard and effect of a transition as redefinitions, the direction of its payload parameter, the features SysML names by what they reference, and their references resolved without themselves.
 - v1.36: step 1b.3 done with its fourth PR, 8.4.15–8.4.23: the 43 checks and 29 validations of calculations to metadata, so all 128 checks and 92 validations of `SysML.xmi`. An invocation of a feature that owns no parameters redefines the inputs and result it inherits (KerML 8.4.4.9.5), and in a library two inherited memberships of one name are one member (ADR 0028). The Systems Library and the six domain libraries resolve with zero diagnostics (`crates/sysml-libraries/tests/sysml_libraries.rs`).
 
 ## 1. Executive summary
@@ -454,6 +455,10 @@ Each step below gives its goal, the spec clauses, what it delivers, the tests to
 - **Recalibrated (1a.12):** 1–2 calendar days
 
 #### 1b.4 SysML libraries, SimpleVehicleModel and the synthetic models
+- **Status:** in progress, in three PRs:
+  - **First PR:** the seven SysML libraries join the snapshot, in a second layer: the KerML images resolved among the KerML libraries alone, the SysML ones among all, each image with its scope (ADR 0024, amended). Their element ids are the pilot's, all 83,548 (`crates/sysml-libraries/tests/sysml_identity.rs`), through the readings of ADR 0029; the SysML libraries keep zero diagnostics.
+  - **Second PR:** SimpleVehicleModel and the SysML snippets.
+  - **Third PR:** the synthetic models' element counts against `Stats::elements`.
 - **Goal:** the full corpus is clean, and the synthetic models are confirmed.
 - **Clauses:** SysML 9.1 (UUIDs with the `https://www.omg.org/spec/SysML/` prefix), 9.2–9.8.
 - **Work:**

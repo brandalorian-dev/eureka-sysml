@@ -206,7 +206,15 @@ pub fn effective_names(
     let e = ix(element);
     let name = g.string(e, Attr::DeclaredName).map(Arc::from);
     let short = g.string(e, Attr::DeclaredShortName).map(Arc::from);
-    if name.is_some() || short.is_some() || !g.metaclass(e).specializes(M::Feature) {
+    let m = g.metaclass(e);
+    // SysML 8.3.12.2 `ConjugatedPortDefinition::effectiveName()`: the name of the
+    // originalPortDefinition, its owning namespace, with `~` prepended.
+    if m.specializes(M::ConjugatedPortDefinition) {
+        let original = owning_namespace(g, e).map(|o| o.index() as u32);
+        let original = original.and_then(|o| effective_names(db, project, file, o).0.clone());
+        return (original.map(|n| Arc::from(format!("~{n}"))), None);
+    }
+    if name.is_some() || short.is_some() || !m.specializes(M::Feature) {
         return (name, short);
     }
     // SysML 8.3.6.3 `ReferenceUsage::namingFeature()`: the payload parameter (the second input
@@ -223,6 +231,45 @@ pub fn effective_names(
                 }
             }
         }
+    }
+    // SysML redefines `namingFeature()` for features named by what they reference: a
+    // PerformActionUsage by its performedAction, the featureTarget of its referenced feature
+    // (8.3.17.14, and `eventOccurrence`, 8.3.9.2); a ConstraintUsage owned through a
+    // RequirementConstraintMembership by the featureTarget of its referenced feature (8.3.20.3); a
+    // variant usage by its referenced feature (8.3.6.4).
+    let membership = g.owning_relationship(e).map(|r| g.metaclass(r));
+    let is_in = |k: M| membership.is_some_and(|r| r.specializes(k));
+    let referenced = || {
+        let r = g
+            .owned_relationships(e)
+            .iter()
+            .find(|r| g.metaclass(**r) == M::ReferenceSubsetting)?;
+        let at = Global {
+            file,
+            index: r.index() as u32,
+        };
+        resolve_end(db, project, at, Slot::Target, 0)
+            .as_ref()
+            .and_then(|x| member_element(db, project, x))
+    };
+    let referencing = if m.specializes(M::PerformActionUsage)
+        || (m.specializes(M::ConstraintUsage) && is_in(M::RequirementConstraintMembership))
+    {
+        referenced().map(|r| crate::implied::chain_target(db, project, r))
+    } else if m.specializes(M::Usage) && is_in(M::VariantMembership) {
+        return referenced()
+            .map(|r| effective_names(db, project, r.file, r.index).clone())
+            .unwrap_or_default();
+    } else {
+        None
+    };
+    if let Some(r) = referencing.filter(|r| {
+        *r != (Global {
+            file,
+            index: element,
+        })
+    }) {
+        return effective_names(db, project, r.file, r.index).clone();
     }
     // The first owned redefinition is a written one if there is any, else an implied one
     // (KerML 8.4.2; ADR 0020).
@@ -1147,6 +1194,10 @@ enum Context {
     PreviousChaining(Global),
     /// The member of a FeatureChainExpression: the result of its argument (KerML 8.2.3.5.2).
     ChainArgument(Global),
+    /// The referenced feature of a feature that declares no name: full resolution from the
+    /// namespace, without the feature's own membership, which may take its name from this very
+    /// reference (SysML `namingFeature()`; ADR 0029).
+    Referencing(Global, Global),
 }
 
 fn is_instantiation(m: M) -> bool {
@@ -1271,6 +1322,12 @@ fn context(g: &Graph, file: SourceFile, rel: ElementIx) -> Option<Context> {
                     };
                     return n.map(|n| Context::Namespace(at(n)));
                 }
+            }
+            if m == M::ReferenceSubsetting
+                && g.string(t, Attr::DeclaredName).is_none()
+                && g.string(t, Attr::DeclaredShortName).is_none()
+            {
+                return owning_namespace(g, t).map(|n| Context::Referencing(at(n), at(t)));
             }
             return owning_namespace(g, t).map(|n| Context::Namespace(at(n)));
         }
@@ -1478,7 +1535,10 @@ fn resolve_simple(
     hidden: bool,
 ) -> Option<Entry> {
     match ctx {
-        Context::Namespace(ns) => full_resolution(db, project, ns, name, hidden),
+        Context::Namespace(ns) => full_resolution(db, project, ns, name, hidden, None),
+        Context::Referencing(ns, feature) => {
+            full_resolution(db, project, ns, name, hidden, Some(feature))
+        }
         // KerML 8.2.3.5.1: the generals of the owning type in turn. Each general's own memberships
         // are looked up first, across all of them, so that the general declaring the name wins
         // over a namespace that contains an earlier general; then full resolution from each.
@@ -1497,9 +1557,9 @@ fn resolve_simple(
                 .iter()
                 .find_map(|general| lookup(&memberships(db, project, *general), name, hidden))
                 .or_else(|| {
-                    generals
-                        .iter()
-                        .find_map(|general| full_resolution(db, project, *general, name, hidden))
+                    generals.iter().find_map(|general| {
+                        full_resolution(db, project, *general, name, hidden, None)
+                    })
                 })
                 .or_else(|| {
                     let l = structure(db, ty.file);
@@ -1513,6 +1573,7 @@ fn resolve_simple(
                         },
                         name,
                         hidden,
+                        None,
                     )
                 })
         }
@@ -1539,7 +1600,7 @@ fn resolve_simple(
             match result_scope(db, project, expression) {
                 Some(scope) => lookup(&memberships(db, project, scope), name, hidden),
                 None if determinable => None,
-                None => fallback.and_then(|n| full_resolution(db, project, n, name, hidden)),
+                None => fallback.and_then(|n| full_resolution(db, project, n, name, hidden, None)),
             }
         }
     }
@@ -1638,9 +1699,15 @@ fn full_resolution(
     mut ns: Global,
     name: &str,
     hidden: bool,
+    excluded: Option<Global>,
 ) -> Option<Entry> {
     loop {
-        if let Some(e) = lookup(&memberships(db, project, ns), name, hidden) {
+        let found = memberships(db, project, ns)
+            .iter()
+            .filter(|e| excluded.is_none() || e.owned_element != excluded)
+            .find(|e| e.named(name) && (hidden || !e.hidden))
+            .cloned();
+        if let Some(e) = found {
             return Some(e);
         }
         let l = structure(db, ns.file);

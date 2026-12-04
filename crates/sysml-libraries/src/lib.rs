@@ -1,13 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The standard libraries, pre-resolved (PROJECT_PLAN §4.2; step 1a.11, ADR 0024).
 //!
-//! The build script loads the KerML libraries from the archives pinned in `specs.lock.json`,
-//! resolves them, and writes a snapshot: per file, its text and its image (the lowered fragment,
-//! every name end resolved, and the overlay of implied relationships; `sysml_semantics::image`).
-//! [`load`] puts them into a database without parsing or resolving anything: the files' queries
-//! answer from the images. The SysML libraries join the snapshot in Phase 1b.
+//! The build script loads the KerML and SysML libraries from the archives pinned in
+//! `specs.lock.json`, resolves them, and writes a snapshot: per file, its text and its image (the
+//! lowered fragment, every name end resolved, and the overlay of implied relationships;
+//! `sysml_semantics::image`). [`load`] puts them into a database without parsing or resolving
+//! anything: the files' queries answer from the images. The KerML libraries are resolved among
+//! themselves, so their images answer in a project without the SysML ones, and the SysML
+//! libraries among all (step 1b.4).
 //!
-//! The libraries' element ids are KerML 9.1's, from `sysml_semantics::identity`.
+//! The libraries' element ids are those of KerML 9.1 and SysML 9.1, from
+//! `sysml_semantics::identity`.
 
 mod format;
 
@@ -50,7 +53,11 @@ impl std::fmt::Display for Error {
                         found.format.to_string(),
                         expected.format.to_string(),
                     ),
-                    ("release", found.release.clone(), expected.release.clone()),
+                    (
+                        "releases",
+                        format!("{:?}", found.releases),
+                        format!("{:?}", expected.releases),
+                    ),
                     (
                         "archives",
                         format!("{:?}", found.archives),
@@ -80,6 +87,9 @@ pub struct Libraries {
     pub files: Vec<SourceFile>,
     /// A project of the libraries alone, which they resolve in.
     pub project: Project,
+    /// The files of the KerML libraries, which come first. Their images were resolved among
+    /// them alone, so a KerML project needs no other library file.
+    pub kerml: Vec<SourceFile>,
 }
 
 /// The header of the crate's own snapshot.
@@ -148,5 +158,14 @@ pub fn load(db: &mut Database, bytes: &[u8], first: FileId) -> Result<Libraries,
         file.set_image(db).to(Some(image));
     }
     let project = Project::new(&*db, files.clone());
-    Ok(Libraries { files, project })
+    let kerml = files
+        .iter()
+        .copied()
+        .filter(|f| *f.language(&*db) == Language::KerML)
+        .collect();
+    Ok(Libraries {
+        files,
+        project,
+        kerml,
+    })
 }
