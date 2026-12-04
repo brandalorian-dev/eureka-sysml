@@ -282,7 +282,6 @@ fn a_snapshot_whose_overlay_does_not_fit_its_fragment_is_not_loaded() {
     assert!(invalid(&|s| s.files[0].image.ends[0].0 = u32::MAX));
 }
 
-/// What every name of `files` resolves to, as (file position, index), in `project`.
 #[test]
 fn an_end_crossing_a_library_feature_chain_is_checked_as_from_text() {
     // The target of `crosses separateSpace.justOutsideOfOccurrences` (Occurrences::JustOutsideOf)
@@ -326,6 +325,7 @@ fn an_end_crossing_a_library_feature_chain_is_checked_as_from_text() {
     assert!(!ours.iter().any(|c| c.contains("CrossFeature")), "{ours:?}");
 }
 
+/// What every name of `files` resolves to, as (file position, index), in `project`.
 fn resolutions(db: &Database, project: Project, files: &[SourceFile]) -> Vec<Option<(usize, u32)>> {
     files
         .iter()

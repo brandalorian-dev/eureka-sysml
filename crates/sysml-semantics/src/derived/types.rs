@@ -236,10 +236,6 @@ pub enum Direction {
     Inout,
 }
 
-fn direction(db: &dyn salsa::Database, project: Project, f: Global) -> Option<Direction> {
-    feature_direction(db, project, f)
-}
-
 /// The `direction` of a feature: as stored or, for the flow feature of a FlowEnd, which the
 /// grammar writes without one, "the direction of its redefinedFeature, relative to its owning
 /// FlowEnd": `owningType.directionOf(ownedRedefinition->at(1).redefinedFeature)` (KerML
@@ -249,6 +245,19 @@ pub fn feature_direction(
     db: &dyn salsa::Database,
     project: Project,
     f: Global,
+) -> Option<Direction> {
+    feature_direction_in(db, project, f, &mut HashSet::new())
+}
+
+/// `feature_direction`, with the flow features whose direction is being sought. Two flow features
+/// whose FlowEnds subset each other may redefine each other: name resolution leaves such a cycle
+/// unresolved when text writes it, but an interchanged model (step 1b.6) has its redefinitions as
+/// elements, so neither gets a direction rather than the search going on without end.
+fn feature_direction_in(
+    db: &dyn salsa::Database,
+    project: Project,
+    f: Global,
+    seeking: &mut HashSet<Global>,
 ) -> Option<Direction> {
     let v = view(db, project, f.file);
     match v.values(f.ix(), Attr::Direction).next() {
@@ -263,7 +272,12 @@ pub fn feature_direction(
         .next()
         .and_then(|r| first_end(db, project, r))
         .filter(|r| *r != f)?;
-    direction_of(db, project, end, redefined)
+    if !seeking.insert(f) {
+        return None;
+    }
+    let d = direction_in(db, project, end, redefined, &mut HashSet::new(), seeking);
+    seeking.remove(&f);
+    d
 }
 
 /// `owningType` (KerML 8.3.3.3.4): the type that owns the feature through a FeatureMembership.
@@ -299,7 +313,7 @@ pub fn direction_of_excluding(
     excluded: &[Global],
 ) -> Option<Direction> {
     let mut visited: HashSet<Global> = excluded.iter().copied().collect();
-    direction_in(db, project, ty, feature, &mut visited)
+    direction_in(db, project, ty, feature, &mut visited, &mut HashSet::new())
 }
 
 /// `directionOfExcluding`, with one set of the types visited for the whole search: a type that
@@ -310,9 +324,10 @@ fn direction_in(
     ty: Global,
     feature: Global,
     visited: &mut HashSet<Global>,
+    seeking: &mut HashSet<Global>,
 ) -> Option<Direction> {
     if owning_type(db, project, feature) == Some(ty) {
-        return direction(db, project, feature);
+        return feature_direction_in(db, project, feature, seeking);
     }
     visited.insert(ty);
     let mut found = None;
@@ -320,7 +335,7 @@ fn direction_in(
         if visited.contains(&t) {
             continue;
         }
-        found = direction_in(db, project, t, feature, visited);
+        found = direction_in(db, project, t, feature, visited, seeking);
         if found.is_some() {
             break;
         }
@@ -902,15 +917,39 @@ pub fn all_redefined_features(
     f: Global,
 ) -> Vec<Global> {
     let mut out = vec![f];
-    if crate::resolve::in_fragment(db, f.file, f.index) {
-        out.extend(redefined_features(db, project, f).iter().copied());
+    all_redefined_into(db, project, f, &mut out);
+    out
+}
+
+/// Adds the features `f` redefines, directly or indirectly, to `out` (which holds `f`): those of
+/// the queries of resolution for an element of the fragment, else those of the view, followed
+/// through every implied feature among them.
+fn all_redefined_into(
+    db: &dyn salsa::Database,
+    project: Project,
+    f: Global,
+    out: &mut Vec<Global>,
+) {
+    let next: Vec<Global> = if crate::resolve::in_fragment(db, f.file, f.index) {
+        redefined_features(db, project, f).clone()
     } else {
-        for r in direct_redefined(db, project, f) {
-            out.push(r);
-            out.extend(redefined_features(db, project, r).iter().copied());
+        direct_redefined(db, project, f)
+    };
+    for r in next {
+        if out.contains(&r) {
+            continue;
+        }
+        out.push(r);
+        if !crate::resolve::in_fragment(db, r.file, r.index) {
+            all_redefined_into(db, project, r, out);
+        } else if !crate::resolve::in_fragment(db, f.file, f.index) {
+            for x in redefined_features(db, project, r).iter() {
+                if !out.contains(x) {
+                    out.push(*x);
+                }
+            }
         }
     }
-    unique(out)
 }
 
 /// `subsetsChain(first, second)` (KerML 8.3.3.3.4): whether one of the feature's supertypes is a

@@ -127,7 +127,9 @@ fn sysml_usage_generals(
         push(subset, lib("Flows::successionFlows"));
     }
     if m.specializes(M::FlowUsage) {
-        if owned_features(g, x).any(|f| g.metaclass(f) == M::FlowEnd) {
+        if owned_features(g, x)
+            .any(|f| g.flag(f, Attr::IsEnd) && g.metaclass(f).specializes(M::FlowEnd))
+        {
             push(subset, lib("Flows::flows"));
         }
         push(subset, lib("Flows::messages"));
@@ -664,6 +666,54 @@ pub fn end_features(
     Vec::new()
 }
 
+/// The ends of a flow definition as `derived::flow_definition_end` gives them (SysML 8.3.16.2
+/// `flowEnd`, which redefines `associationEnd`, KerML's `endFeature`): its owned end features,
+/// then those of each owned general that no owned end redefines, explicitly or by position
+/// (KerML 8.3.3.3.4 checkFeatureEndRedefinition), keeping the usages. As in `end_features`,
+/// implied generals are not consulted, which keeps this out of a cycle with them (ADR 0028).
+#[salsa::tracked(returns(ref), cycle_initial = no_globals, cycle_fn = settle_globals)]
+pub fn flow_ends(
+    db: &dyn salsa::Database,
+    project: Project,
+    file: SourceFile,
+    ty: u32,
+) -> Vec<Global> {
+    // An implied element (ADR 0022) has no names, memberships or generals of its own here.
+    if !crate::resolve::in_fragment(db, file, ty) {
+        return Default::default();
+    }
+    let here = Global { file, index: ty };
+    let l = structure(db, file);
+    let g = &l.graph();
+    let owned: Vec<ElementIx> = owned_features(g, ix(ty))
+        .filter(|f| g.flag(*f, Attr::IsEnd))
+        .collect();
+    let redefined: Vec<Global> = owned
+        .iter()
+        .flat_map(|f| g.owned_relationships(*f).to_vec())
+        .filter(|r| g.metaclass(*r) == M::Redefinition)
+        .filter_map(|r| {
+            resolve_end(db, project, at(file, r), sysml_model::Slot::Target, 0)
+                .as_ref()
+                .and_then(|e| member_element(db, project, e))
+        })
+        .collect();
+    let mut out: Vec<Global> = owned.iter().map(|f| at(file, *f)).collect();
+    for general in owned_generals(db, project, here).iter() {
+        if *general == here {
+            continue;
+        }
+        let ends = flow_ends(db, project, general.file, general.index);
+        for e in ends.iter().skip(owned.len()) {
+            if !redefined.contains(e) && !out.contains(e) {
+                out.push(*e);
+            }
+        }
+    }
+    out.retain(|e| metaclass(db, *e).specializes(M::Usage));
+    out
+}
+
 /// The result parameter of a function or expression (KerML 8.3.4.7.3, 8.3.4.7.4 `result`): its own, or the
 /// first one its generals have. A fixpoint from none.
 #[salsa::tracked(cycle_initial = no_result, cycle_fn = settle_result)]
@@ -824,7 +874,7 @@ pub fn implied_generals(
         // SysML 8.3.16.2 checkFlowDefinitionBinarySpecialization (`flowEnd`, which redefines
         // `associationEnd`: the end features, owned or inherited), checkFlowDefinitionSpecialization
         if m.specializes(M::FlowDefinition) {
-            if binary() {
+            if flow_ends(db, project, file, ty).len() == 2 {
                 push(sub, lib("Flows::Message"));
             }
             push(sub, lib("Flows::MessageAction"));
@@ -1056,7 +1106,9 @@ pub fn implied_generals(
         if m.specializes(M::Flow) {
             // `ownedEndFeatures` read as the flow's FlowEnds, those of `from … to …` (KerML
             // 8.4.4.10.2), not the plain end features of the library's own flows (ADR 0020).
-            if owned_features(g, x).any(|f| g.metaclass(f) == M::FlowEnd) {
+            if owned_features(g, x)
+                .any(|f| g.flag(f, Attr::IsEnd) && g.metaclass(f).specializes(M::FlowEnd))
+            {
                 push(subset, lib("Transfers::flowTransfers"));
             }
             push(subset, lib("Transfers::transfers"));

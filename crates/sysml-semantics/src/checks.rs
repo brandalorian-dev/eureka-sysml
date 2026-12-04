@@ -1827,7 +1827,7 @@ pub fn check_flow_with_ends_specialization(
     !is(db, project, x, M::Flow)
         || !d::owned_end_feature(db, project, x)
             .into_iter()
-            .any(|f| metaclass(db, project, f) == M::FlowEnd)
+            .any(|f| is(db, project, f, M::FlowEnd))
         || d::specializes_from_library(db, project, x, "Transfers::flowTransfers")
 }
 
