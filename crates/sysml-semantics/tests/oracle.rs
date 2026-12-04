@@ -181,25 +181,19 @@ fn theirs(
     // by the element that owns it.
     let child_owner = if role == "rel" { owner } else { Some(m) };
     let rels: Vec<&xmi::Node> = node.children("ownedRelationship").collect();
-    let first_parameter = rels
-        .iter()
-        .position(|r| xsi_type(r) == "ParameterMembership");
     for (i, c) in rels.iter().enumerate() {
         let parameter = xsi_type(c) == "ParameterMembership";
-        // The payload parameter comes right before the trigger (SysML 8.2.2.18.3), and the
-        // target parameter is an assignment's first (8.2.2.17.5).
+        // The payload parameter comes right before the trigger (SysML 8.2.2.18.3).
         let child_place = if m == Metaclass::TransitionUsage
             && parameter
             && rels.get(i + 1).is_some_and(|n| {
                 xsi_type(n) == "TransitionFeatureMembership" && n.attr("kind") == Some("trigger")
             }) {
             Place::Payload
-        } else if m == Metaclass::AssignmentActionUsage && first_parameter == Some(i) {
-            Place::Target
         } else {
             Place::Other
         };
-        if implied_by_pilot(node, place, c).is_none() {
+        if implied_by_pilot(node, c).is_none() {
             theirs(c, depth + 1, "rel", child_owner, child_place, out);
         }
     }
@@ -215,8 +209,6 @@ fn theirs(
 enum Place {
     /// The payload parameter of a transition usage.
     Payload,
-    /// The target parameter of an assignment action usage.
-    Target,
     Other,
 }
 
@@ -236,8 +228,8 @@ fn related_element(rel: &xmi::Node) -> Option<&xmi::Node> {
 /// Owned relationships of the oracle that the lowering does not build, and why (ADR 0027): the
 /// pilot adds them, but they are implied elements, which no production of SysML 8.2.2 synthesizes
 /// and step 1b.3 adds with the semantics. They are left out of the oracle's lines with their
-/// subtrees, so that any other difference still fails. `owner`, at `place`, owns `rel`.
-fn implied_by_pilot(owner: &xmi::Node, place: Place, rel: &xmi::Node) -> Option<&'static str> {
+/// subtrees, so that any other difference still fails. `owner` owns `rel`.
+fn implied_by_pilot(owner: &xmi::Node, rel: &xmi::Node) -> Option<&'static str> {
     let e = related_element(rel)?;
     let empty = |n: &xmi::Node| n.children.iter().all(|c| c.tag != "ownedRelationship");
     match (xsi_type(rel), xsi_type(e)) {
@@ -254,46 +246,11 @@ fn implied_by_pilot(owner: &xmi::Node, place: Place, rel: &xmi::Node) -> Option<
              subsetting of Base::exactlyOne is implied: an implied element, of step 1b.3",
             )
         }
-        // The target parameter of an assignment: its redefinition of
-        // `AssignmentAction::target::startingAt`, owning that of `accessedFeature`.
-        ("FeatureMembership", "ReferenceUsage")
-            if place == Place::Target
-                && e.attr("declaredName").is_none()
-                && e.children("ownedRelationship").count() == 1
-                && e.children("ownedRelationship").all(|r| {
-                    xsi_type(r) == "FeatureMembership"
-                        && related_element(r).is_some_and(|f| {
-                            xsi_type(f) == "ReferenceUsage" && empty(f) && f.attr("declaredName").is_none()
-                        })
-                }) =>
-        {
-            Some(
-                "the pilot gives the target parameter of an assignment the redefinitions of \
-                 startingAt and accessedFeature that checkAssignmentActionUsageStartingAtRedefinition \
-                 and checkAssignmentActionUsageAccessedFeatureRedefinition (SysML 8.3.17.5) imply: \
-                 implied elements, of step 1b.3",
-            )
-        }
-        // A source succession's end at the occurrence it leads to.
-        ("EndFeatureMembership", "ReferenceUsage")
-            if xsi_type(owner) == "SuccessionAsUsage"
-                && e.children("ownedRelationship")
-                    .all(|r| xsi_type(r) != "ReferenceSubsetting")
-                && owner
-                    .children("ownedRelationship")
-                    .filter(|r| xsi_type(r) == "EndFeatureMembership")
-                    .position(|r| std::ptr::eq(r, rel))
-                    .is_some_and(|i| i > 0) =>
-        {
-            Some(
-                "the pilot gives a source succession a second end, at the usage it leads to; \
-                 SourceSuccession synthesizes only its SourceEndMember (SysML 8.2.2.9.3), and the \
-                 target is found with the semantics (SysML 7.17.4): an implied element, of step 1b.3",
-            )
-        }
         // An empty reference usage at the end of a transition usage.
         ("FeatureMembership", "ReferenceUsage")
-            if xsi_type(owner) == "TransitionUsage" && empty(e) && e.attr("declaredName").is_none() =>
+            if xsi_type(owner) == "TransitionUsage"
+                && empty(e)
+                && e.attr("declaredName").is_none() =>
         {
             Some(
                 "the pilot gives a transition usage a last FeatureMembership of an empty \

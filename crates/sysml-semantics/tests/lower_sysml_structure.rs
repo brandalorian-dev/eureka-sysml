@@ -413,7 +413,8 @@ fn occurrence_usages() {
 #[test]
 fn a_source_succession() {
     // SourceSuccessionMember : FeatureMembership, SourceSuccession : SuccessionAsUsage,
-    // SourceEndMember : EndFeatureMembership, SourceEnd : ReferenceUsage (8.2.2.9.3).
+    // SourceEndMember : EndFeatureMembership, SourceEnd : ReferenceUsage (8.2.2.9.3), and the end
+    // for the usage it leads to (ADR 0028).
     check(
         "occurrence def O { occurrence a; then occurrence b; }",
         expect![[r#"
@@ -423,6 +424,8 @@ fn a_source_succession() {
                   · OccurrenceUsage declaredName="a" isComposite=true
                 FeatureMembership
                   · SuccessionAsUsage
+                    EndFeatureMembership
+                      · ReferenceUsage isEnd=true
                     EndFeatureMembership
                       · ReferenceUsage isEnd=true
                 FeatureMembership

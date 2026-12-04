@@ -308,11 +308,15 @@ impl Lowerer<'_> {
     }
 
     /// SourceSuccessionMember : FeatureMembership = 'then' ownedRelatedElement += SourceSuccession
-    /// (SysML 8.2.2.9.3): a SuccessionAsUsage whose SourceEndMember owns an empty ReferenceUsage.
+    /// (SysML 8.2.2.9.3): a SuccessionAsUsage whose SourceEndMember owns an empty ReferenceUsage,
+    /// and a second empty end for the usage it leads to, as the pilot builds it: a succession
+    /// relates two features (7.17.4), and the end is then implied to reference that usage like
+    /// any other end (ADR 0028).
     fn source_succession(&mut self, owner: ElementIx, n: &SyntaxNode) {
         let r = self.rel(owner, M::FeatureMembership, n);
         let s = self.related(r, M::SuccessionAsUsage, n);
         // SourceEnd's OwnedMultiplicity is never written: the member is `then` alone.
+        self.empty_end(s, n);
         self.empty_end(s, n);
     }
 }

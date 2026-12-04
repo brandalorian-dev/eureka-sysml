@@ -258,6 +258,10 @@ fn assignment_nodes() {
                   · AssignmentActionUsage isComposite=true
                     ParameterMembership
                       · ReferenceUsage direction=in
+                        FeatureMembership
+                          · ReferenceUsage
+                            FeatureMembership
+                              · ReferenceUsage
                     Membership memberElement->x
                     ParameterMembership
                       · ReferenceUsage direction=in
@@ -272,6 +276,10 @@ fn assignment_nodes() {
                             Membership memberElement->a
                             ReturnParameterMembership
                               · Feature direction=out
+                        FeatureMembership
+                          · ReferenceUsage
+                            FeatureMembership
+                              · ReferenceUsage
                     OwningMembership
                       · Feature
                         FeatureChaining chainingFeature->b
@@ -284,6 +292,10 @@ fn assignment_nodes() {
                   · AssignmentActionUsage declaredName="q" isComposite=true
                     ParameterMembership
                       · ReferenceUsage direction=in
+                        FeatureMembership
+                          · ReferenceUsage
+                            FeatureMembership
+                              · ReferenceUsage
                     Membership memberElement->y::z
                     ParameterMembership
                       · ReferenceUsage direction=in
@@ -588,6 +600,10 @@ fn state_definitions_and_their_subactions() {
                   · AssignmentActionUsage isComposite=true
                     ParameterMembership
                       · ReferenceUsage direction=in
+                        FeatureMembership
+                          · ReferenceUsage
+                            FeatureMembership
+                              · ReferenceUsage
                     Membership memberElement->a
                     ParameterMembership
                       · ReferenceUsage direction=in

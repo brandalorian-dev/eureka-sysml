@@ -209,6 +209,21 @@ pub fn effective_names(
     if name.is_some() || short.is_some() || !g.metaclass(e).specializes(M::Feature) {
         return (name, short);
     }
+    // SysML 8.3.6.3 `ReferenceUsage::namingFeature()`: the payload parameter (the second input
+    // parameter) of a transition usage is named by the payloadParameter of its triggerAction.
+    if g.metaclass(e).specializes(M::ReferenceUsage) {
+        if let Some(t) = crate::implied::owning_type(g, e)
+            .filter(|t| g.metaclass(*t).specializes(M::TransitionUsage))
+        {
+            if crate::implied::input_parameters(g, t).get(1) == Some(&e) {
+                let payload = crate::implied::transition_trigger(g, t)
+                    .and_then(|a| crate::implied::input_parameters(g, a).first().copied());
+                if let Some(p) = payload {
+                    return effective_names(db, project, file, p.index() as u32).clone();
+                }
+            }
+        }
+    }
     // The first owned redefinition is a written one if there is any, else an implied one
     // (KerML 8.4.2; ADR 0020).
     let naming = match g
@@ -1217,6 +1232,15 @@ fn context(g: &Graph, file: SourceFile, rel: ElementIx) -> Option<Context> {
         {
             return non_invocation(g, ns).map(|n| Context::Namespace(at(n)));
         }
+        // The source of a transition usage (its FeatureChainMember, SysML 8.2.2.17.8, 8.2.2.18.3):
+        // the owning namespace of the transition, whose own inherited `start`, `done` and `self`
+        // (from `Actions::Action`) would otherwise hide those of the state or action it is in
+        // (ADR 0028).
+        if om.specializes(M::TransitionUsage) && !m.specializes(M::FeatureMembership) {
+            if let Some(n) = owning_namespace(g, ns) {
+                return Some(Context::Namespace(at(n)));
+            }
+        }
         return Some(Context::Namespace(at(ns)));
     }
     if m.specializes(M::Specialization) || m.specializes(M::Conjugation) {
@@ -1234,12 +1258,18 @@ fn context(g: &Graph, file: SourceFile, rel: ElementIx) -> Option<Context> {
                     }
                 }
             }
-            // A ReferenceSubsetting of a connector end: the connector's namespace.
+            // A ReferenceSubsetting of a connector end: the connector's namespace; for the
+            // succession of a transition usage, the transition's, as for its source (ADR 0028).
             if m == M::ReferenceSubsetting && g.flag(t, Attr::IsEnd) {
                 if let Some(c) =
                     owning_namespace(g, t).filter(|c| g.metaclass(*c).specializes(M::Connector))
                 {
-                    return owning_namespace(g, c).map(|n| Context::Namespace(at(n)));
+                    let n = owning_namespace(g, c);
+                    let n = match n.filter(|n| g.metaclass(*n).specializes(M::TransitionUsage)) {
+                        Some(transition) => owning_namespace(g, transition),
+                        None => n,
+                    };
+                    return n.map(|n| Context::Namespace(at(n)));
                 }
             }
             return owning_namespace(g, t).map(|n| Context::Namespace(at(n)));

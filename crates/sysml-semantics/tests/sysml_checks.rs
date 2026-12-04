@@ -689,3 +689,672 @@ fn check_succession_flow_usage_specialization() {
         "Subsetting Flows::successionFlows",
     );
 }
+
+// ---- Actions (SysML 8.3.17) ----
+
+/// A transition usage `t` from the state `s1` to `s2`, with a trigger.
+const TRANSITION: &str =
+    "state def S { state s1; state s2; transition t first s1 accept x then s2; }";
+
+/// A check that the element at `path` in `text` satisfies with the libraries and violates
+/// without them: the constraint names a library feature.
+fn holds_with_library(text: &str, path: &str, check: Check) {
+    let m = sysml_model_with_library(text);
+    assert!(holds(&m, check, m.get(path)), "{path} violates the check");
+    let bare = sysml_model(text);
+    assert!(
+        !holds(&bare, check, bare.get(path)),
+        "{path} satisfies the check without the libraries"
+    );
+}
+
+/// The implied relationships of the element at `path`, with the libraries.
+fn implied_at(text: &str, path: &str) -> Vec<String> {
+    let m = sysml_model_with_library(text);
+    implied(&m, m.get(path))
+}
+
+/// The implied binding connectors that the element at `path` owns, with the libraries.
+fn implied_bindings(text: &str, path: &str) -> usize {
+    let m = sysml_model_with_library(text);
+    let x = m.get(path);
+    d::owned_member(&m.db, m.project, x)
+        .into_iter()
+        .filter(|e| {
+            let v = sysml_semantics::view(&m.db, m.project, e.file);
+            v.metaclass(e.ix()) == sysml_model::Metaclass::BindingConnector
+                && v.owning_relationship(e.ix())
+                    .is_some_and(|r| v.flag(r, Attr::IsImplied))
+        })
+        .count()
+}
+
+#[test]
+fn check_accept_action_usage_receiver_binding_connector() {
+    // a payloadArgument that is a TriggerInvocationExpression implies a binding of the second
+    // parameter (the receiver) to the invocation's second parameter (SysML 8.4.13.6)
+    let text = "action def A { ref t; action acpt accept at t; }";
+    holds_with_library(
+        text,
+        "A::acpt",
+        c::check_accept_action_usage_receiver_binding_connector,
+    );
+    assert_eq!(implied_bindings(text, "A::acpt"), 1);
+    not_applicable(
+        "action def A { action acpt accept x; }",
+        "A::acpt",
+        c::check_accept_action_usage_receiver_binding_connector,
+    );
+}
+
+#[test]
+fn check_accept_action_usage_specialization() {
+    // not isTriggerAction() implies specializesFromLibrary('Actions::acceptActions')
+    golden(
+        "action def A { action acpt accept x; }",
+        "A::acpt",
+        c::check_accept_action_usage_specialization,
+        "Subsetting Actions::Action::acceptSubactions",
+    );
+    not_applicable(
+        TRANSITION,
+        "S::t::AcceptActionUsage#1",
+        c::check_accept_action_usage_specialization,
+    );
+}
+
+#[test]
+fn check_accept_action_usage_subaction_specialization() {
+    // isSubactionUsage() and not isTriggerAction() implies
+    // specializesFromLibrary('Actions::Action::acceptSubactions')
+    golden(
+        "action def A { action acpt accept x; }",
+        "A::acpt",
+        c::check_accept_action_usage_subaction_specialization,
+        "Subsetting Actions::Action::acceptSubactions",
+    );
+    not_applicable(
+        TRANSITION,
+        "S::t::AcceptActionUsage#1",
+        c::check_accept_action_usage_subaction_specialization,
+    );
+}
+
+#[test]
+fn check_accept_action_usage_trigger_action_specialization() {
+    // isTriggerAction() implies specializesFromLibrary('Actions::TransitionAction::accepter')
+    golden(
+        TRANSITION,
+        "S::t::AcceptActionUsage#1",
+        c::check_accept_action_usage_trigger_action_specialization,
+        "Subsetting Actions::TransitionAction::accepter",
+    );
+    not_applicable(
+        "action def A { action acpt accept x; }",
+        "A::acpt",
+        c::check_accept_action_usage_trigger_action_specialization,
+    );
+}
+
+#[test]
+fn check_action_definition_specialization() {
+    // specializesFromLibrary('Actions::Action')
+    golden(
+        "action def A;",
+        "A",
+        c::check_action_definition_specialization,
+        "Subclassification Actions::Action",
+    );
+}
+
+#[test]
+fn check_action_usage_owned_action_specialization() {
+    // isComposite and owningType is a PartDefinition or PartUsage implies
+    // specializesFromLibrary('Parts::Part::ownedActions')
+    golden(
+        "part def P { action a; }",
+        "P::a",
+        c::check_action_usage_owned_action_specialization,
+        "Subsetting Parts::Part::ownedActions",
+    );
+    not_applicable(
+        "part def P { ref action a; }",
+        "P::a",
+        c::check_action_usage_owned_action_specialization,
+    );
+}
+
+#[test]
+fn check_action_usage_specialization() {
+    // specializesFromLibrary('Actions::actions')
+    golden(
+        "action a;",
+        "a",
+        c::check_action_usage_specialization,
+        "Subsetting Actions::actions",
+    );
+}
+
+#[test]
+fn check_action_usage_state_action_redefinition() {
+    // an action usage owned through a StateSubactionMembership redefines the entryAction,
+    // doAction or exitAction of States::StateAction, by its kind
+    let text = "state def S { entry action en; do action du; exit action ex; }";
+    for (path, feature) in [
+        ("S::en", "entryAction"),
+        ("S::du", "doAction"),
+        ("S::ex", "exitAction"),
+    ] {
+        golden(
+            text,
+            path,
+            c::check_action_usage_state_action_redefinition,
+            &format!("Redefinition States::StateAction::{feature}"),
+        );
+    }
+    not_applicable(
+        "state def S { action a; }",
+        "S::a",
+        c::check_action_usage_state_action_redefinition,
+    );
+}
+
+#[test]
+fn check_action_usage_subaction_specialization() {
+    // isSubactionUsage() implies specializesFromLibrary('Actions::Action::subactions'): not the
+    // entry or exit action of a state
+    golden(
+        "action def A { action a1; }",
+        "A::a1",
+        c::check_action_usage_subaction_specialization,
+        "Subsetting Actions::Action::subactions",
+    );
+    not_applicable(
+        "state def S { entry action en; }",
+        "S::en",
+        c::check_action_usage_subaction_specialization,
+    );
+}
+
+/// An assignment `asg` of the variable `x`, whose target parameter owns the features that the
+/// constraints of 8.3.17.5 redefine.
+const ASSIGNMENT: &str = "action def A { attribute x; action asg assign x := 1; }";
+
+#[test]
+fn check_assignment_action_usage_accessed_feature_redefinition() {
+    // the first owned feature of the first owned feature of the target parameter redefines
+    // AssignmentAction::target::startingAt::accessedFeature
+    holds_with_library(
+        ASSIGNMENT,
+        "A::asg",
+        c::check_assignment_action_usage_accessed_feature_redefinition,
+    );
+    let i = implied_at(
+        ASSIGNMENT,
+        "A::asg::ReferenceUsage#1::ReferenceUsage#1::ReferenceUsage#1",
+    );
+    assert!(i.iter().any(|s| s.ends_with("::accessedFeature")), "{i:?}");
+}
+
+#[test]
+fn check_assignment_action_usage_referent_redefinition() {
+    // that feature also redefines the referent
+    let m = sysml_model_with_library(ASSIGNMENT);
+    assert!(holds(
+        &m,
+        c::check_assignment_action_usage_referent_redefinition,
+        m.get("A::asg")
+    ));
+    let i = implied_at(
+        ASSIGNMENT,
+        "A::asg::ReferenceUsage#1::ReferenceUsage#1::ReferenceUsage#1",
+    );
+    assert!(i.iter().any(|s| s == "Redefinition A::x"), "{i:?}");
+}
+
+#[test]
+fn check_assignment_action_usage_specialization() {
+    // specializesFromLibrary('Actions::assignmentActions'), which `assignments` subsets
+    golden(
+        ASSIGNMENT,
+        "A::asg",
+        c::check_assignment_action_usage_specialization,
+        "Subsetting Actions::Action::assignments",
+    );
+}
+
+#[test]
+fn check_assignment_action_usage_starting_at_redefinition() {
+    // the first owned feature of the target parameter redefines
+    // AssignmentAction::target::startingAt
+    holds_with_library(
+        ASSIGNMENT,
+        "A::asg",
+        c::check_assignment_action_usage_starting_at_redefinition,
+    );
+    let i = implied_at(ASSIGNMENT, "A::asg::ReferenceUsage#1::ReferenceUsage#1");
+    assert!(i.iter().any(|s| s.ends_with("::startingAt")), "{i:?}");
+}
+
+#[test]
+fn check_assignment_action_usage_subaction_specialization() {
+    // isSubactionUsage() implies specializesFromLibrary('Actions::Action::assignments')
+    golden(
+        ASSIGNMENT,
+        "A::asg",
+        c::check_assignment_action_usage_subaction_specialization,
+        "Subsetting Actions::Action::assignments",
+    );
+}
+
+#[test]
+fn check_control_node_specialization() {
+    // specializesFromLibrary('Actions::Action::controls'), which `merges` subsets
+    golden(
+        "action def A { merge m; }",
+        "A::m",
+        c::check_control_node_specialization,
+        "Subsetting Actions::Action::merges",
+    );
+}
+
+#[test]
+fn check_decision_node_outgoing_succession_specialization() {
+    // the successions out of a decision node subset its outgoingHBLink (8.4.13.4): here the
+    // target succession `then a1`, whose source is the decision node lexically before it
+    holds_with_library(
+        "action def A { action a1; decide d; then a1; }",
+        "A::d",
+        c::check_decision_node_outgoing_succession_specialization,
+    );
+}
+
+#[test]
+fn check_decision_node_specialization() {
+    // specializesFromLibrary('Actions::Action::decisions')
+    golden(
+        "action def A { decide d; }",
+        "A::d",
+        c::check_decision_node_specialization,
+        "Subsetting Actions::Action::decisions",
+    );
+}
+
+/// A for loop `l` over a sequence, with its loop variable `v`.
+const FOR_LOOP: &str = "action def A { action l for v in (1, 2) { } }";
+
+#[test]
+fn check_for_loop_action_usage_specialization() {
+    // specializesFromLibrary('Actions::forLoopActions'), which `forLoops` subsets
+    golden(
+        FOR_LOOP,
+        "A::l",
+        c::check_for_loop_action_usage_specialization,
+        "Subsetting Actions::Action::forLoops",
+    );
+}
+
+#[test]
+fn check_for_loop_action_usage_subaction_specialization() {
+    // isSubactionUsage() implies specializesFromLibrary('Actions::Action::forLoops')
+    golden(
+        FOR_LOOP,
+        "A::l",
+        c::check_for_loop_action_usage_subaction_specialization,
+        "Subsetting Actions::Action::forLoops",
+    );
+}
+
+#[test]
+fn check_for_loop_action_usage_var_redefinition() {
+    // loopVariable <> null and loopVariable.redefinesFromLibrary('Actions::ForLoopAction::var')
+    holds_with_library(
+        FOR_LOOP,
+        "A::l",
+        c::check_for_loop_action_usage_var_redefinition,
+    );
+    let i = implied_at(FOR_LOOP, "A::l::v");
+    assert!(
+        i.iter()
+            .any(|s| s == "Redefinition Actions::ForLoopAction::var"),
+        "{i:?}"
+    );
+}
+
+#[test]
+fn check_fork_node_specialization() {
+    // specializesFromLibrary('Actions::Action::forks')
+    golden(
+        "action def A { fork f; }",
+        "A::f",
+        c::check_fork_node_specialization,
+        "Subsetting Actions::Action::forks",
+    );
+}
+
+#[test]
+fn check_if_action_usage_specialization() {
+    // ifThenActions without an elseAction (which ifSubactions subsets), ifThenElseActions with one
+    golden(
+        "action def A { action i if true { } }",
+        "A::i",
+        c::check_if_action_usage_specialization,
+        "Subsetting Actions::Action::ifSubactions",
+    );
+    golden(
+        "action def A { action i if true { } else { } }",
+        "A::i",
+        c::check_if_action_usage_specialization,
+        "Subsetting Actions::ifThenElseActions",
+    );
+}
+
+#[test]
+fn check_if_action_usage_subaction_specialization() {
+    // isSubactionUsage() implies specializesFromLibrary('Actions::Action::ifSubactions')
+    golden(
+        "action def A { action i if true { } }",
+        "A::i",
+        c::check_if_action_usage_subaction_specialization,
+        "Subsetting Actions::Action::ifSubactions",
+    );
+}
+
+#[test]
+fn check_join_node_specialization() {
+    // specializesFromLibrary('Actions::Action::joins')
+    golden(
+        "action def A { join j; }",
+        "A::j",
+        c::check_join_node_specialization,
+        "Subsetting Actions::Action::joins",
+    );
+}
+
+#[test]
+fn check_merge_node_incoming_succession_specialization() {
+    // the successions into a merge node subset its incomingHBLink (8.4.13.4): here the source
+    // succession `then merge m`, from the action lexically before it to the merge node
+    holds_with_library(
+        "action def A { action a1; then merge m; }",
+        "A::m",
+        c::check_merge_node_incoming_succession_specialization,
+    );
+}
+
+#[test]
+fn check_merge_node_specialization() {
+    // specializesFromLibrary('Actions::Action::merges')
+    golden(
+        "action def A { merge m; }",
+        "A::m",
+        c::check_merge_node_specialization,
+        "Subsetting Actions::Action::merges",
+    );
+}
+
+#[test]
+fn check_perform_action_usage_specialization() {
+    // owningType is a PartDefinition or PartUsage implies
+    // specializesFromLibrary('Parts::Part::performedActions')
+    golden(
+        "action act; part p { perform act; }",
+        "p::PerformActionUsage#1",
+        c::check_perform_action_usage_specialization,
+        "Subsetting Parts::Part::performedActions",
+    );
+}
+
+#[test]
+fn check_send_action_usage_specialization() {
+    // specializesFromLibrary('Actions::sendActions'), which `sendSubactions` subsets
+    golden(
+        "action def A { action s send 1; }",
+        "A::s",
+        c::check_send_action_usage_specialization,
+        "Subsetting Actions::Action::sendSubactions",
+    );
+}
+
+#[test]
+fn check_send_action_usage_subaction_specialization() {
+    // isSubactionUsage() implies specializesFromLibrary('Actions::Action::sendSubactions') (the
+    // OCL names acceptSubactions; ADR 0028)
+    golden(
+        "action def A { action s send 1; }",
+        "A::s",
+        c::check_send_action_usage_subaction_specialization,
+        "Subsetting Actions::Action::sendSubactions",
+    );
+}
+
+#[test]
+fn check_terminate_action_usage_specialization() {
+    // specializesFromLibrary('Actions::terminateActions'), which `terminateSubactions` subsets
+    golden(
+        "action def A { action e terminate; }",
+        "A::e",
+        c::check_terminate_action_usage_specialization,
+        "Subsetting Actions::Action::terminateSubactions",
+    );
+}
+
+#[test]
+fn check_terminate_action_usage_subaction_specialization() {
+    // isSubactionUsage() implies specializesFromLibrary('Actions::Action::terminateSubactions')
+    golden(
+        "action def A { action e terminate; }",
+        "A::e",
+        c::check_terminate_action_usage_subaction_specialization,
+        "Subsetting Actions::Action::terminateSubactions",
+    );
+}
+
+#[test]
+fn check_while_loop_action_usage_specialization() {
+    // specializesFromLibrary('Actions::whileLoopActions'), which `whileLoops` subsets
+    golden(
+        "action def A { action w while true { } }",
+        "A::w",
+        c::check_while_loop_action_usage_specialization,
+        "Subsetting Actions::Action::whileLoops",
+    );
+}
+
+#[test]
+fn check_while_loop_action_usage_subaction_specialization() {
+    // isSubactionUsage() implies specializesFromLibrary('Actions::Action::whileLoops')
+    golden(
+        "action def A { action w while true { } }",
+        "A::w",
+        c::check_while_loop_action_usage_subaction_specialization,
+        "Subsetting Actions::Action::whileLoops",
+    );
+}
+
+// ---- States (SysML 8.3.18) ----
+
+#[test]
+fn check_exhibit_state_usage_specialization() {
+    // owningType is a PartDefinition or PartUsage implies
+    // specializesFromLibrary('Parts::Part::exhibitedStates')
+    golden(
+        "state st; part p { exhibit st; }",
+        "p::ExhibitStateUsage#1",
+        c::check_exhibit_state_usage_specialization,
+        "Subsetting Parts::Part::exhibitedStates",
+    );
+}
+
+#[test]
+fn check_state_definition_specialization() {
+    // specializesFromLibrary('States::StateAction')
+    golden(
+        "state def S;",
+        "S",
+        c::check_state_definition_specialization,
+        "Subclassification States::StateAction",
+    );
+}
+
+#[test]
+fn check_state_usage_exclusive_state_specialization() {
+    // isSubstateUsage(false) implies specializesFromLibrary('States::StateAction::exclusiveStates')
+    golden(
+        "state def S { state s1; }",
+        "S::s1",
+        c::check_state_usage_exclusive_state_specialization,
+        "Subsetting States::StateAction::exclusiveStates",
+    );
+    not_applicable(
+        "state def S parallel { state s1; }",
+        "S::s1",
+        c::check_state_usage_exclusive_state_specialization,
+    );
+}
+
+#[test]
+fn check_state_usage_owned_state_specialization() {
+    // isComposite and owningType is a PartDefinition or PartUsage implies
+    // specializesFromLibrary('Parts::Part::ownedStates')
+    golden(
+        "part def P { state s; }",
+        "P::s",
+        c::check_state_usage_owned_state_specialization,
+        "Subsetting Parts::Part::ownedStates",
+    );
+}
+
+#[test]
+fn check_state_usage_specialization() {
+    // specializesFromLibrary('States::stateActions')
+    golden(
+        "state s;",
+        "s",
+        c::check_state_usage_specialization,
+        "Subsetting States::stateActions",
+    );
+}
+
+#[test]
+fn check_state_usage_substate_specialization() {
+    // isSubstateUsage(true) implies specializesFromLibrary('States::StateAction::substates')
+    golden(
+        "state def S parallel { state s1; }",
+        "S::s1",
+        c::check_state_usage_substate_specialization,
+        "Subsetting States::StateAction::substates",
+    );
+    not_applicable(
+        "state def S { state s1; }",
+        "S::s1",
+        c::check_state_usage_substate_specialization,
+    );
+}
+
+#[test]
+fn check_transition_usage_action_specialization() {
+    // a composite transition usage of an action whose source is not a state specializes
+    // Actions::Action::decisionTransitions: a guarded succession (8.4.13.3)
+    golden(
+        "action def A { action a1; action a2; succession t first a1 if true then a2; }",
+        "A::t",
+        c::check_transition_usage_action_specialization,
+        "Subsetting Actions::Action::decisionTransitions",
+    );
+    not_applicable(
+        TRANSITION,
+        "S::t",
+        c::check_transition_usage_action_specialization,
+    );
+}
+
+#[test]
+fn check_transition_usage_payload_specialization() {
+    // the payload parameter (the second input parameter) subsets the chain of the triggerAction
+    // and its payloadParameter
+    let m = sysml_model_with_library(TRANSITION);
+    assert!(holds(
+        &m,
+        c::check_transition_usage_payload_specialization,
+        m.get("S::t")
+    ));
+    let i = implied(&m, m.get("S::t::ReferenceUsage#2"));
+    assert!(i.iter().any(|s| s.starts_with("Subsetting ")), "{i:?}");
+    not_applicable(
+        "state def S { state s1; state s2; transition t first s1 then s2; }",
+        "S::t",
+        c::check_transition_usage_payload_specialization,
+    );
+}
+
+#[test]
+fn check_transition_usage_source_binding_connector() {
+    // a binding of the source and the transitionLinkSource parameter
+    let m = sysml_model_with_library(TRANSITION);
+    assert!(holds(
+        &m,
+        c::check_transition_usage_source_binding_connector,
+        m.get("S::t")
+    ));
+    assert_eq!(implied_bindings(TRANSITION, "S::t"), 2);
+}
+
+#[test]
+fn check_transition_usage_specialization() {
+    // specializesFromLibrary('Actions::transitionActions'), which `stateTransitions` subsets
+    golden(
+        TRANSITION,
+        "S::t",
+        c::check_transition_usage_specialization,
+        "Subsetting States::StateAction::stateTransitions",
+    );
+}
+
+#[test]
+fn check_transition_usage_state_specialization() {
+    // a composite transition usage of a state whose source is a state specializes
+    // States::StateAction::stateTransitions
+    golden(
+        TRANSITION,
+        "S::t",
+        c::check_transition_usage_state_specialization,
+        "Subsetting States::StateAction::stateTransitions",
+    );
+}
+
+#[test]
+fn check_transition_usage_succession_binding_connector() {
+    // a binding of the succession and TransitionPerformance::transitionLink
+    holds_with_library(
+        TRANSITION,
+        "S::t",
+        c::check_transition_usage_succession_binding_connector,
+    );
+}
+
+#[test]
+fn check_transition_usage_succession_source_specialization() {
+    // succession.sourceFeature = source: the succession's first end, written empty, references
+    // the source
+    let m = sysml_model_with_library(TRANSITION);
+    assert!(holds(
+        &m,
+        c::check_transition_usage_succession_source_specialization,
+        m.get("S::t")
+    ));
+    let i = implied(&m, m.get("S::t::Succession#1::ReferenceUsage#1"));
+    assert!(i.iter().any(|s| s == "ReferenceSubsetting S::s1"), "{i:?}");
+}
+
+#[test]
+fn check_transition_usage_transition_feature_specialization() {
+    // the trigger, guard and effect specialize the accepter, guard and effect of
+    // Actions::TransitionAction
+    let text = "state def S { state s1; state s2; transition t first s1 accept x if true do send 1 then s2; }";
+    holds_with_library(
+        text,
+        "S::t",
+        c::check_transition_usage_transition_feature_specialization,
+    );
+}

@@ -50,7 +50,7 @@ fn the_sysml_libraries() {
     check(
         |id| id.starts_with("SysML "),
         expect![[r#"
-        58 files, 83646 elements
+        58 files, 83664 elements
              1 AcceptActionUsage
             24 ActionDefinition
             49 ActionUsage
@@ -78,7 +78,7 @@ fn the_sysml_libraries() {
             12 ConstraintUsage
              6 ConstructorExpression
           1241 Documentation
-           181 EndFeatureMembership
+           184 EndFeatureMembership
             10 EnumerationDefinition
             33 EnumerationUsage
              3 EventOccurrenceUsage
@@ -86,7 +86,7 @@ fn the_sysml_libraries() {
          11315 Feature
            814 FeatureChainExpression
            136 FeatureChaining
-          6154 FeatureMembership
+          6160 FeatureMembership
           2828 FeatureReferenceExpression
           3739 FeatureTyping
           7281 FeatureValue
@@ -126,7 +126,7 @@ fn the_sysml_libraries() {
              8 PortUsage
           3835 Redefinition
            179 ReferenceSubsetting
-          2763 ReferenceUsage
+          2772 ReferenceUsage
              4 RenderingDefinition
             10 RenderingUsage
              2 RequirementConstraintMembership
@@ -164,7 +164,7 @@ fn simple_vehicle_model() {
     check(
         |id| id == "informative/ptc-25-04-31.sysml",
         expect![[r#"
-        1 files, 7442 elements
+        1 files, 7468 elements
             13 AcceptActionUsage
              8 ActionDefinition
             37 ActionUsage
@@ -190,7 +190,7 @@ fn simple_vehicle_model() {
              2 Dependency
             11 Documentation
              6 ElementFilterMembership
-           165 EndFeatureMembership
+           178 EndFeatureMembership
              4 EnumerationDefinition
             10 EnumerationUsage
             23 EventOccurrenceUsage
@@ -245,7 +245,7 @@ fn simple_vehicle_model() {
            116 PortUsage
            170 Redefinition
            190 ReferenceSubsetting
-           343 ReferenceUsage
+           356 ReferenceUsage
              1 RenderingUsage
              8 RequirementConstraintMembership
              5 RequirementDefinition

@@ -219,6 +219,243 @@ pub const CHECKS: &[(M, &str, Check)] = &[
         "checkSuccessionFlowUsageSpecialization",
         check_succession_flow_usage_specialization,
     ),
+    // ---- Actions (SysML 8.3.17) ----
+    (
+        M::AcceptActionUsage,
+        "checkAcceptActionUsageReceiverBindingConnector",
+        check_accept_action_usage_receiver_binding_connector,
+    ),
+    (
+        M::AcceptActionUsage,
+        "checkAcceptActionUsageSpecialization",
+        check_accept_action_usage_specialization,
+    ),
+    (
+        M::AcceptActionUsage,
+        "checkAcceptActionUsageSubactionSpecialization",
+        check_accept_action_usage_subaction_specialization,
+    ),
+    (
+        M::AcceptActionUsage,
+        "checkAcceptActionUsageTriggerActionSpecialization",
+        check_accept_action_usage_trigger_action_specialization,
+    ),
+    (
+        M::ActionDefinition,
+        "checkActionDefinitionSpecialization",
+        check_action_definition_specialization,
+    ),
+    (
+        M::ActionUsage,
+        "checkActionUsageOwnedActionSpecialization",
+        check_action_usage_owned_action_specialization,
+    ),
+    (
+        M::ActionUsage,
+        "checkActionUsageSpecialization",
+        check_action_usage_specialization,
+    ),
+    (
+        M::ActionUsage,
+        "checkActionUsageStateActionRedefinition",
+        check_action_usage_state_action_redefinition,
+    ),
+    (
+        M::ActionUsage,
+        "checkActionUsageSubactionSpecialization",
+        check_action_usage_subaction_specialization,
+    ),
+    (
+        M::AssignmentActionUsage,
+        "checkAssignmentActionUsageAccessedFeatureRedefinition",
+        check_assignment_action_usage_accessed_feature_redefinition,
+    ),
+    (
+        M::AssignmentActionUsage,
+        "checkAssignmentActionUsageReferentRedefinition",
+        check_assignment_action_usage_referent_redefinition,
+    ),
+    (
+        M::AssignmentActionUsage,
+        "checkAssignmentActionUsageSpecialization",
+        check_assignment_action_usage_specialization,
+    ),
+    (
+        M::AssignmentActionUsage,
+        "checkAssignmentActionUsageStartingAtRedefinition",
+        check_assignment_action_usage_starting_at_redefinition,
+    ),
+    (
+        M::AssignmentActionUsage,
+        "checkAssignmentActionUsageSubactionSpecialization",
+        check_assignment_action_usage_subaction_specialization,
+    ),
+    (
+        M::ControlNode,
+        "checkControlNodeSpecialization",
+        check_control_node_specialization,
+    ),
+    (
+        M::DecisionNode,
+        "checkDecisionNodeOutgoingSuccessionSpecialization",
+        check_decision_node_outgoing_succession_specialization,
+    ),
+    (
+        M::DecisionNode,
+        "checkDecisionNodeSpecialization",
+        check_decision_node_specialization,
+    ),
+    (
+        M::ForLoopActionUsage,
+        "checkForLoopActionUsageSpecialization",
+        check_for_loop_action_usage_specialization,
+    ),
+    (
+        M::ForLoopActionUsage,
+        "checkForLoopActionUsageSubactionSpecialization",
+        check_for_loop_action_usage_subaction_specialization,
+    ),
+    (
+        M::ForLoopActionUsage,
+        "checkForLoopActionUsageVarRedefinition",
+        check_for_loop_action_usage_var_redefinition,
+    ),
+    (
+        M::ForkNode,
+        "checkForkNodeSpecialization",
+        check_fork_node_specialization,
+    ),
+    (
+        M::IfActionUsage,
+        "checkIfActionUsageSpecialization",
+        check_if_action_usage_specialization,
+    ),
+    (
+        M::IfActionUsage,
+        "checkIfActionUsageSubactionSpecialization",
+        check_if_action_usage_subaction_specialization,
+    ),
+    (
+        M::JoinNode,
+        "checkJoinNodeSpecialization",
+        check_join_node_specialization,
+    ),
+    (
+        M::MergeNode,
+        "checkMergeNodeIncomingSuccessionSpecialization",
+        check_merge_node_incoming_succession_specialization,
+    ),
+    (
+        M::MergeNode,
+        "checkMergeNodeSpecialization",
+        check_merge_node_specialization,
+    ),
+    (
+        M::PerformActionUsage,
+        "checkPerformActionUsageSpecialization",
+        check_perform_action_usage_specialization,
+    ),
+    (
+        M::SendActionUsage,
+        "checkSendActionUsageSpecialization",
+        check_send_action_usage_specialization,
+    ),
+    (
+        M::SendActionUsage,
+        "checkSendActionUsageSubactionSpecialization",
+        check_send_action_usage_subaction_specialization,
+    ),
+    (
+        M::TerminateActionUsage,
+        "checkTerminateActionUsageSpecialization",
+        check_terminate_action_usage_specialization,
+    ),
+    (
+        M::TerminateActionUsage,
+        "checkTerminateActionUsageSubactionSpecialization",
+        check_terminate_action_usage_subaction_specialization,
+    ),
+    (
+        M::WhileLoopActionUsage,
+        "checkWhileLoopActionUsageSpecialization",
+        check_while_loop_action_usage_specialization,
+    ),
+    (
+        M::WhileLoopActionUsage,
+        "checkWhileLoopActionUsageSubactionSpecialization",
+        check_while_loop_action_usage_subaction_specialization,
+    ),
+    // ---- States (SysML 8.3.18) ----
+    (
+        M::ExhibitStateUsage,
+        "checkExhibitStateUsageSpecialization",
+        check_exhibit_state_usage_specialization,
+    ),
+    (
+        M::StateDefinition,
+        "checkStateDefinitionSpecialization",
+        check_state_definition_specialization,
+    ),
+    (
+        M::StateUsage,
+        "checkStateUsageExclusiveStateSpecialization",
+        check_state_usage_exclusive_state_specialization,
+    ),
+    (
+        M::StateUsage,
+        "checkStateUsageOwnedStateSpecialization",
+        check_state_usage_owned_state_specialization,
+    ),
+    (
+        M::StateUsage,
+        "checkStateUsageSpecialization",
+        check_state_usage_specialization,
+    ),
+    (
+        M::StateUsage,
+        "checkStateUsageSubstateSpecialization",
+        check_state_usage_substate_specialization,
+    ),
+    (
+        M::TransitionUsage,
+        "checkTransitionUsageActionSpecialization",
+        check_transition_usage_action_specialization,
+    ),
+    (
+        M::TransitionUsage,
+        "checkTransitionUsagePayloadSpecialization",
+        check_transition_usage_payload_specialization,
+    ),
+    (
+        M::TransitionUsage,
+        "checkTransitionUsageSourceBindingConnector",
+        check_transition_usage_source_binding_connector,
+    ),
+    (
+        M::TransitionUsage,
+        "checkTransitionUsageSpecialization",
+        check_transition_usage_specialization,
+    ),
+    (
+        M::TransitionUsage,
+        "checkTransitionUsageStateSpecialization",
+        check_transition_usage_state_specialization,
+    ),
+    (
+        M::TransitionUsage,
+        "checkTransitionUsageSuccessionBindingConnector",
+        check_transition_usage_succession_binding_connector,
+    ),
+    (
+        M::TransitionUsage,
+        "checkTransitionUsageSuccessionSourceSpecialization",
+        check_transition_usage_succession_source_specialization,
+    ),
+    (
+        M::TransitionUsage,
+        "checkTransitionUsageTransitionFeatureSpecialization",
+        check_transition_usage_transition_feature_specialization,
+    ),
 ];
 
 // ---- helpers ----
@@ -844,5 +1081,832 @@ pub fn check_succession_flow_usage_specialization(
         x,
         M::SuccessionFlowUsage,
         "Flows::successionFlows",
+    )
+}
+
+// ---- Actions (SysML 8.3.17) ----
+
+/// Whether one of the binding connectors among `xs` relates features whose featureTargets are
+/// `a` and `b`: an end bound through a chain the overlay builds is its last feature (ADR 0028).
+fn binds(
+    db: &dyn salsa::Database,
+    project: Project,
+    xs: Vec<Global>,
+    a: Global,
+    b: Global,
+) -> bool {
+    xs.into_iter()
+        .filter(|c| is(db, project, *c, M::BindingConnector))
+        .any(|c| {
+            let related: Vec<Global> = d::related_feature(db, project, c)
+                .into_iter()
+                .map(|f| d::feature_target(db, project, f))
+                .collect();
+            related.contains(&a) && related.contains(&b)
+        })
+}
+
+/// `isSubactionUsage() implies specializesFromLibrary(name)`, for an element of a metaclass.
+fn subaction(db: &dyn salsa::Database, project: Project, x: Global, m: M, name: &str) -> bool {
+    !is(db, project, x, m)
+        || !d::is_subaction_usage(db, project, x)
+        || d::specializes_from_library(db, project, x, name)
+}
+
+/// SysML 8.3.17.2 checkAcceptActionUsageReceiverBindingConnector: `payloadArgument <> null and
+/// payloadArgument.oclIsKindOf(TriggerInvocationExpression) implies … parameter->size() >= 2 and
+/// invocation.parameter->size() >= 2 and ownedFeature->selectByKind(BindingConnector)->exists(b |
+/// b.relatedFeatures->includes(parameter->at(2)) and
+/// b.relatedFeatures->includes(invocation.parameter->at(2)))`, the second parameters read as the
+/// receivers, as Table 33 names them (`implied::receiver_parameter`; ADR 0028).
+pub fn check_accept_action_usage_receiver_binding_connector(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    if !is(db, project, x, M::AcceptActionUsage) {
+        return true;
+    }
+    let Some(i) = d::payload_argument(db, project, x)
+        .filter(|a| is(db, project, *a, M::TriggerInvocationExpression))
+    else {
+        return true;
+    };
+    let (own, its) = (d::parameter(db, project, x), d::parameter(db, project, i));
+    let receivers = (
+        crate::implied::receiver_parameter(db, project, x),
+        crate::implied::receiver_parameter(db, project, i),
+    );
+    own.len() >= 2
+        && its.len() >= 2
+        && match receivers {
+            (Some(a), Some(b)) => binds(db, project, d::owned_feature(db, project, x), a, b),
+            _ => false,
+        }
+}
+
+/// SysML 8.3.17.2 checkAcceptActionUsageSpecialization: `not isTriggerAction() implies
+/// specializesFromLibrary('Actions::acceptActions')`.
+pub fn check_accept_action_usage_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    !is(db, project, x, M::AcceptActionUsage)
+        || d::is_trigger_action(db, project, x)
+        || d::specializes_from_library(db, project, x, "Actions::acceptActions")
+}
+
+/// SysML 8.3.17.2 checkAcceptActionUsageSubactionSpecialization: `isSubactionUsage() and not
+/// isTriggerAction() implies specializesFromLibrary('Actions::Action::acceptSubactions')`.
+pub fn check_accept_action_usage_subaction_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    d::is_trigger_action(db, project, x)
+        || subaction(
+            db,
+            project,
+            x,
+            M::AcceptActionUsage,
+            "Actions::Action::acceptSubactions",
+        )
+}
+
+/// SysML 8.3.17.2 checkAcceptActionUsageTriggerActionSpecialization: `isTriggerAction() implies
+/// specializesFromLibrary('Actions::TransitionAction::accepter')`.
+pub fn check_accept_action_usage_trigger_action_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    !d::is_trigger_action(db, project, x)
+        || d::specializes_from_library(db, project, x, "Actions::TransitionAction::accepter")
+}
+
+/// SysML 8.3.17.3 checkActionDefinitionSpecialization: `specializesFromLibrary('Actions::Action')`.
+pub fn check_action_definition_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    from_library(db, project, x, M::ActionDefinition, "Actions::Action")
+}
+
+/// SysML 8.3.17.4 checkActionUsageOwnedActionSpecialization: `isComposite and owningType <> null
+/// and (owningType.oclIsKindOf(PartDefinition) or owningType.oclIsKindOf(PartUsage)) implies
+/// specializesFromLibrary('Parts::Part::ownedActions')`.
+pub fn check_action_usage_owned_action_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    composite_in(
+        db,
+        project,
+        x,
+        M::ActionUsage,
+        &[M::PartDefinition, M::PartUsage],
+        "Parts::Part::ownedActions",
+    )
+}
+
+/// SysML 8.3.17.4 checkActionUsageSpecialization: `specializesFromLibrary('Actions::actions')`.
+pub fn check_action_usage_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    from_library(db, project, x, M::ActionUsage, "Actions::actions")
+}
+
+/// SysML 8.3.17.4 checkActionUsageStateActionRedefinition: an action usage owned through a
+/// StateSubactionMembership redefines `States::StateAction::entryAction`, `doAction` or
+/// `exitAction`, by the membership's kind; those features themselves, which no feature can
+/// redefine, satisfy it (ADR 0028).
+pub fn check_action_usage_state_action_redefinition(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    if !is(db, project, x, M::ActionUsage) {
+        return true;
+    }
+    let Some(r) = d::owning_membership(db, project, x)
+        .filter(|r| is(db, project, *r, M::StateSubactionMembership))
+    else {
+        return true;
+    };
+    let name = match d::kind(db, project, r) {
+        Some("entry") => "States::StateAction::entryAction",
+        Some("do") => "States::StateAction::doAction",
+        _ => "States::StateAction::exitAction",
+    };
+    d::library(db, project, name) == Some(x) || d::redefines_from_library(db, project, x, name)
+}
+
+/// SysML 8.3.17.4 checkActionUsageSubactionSpecialization: `isSubactionUsage() implies
+/// specializesFromLibrary('Actions::Action::subactions')`.
+pub fn check_action_usage_subaction_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    subaction(
+        db,
+        project,
+        x,
+        M::ActionUsage,
+        "Actions::Action::subactions",
+    )
+}
+
+/// The first owned feature of the target parameter (the first input parameter) of an
+/// assignment, and the first owned feature of that one (SysML 8.3.17.5).
+fn assignment_target_features(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> (Option<Global>, Option<Global>) {
+    let starting_at = d::input_parameter(db, project, x, 1)
+        .and_then(|p| d::owned_feature(db, project, p).first().copied());
+    let accessed = starting_at.and_then(|s| d::owned_feature(db, project, s).first().copied());
+    (starting_at, accessed)
+}
+
+/// SysML 8.3.17.5 checkAssignmentActionUsageAccessedFeatureRedefinition: the first owned feature
+/// of the first owned feature of the target parameter redefines
+/// `AssignmentAction::target::startingAt::accessedFeature` (which the OCL spells
+/// `AssigmentAction`; ADR 0028).
+pub fn check_assignment_action_usage_accessed_feature_redefinition(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    !is(db, project, x, M::AssignmentActionUsage)
+        || assignment_target_features(db, project, x)
+            .1
+            .is_some_and(|f| {
+                d::redefines_from_library(
+                    db,
+                    project,
+                    f,
+                    "Actions::AssignmentAction::target::startingAt::accessedFeature",
+                )
+            })
+}
+
+/// SysML 8.3.17.5 checkAssignmentActionUsageReferentRedefinition: that feature redefines the
+/// referent.
+pub fn check_assignment_action_usage_referent_redefinition(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    if !is(db, project, x, M::AssignmentActionUsage) {
+        return true;
+    }
+    let referent = d::referent_of_assignment(db, project, x);
+    match (assignment_target_features(db, project, x).1, referent) {
+        (Some(f), Some(r)) => d::redefines(db, project, f, r),
+        _ => false,
+    }
+}
+
+/// SysML 8.3.17.5 checkAssignmentActionUsageSpecialization:
+/// `specializesFromLibrary('Actions::assignmentActions')`.
+pub fn check_assignment_action_usage_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    from_library(
+        db,
+        project,
+        x,
+        M::AssignmentActionUsage,
+        "Actions::assignmentActions",
+    )
+}
+
+/// SysML 8.3.17.5 checkAssignmentActionUsageStartingAtRedefinition: the first owned feature of
+/// the target parameter redefines `AssignmentAction::target::startingAt`.
+pub fn check_assignment_action_usage_starting_at_redefinition(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    !is(db, project, x, M::AssignmentActionUsage)
+        || assignment_target_features(db, project, x)
+            .0
+            .is_some_and(|f| {
+                d::redefines_from_library(
+                    db,
+                    project,
+                    f,
+                    "Actions::AssignmentAction::target::startingAt",
+                )
+            })
+}
+
+/// SysML 8.3.17.5 checkAssignmentActionUsageSubactionSpecialization: `isSubactionUsage()
+/// implies specializesFromLibrary('Actions::Action::assignments')`.
+pub fn check_assignment_action_usage_subaction_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    subaction(
+        db,
+        project,
+        x,
+        M::AssignmentActionUsage,
+        "Actions::Action::assignments",
+    )
+}
+
+/// SysML 8.3.17.6 checkControlNodeSpecialization: `specializesFromLibrary('Action::Action::
+/// controls')`, read as `Actions::Action::controls` (ADR 0028).
+pub fn check_control_node_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    from_library(db, project, x, M::ControlNode, "Actions::Action::controls")
+}
+
+/// Whether a succession subsets the chain of a node and a feature of the libraries.
+fn subsets_link(
+    db: &dyn salsa::Database,
+    project: Project,
+    s: Global,
+    node: Global,
+    link: &str,
+) -> bool {
+    d::library(db, project, link).is_some_and(|l| d::subsets_chain(db, project, s, node, l))
+}
+
+/// SysML 8.3.17.7 checkDecisionNodeOutgoingSuccessionSpecialization:
+/// `sourceConnector->selectByKind(Succession)->forAll(subsetsChain(self,
+/// resolveGlobal('ControlPerformances::MergePerformance::outgoingHBLink')))`, read with
+/// DecisionPerformance's (ADR 0028).
+pub fn check_decision_node_outgoing_succession_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    !is(db, project, x, M::DecisionNode)
+        || d::source_successions(db, project, x).into_iter().all(|s| {
+            subsets_link(
+                db,
+                project,
+                s,
+                x,
+                "ControlPerformances::DecisionPerformance::outgoingHBLink",
+            )
+        })
+}
+
+/// SysML 8.3.17.7 checkDecisionNodeSpecialization:
+/// `specializesFromLibrary('Actions::Action::decisions')`.
+pub fn check_decision_node_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    from_library(
+        db,
+        project,
+        x,
+        M::DecisionNode,
+        "Actions::Action::decisions",
+    )
+}
+
+/// SysML 8.3.17.9 checkForLoopActionUsageSpecialization:
+/// `specializesFromLibrary('Actions::forLoopActions')`.
+pub fn check_for_loop_action_usage_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    from_library(
+        db,
+        project,
+        x,
+        M::ForLoopActionUsage,
+        "Actions::forLoopActions",
+    )
+}
+
+/// SysML 8.3.17.9 checkForLoopActionUsageSubactionSpecialization: `isSubactionUsage() implies
+/// specializesFromLibrary('Actions::Action::forLoops')`.
+pub fn check_for_loop_action_usage_subaction_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    subaction(
+        db,
+        project,
+        x,
+        M::ForLoopActionUsage,
+        "Actions::Action::forLoops",
+    )
+}
+
+/// SysML 8.3.17.9 checkForLoopActionUsageVarRedefinition: `loopVariable <> null and
+/// loopVariable.redefinesFromLibrary('Actions::ForLoopAction::var')`. `var` is protected, which
+/// `resolveGlobal` would not see from outside `ForLoopAction`; the library feature is found by its
+/// qualified name whatever its visibility (ADR 0028).
+pub fn check_for_loop_action_usage_var_redefinition(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    if !is(db, project, x, M::ForLoopActionUsage) {
+        return true;
+    }
+    let var = *crate::implied::library(db, project, "Actions::ForLoopAction::var");
+    match (d::loop_variable(db, project, x), var) {
+        (Some(v), Some(var)) => d::redefines(db, project, v, var),
+        _ => false,
+    }
+}
+
+/// SysML 8.3.17.8 checkForkNodeSpecialization: `specializesFromLibrary('Actions::Action::forks')`.
+pub fn check_fork_node_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    from_library(db, project, x, M::ForkNode, "Actions::Action::forks")
+}
+
+/// SysML 8.3.17.10 checkIfActionUsageSpecialization: `if elseAction = null then
+/// specializesFromLibrary('Actions::ifThenActions') else
+/// specializesFromLibrary('Actions::ifThenElseActions') endif`.
+pub fn check_if_action_usage_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    if !is(db, project, x, M::IfActionUsage) {
+        return true;
+    }
+    let name = if d::else_action(db, project, x).is_none() {
+        "Actions::ifThenActions"
+    } else {
+        "Actions::ifThenElseActions"
+    };
+    d::specializes_from_library(db, project, x, name)
+}
+
+/// SysML 8.3.17.10 checkIfActionUsageSubactionSpecialization: `isSubactionUsage() implies
+/// specializesFromLibrary('Actions::Action::ifSubactions')`.
+pub fn check_if_action_usage_subaction_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    subaction(
+        db,
+        project,
+        x,
+        M::IfActionUsage,
+        "Actions::Action::ifSubactions",
+    )
+}
+
+/// SysML 8.3.17.11 checkJoinNodeSpecialization: `specializesFromLibrary('Actions::Action::join')`,
+/// read as `joins` (ADR 0028).
+pub fn check_join_node_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    from_library(db, project, x, M::JoinNode, "Actions::Action::joins")
+}
+
+/// SysML 8.3.17.13 checkMergeNodeIncomingSuccessionSpecialization:
+/// `targetConnector->selectByKind(Succession)->forAll(subsetsChain(self,
+/// resolveGlobal('ControlPerformances::MergePerformance::incomingHBLink')))`.
+pub fn check_merge_node_incoming_succession_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    !is(db, project, x, M::MergeNode)
+        || d::target_successions(db, project, x).into_iter().all(|s| {
+            subsets_link(
+                db,
+                project,
+                s,
+                x,
+                "ControlPerformances::MergePerformance::incomingHBLink",
+            )
+        })
+}
+
+/// SysML 8.3.17.13 checkMergeNodeSpecialization:
+/// `specializesFromLibrary('Actions::Action::merges')`.
+pub fn check_merge_node_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    from_library(db, project, x, M::MergeNode, "Actions::Action::merges")
+}
+
+/// SysML 8.3.17.14 checkPerformActionUsageSpecialization: `owningType <> null and
+/// (owningType.oclIsKindOf(PartDefinition) or owningType.oclIsKindOf(PartUsage)) implies
+/// specializesFromLibrary('Parts::Part::performedActions')`.
+pub fn check_perform_action_usage_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    !is(db, project, x, M::PerformActionUsage)
+        || !owned_by(db, project, x, &[M::PartDefinition, M::PartUsage])
+        || d::specializes_from_library(db, project, x, "Parts::Part::performedActions")
+}
+
+/// SysML 8.3.17.15 checkSendActionUsageSpecialization:
+/// `specializesFromLibrary('Actions::sendActions')`.
+pub fn check_send_action_usage_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    from_library(db, project, x, M::SendActionUsage, "Actions::sendActions")
+}
+
+/// SysML 8.3.17.15 checkSendActionUsageSubactionSpecialization: `isSubactionUsage() implies
+/// specializesFromLibrary('Actions::Action::acceptSubactions')`, read with `sendSubactions`, as
+/// the description and 8.4.13.5 say (ADR 0028).
+pub fn check_send_action_usage_subaction_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    subaction(
+        db,
+        project,
+        x,
+        M::SendActionUsage,
+        "Actions::Action::sendSubactions",
+    )
+}
+
+/// SysML 8.3.17.16 checkTerminateActionUsageSpecialization:
+/// `specializesFromLibrary('Actions::terminateActions')`.
+pub fn check_terminate_action_usage_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    from_library(
+        db,
+        project,
+        x,
+        M::TerminateActionUsage,
+        "Actions::terminateActions",
+    )
+}
+
+/// SysML 8.3.17.16 checkTerminateActionUsageSubactionSpecialization: `isSubactionUsage()
+/// implies specializesFromLibrary('Actions::Action::terminateSubactions')`.
+pub fn check_terminate_action_usage_subaction_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    subaction(
+        db,
+        project,
+        x,
+        M::TerminateActionUsage,
+        "Actions::Action::terminateSubactions",
+    )
+}
+
+/// SysML 8.3.17.19 checkWhileLoopActionUsageSpecialization:
+/// `specializesFromLibrary('Actions::whileLoopActions')`.
+pub fn check_while_loop_action_usage_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    from_library(
+        db,
+        project,
+        x,
+        M::WhileLoopActionUsage,
+        "Actions::whileLoopActions",
+    )
+}
+
+/// SysML 8.3.17.19 checkWhileLoopActionUsageSubactionSpecialization: `isSubactionUsage()
+/// implies specializesFromLibrary('Actions::Action::whileLoops')`.
+pub fn check_while_loop_action_usage_subaction_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    subaction(
+        db,
+        project,
+        x,
+        M::WhileLoopActionUsage,
+        "Actions::Action::whileLoops",
+    )
+}
+
+// ---- States (SysML 8.3.18) ----
+
+/// SysML 8.3.18.2 checkExhibitStateUsageSpecialization: `owningType <> null and
+/// (owningType.oclIsKindOf(PartDefinition) or owningType.oclIsKindOf(PartUsage)) implies
+/// specializesFromLibrary('Parts::Part::exhibitedStates')`.
+pub fn check_exhibit_state_usage_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    !is(db, project, x, M::ExhibitStateUsage)
+        || !owned_by(db, project, x, &[M::PartDefinition, M::PartUsage])
+        || d::specializes_from_library(db, project, x, "Parts::Part::exhibitedStates")
+}
+
+/// SysML 8.3.18.5 checkStateDefinitionSpecialization:
+/// `specializesFromLibrary('States::StateAction')`.
+pub fn check_state_definition_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    from_library(db, project, x, M::StateDefinition, "States::StateAction")
+}
+
+/// SysML 8.3.18.6 checkStateUsageExclusiveStateSpecialization: `isSubstateUsage(false) implies
+/// specializesFromLibrary('States::StateAction::exclusiveStates')`.
+pub fn check_state_usage_exclusive_state_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    !is(db, project, x, M::StateUsage)
+        || !d::is_substate_usage(db, project, x, false)
+        || d::specializes_from_library(db, project, x, "States::StateAction::exclusiveStates")
+}
+
+/// SysML 8.3.18.6 checkStateUsageOwnedStateSpecialization: `isComposite and owningType <> null
+/// and (owningType.oclIsKindOf(PartDefinition) or owningType.oclIsKindOf(PartUsage)) implies
+/// specializesFromLibrary('Parts::Part::ownedStates')`.
+pub fn check_state_usage_owned_state_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    composite_in(
+        db,
+        project,
+        x,
+        M::StateUsage,
+        &[M::PartDefinition, M::PartUsage],
+        "Parts::Part::ownedStates",
+    )
+}
+
+/// SysML 8.3.18.6 checkStateUsageSpecialization: `specializesFromLibrary('States::stateActions')`.
+pub fn check_state_usage_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    from_library(db, project, x, M::StateUsage, "States::stateActions")
+}
+
+/// SysML 8.3.18.6 checkStateUsageSubstateSpecialization: `isSubstateUsage(true) implies
+/// specializesFromLibrary('States::StateAction::substates')`.
+pub fn check_state_usage_substate_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    !is(db, project, x, M::StateUsage)
+        || !d::is_substate_usage(db, project, x, true)
+        || d::specializes_from_library(db, project, x, "States::StateAction::substates")
+}
+
+/// The metaclass of a transition usage's source, if it has one.
+fn source_is_state(db: &dyn salsa::Database, project: Project, x: Global) -> Option<bool> {
+    d::transition_source(db, project, x).map(|s| is(db, project, s, M::StateUsage))
+}
+
+/// SysML 8.3.18.9 checkTransitionUsageActionSpecialization: `isComposite and owningType <> null
+/// and (owningType.oclIsKindOf(ActionDefinition) or owningType.oclIsKindOf(ActionUsage)) and
+/// source <> null and not source.oclIsKindOf(StateUsage) implies
+/// specializesFromLibrary('Actions::Action::decisionTransitions')`.
+pub fn check_transition_usage_action_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    !is(db, project, x, M::TransitionUsage)
+        || source_is_state(db, project, x) != Some(false)
+        || composite_in(
+            db,
+            project,
+            x,
+            M::TransitionUsage,
+            &[M::ActionDefinition, M::ActionUsage],
+            "Actions::Action::decisionTransitions",
+        )
+}
+
+/// SysML 8.3.18.9 checkTransitionUsagePayloadSpecialization: `triggerAction->notEmpty() implies
+/// let payloadParameter : Feature = inputParameter(2) in payloadParameter <> null and
+/// payloadParameter.subsetsChain(triggerAction->at(1), triggerPayloadParameter())`.
+pub fn check_transition_usage_payload_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    if !is(db, project, x, M::TransitionUsage) {
+        return true;
+    }
+    let Some(trigger) = d::trigger_action(db, project, x).first().copied() else {
+        return true;
+    };
+    match (
+        d::input_parameter(db, project, x, 2),
+        d::trigger_payload_parameter(db, project, x),
+    ) {
+        (Some(p), Some(tp)) => d::subsets_chain(db, project, p, trigger, tp),
+        _ => false,
+    }
+}
+
+/// SysML 8.3.18.9 checkTransitionUsageSourceBindingConnector:
+/// `ownedMember->selectByKind(BindingConnector)->exists(b | b.relatedFeatures->includes(source)
+/// and b.relatedFeatures->includes(inputParameter(1)))`.
+pub fn check_transition_usage_source_binding_connector(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    if !is(db, project, x, M::TransitionUsage) {
+        return true;
+    }
+    match (
+        d::transition_source(db, project, x),
+        d::input_parameter(db, project, x, 1),
+    ) {
+        (Some(s), Some(p)) => binds(db, project, d::owned_member(db, project, x), s, p),
+        _ => false,
+    }
+}
+
+/// SysML 8.3.18.9 checkTransitionUsageSpecialization:
+/// `specializesFromLibrary('Actions::transitionActions')`.
+pub fn check_transition_usage_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    from_library(
+        db,
+        project,
+        x,
+        M::TransitionUsage,
+        "Actions::transitionActions",
+    )
+}
+
+/// SysML 8.3.18.9 checkTransitionUsageStateSpecialization: `isComposite and owningType <> null
+/// and (owningType.oclIsKindOf(StateDefinition) or owningType.oclIsKindOf(StateUsage)) and
+/// source <> null and source.oclIsKindOf(StateUsage) implies
+/// specializesFromLibrary('States::StateAction::stateTransitions')`.
+pub fn check_transition_usage_state_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    !is(db, project, x, M::TransitionUsage)
+        || source_is_state(db, project, x) != Some(true)
+        || composite_in(
+            db,
+            project,
+            x,
+            M::TransitionUsage,
+            &[M::StateDefinition, M::StateUsage],
+            "States::StateAction::stateTransitions",
+        )
+}
+
+/// SysML 8.3.18.9 checkTransitionUsageSuccessionBindingConnector:
+/// `ownedMember->selectByKind(BindingConnector)->exists(b | b.relatedFeatures->includes(succession)
+/// and b.relatedFeatures->includes(resolveGlobal(
+/// 'TransitionPerformances::TransitionPerformance::transitionLink')))`.
+pub fn check_transition_usage_succession_binding_connector(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    if !is(db, project, x, M::TransitionUsage) {
+        return true;
+    }
+    let link = d::library(
+        db,
+        project,
+        "TransitionPerformances::TransitionPerformance::transitionLink",
+    );
+    match (d::succession(db, project, x), link) {
+        (Some(s), Some(l)) => binds(db, project, d::owned_member(db, project, x), s, l),
+        _ => false,
+    }
+}
+
+/// SysML 8.3.18.9 checkTransitionUsageSuccessionSourceSpecialization: `succession.sourceFeature
+/// = source`.
+pub fn check_transition_usage_succession_source_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    if !is(db, project, x, M::TransitionUsage) {
+        return true;
+    }
+    let source_feature = d::succession(db, project, x)
+        .and_then(|s| d::source_feature(db, project, s))
+        .map(|f| d::feature_target(db, project, f));
+    source_feature == d::transition_source(db, project, x)
+}
+
+/// SysML 8.3.18.9 checkTransitionUsageTransitionFeatureSpecialization: the triggerActions,
+/// guardExpressions and effectActions specialize `Actions::TransitionAction::accepter`, `guard`
+/// and `effect` (the OCL's unbalanced parentheses read as three `forAll`s; ADR 0028).
+pub fn check_transition_usage_transition_feature_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    if !is(db, project, x, M::TransitionUsage) {
+        return true;
+    }
+    let all = |fs: Vec<Global>, name: &str| {
+        fs.into_iter()
+            .all(|f| d::specializes_from_library(db, project, f, name))
+    };
+    all(
+        d::trigger_action(db, project, x),
+        "Actions::TransitionAction::accepter",
+    ) && all(
+        d::guard_expression(db, project, x),
+        "Actions::TransitionAction::guard",
+    ) && all(
+        d::effect_action(db, project, x),
+        "Actions::TransitionAction::effect",
     )
 }

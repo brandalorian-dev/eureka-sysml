@@ -3,49 +3,49 @@
   "about": "Every check\u2026 semantic constraint of the SysML metaclasses (SysML.xmi), with its status in sysml-semantics (step 1b.3; SysML 8.4.1). Kept equal to SysML.xmi by tests/sysml_checks_inventory.rs. table: the kind of implied relationship (SysML 8.4.1: Specialization, Redefinition, TypeFeaturing, BindingConnector). done: implemented by the function in sysml_semantics::sysml_checks, listed in CHECKS there, and tested by the test of the same name in tests/sysml_checks.rs; open: not yet, with the PR of step 1b.3 it waits for.",
   "checks": {
     "AcceptActionUsage::checkAcceptActionUsageReceiverBindingConnector": {
-      "status": "open",
+      "status": "done",
       "table": "BindingConnector",
-      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+      "function": "check_accept_action_usage_receiver_binding_connector"
     },
     "AcceptActionUsage::checkAcceptActionUsageSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+      "function": "check_accept_action_usage_specialization"
     },
     "AcceptActionUsage::checkAcceptActionUsageSubactionSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+      "function": "check_accept_action_usage_subaction_specialization"
     },
     "AcceptActionUsage::checkAcceptActionUsageTriggerActionSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+      "function": "check_accept_action_usage_trigger_action_specialization"
     },
     "ActionDefinition::checkActionDefinitionSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+      "function": "check_action_definition_specialization"
     },
     "ActionUsage::checkActionUsageOwnedActionSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+      "function": "check_action_usage_owned_action_specialization"
     },
     "ActionUsage::checkActionUsageSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+      "function": "check_action_usage_specialization"
     },
     "ActionUsage::checkActionUsageStateActionRedefinition": {
-      "status": "open",
+      "status": "done",
       "table": "Redefinition",
-      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+      "function": "check_action_usage_state_action_redefinition"
     },
     "ActionUsage::checkActionUsageSubactionSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+      "function": "check_action_usage_subaction_specialization"
     },
     "AllocationDefinition::checkAllocationDefinitionSpecialization": {
       "status": "done",
@@ -78,29 +78,29 @@
       "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
     },
     "AssignmentActionUsage::checkAssignmentActionUsageAccessedFeatureRedefinition": {
-      "status": "open",
+      "status": "done",
       "table": "Redefinition",
-      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+      "function": "check_assignment_action_usage_accessed_feature_redefinition"
     },
     "AssignmentActionUsage::checkAssignmentActionUsageReferentRedefinition": {
-      "status": "open",
+      "status": "done",
       "table": "Redefinition",
-      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+      "function": "check_assignment_action_usage_referent_redefinition"
     },
     "AssignmentActionUsage::checkAssignmentActionUsageSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+      "function": "check_assignment_action_usage_specialization"
     },
     "AssignmentActionUsage::checkAssignmentActionUsageStartingAtRedefinition": {
-      "status": "open",
+      "status": "done",
       "table": "Redefinition",
-      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+      "function": "check_assignment_action_usage_starting_at_redefinition"
     },
     "AssignmentActionUsage::checkAssignmentActionUsageSubactionSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+      "function": "check_assignment_action_usage_subaction_specialization"
     },
     "AttributeUsage::checkAttributeUsageSpecialization": {
       "status": "done",
@@ -193,19 +193,19 @@
       "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
     },
     "ControlNode::checkControlNodeSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+      "function": "check_control_node_specialization"
     },
     "DecisionNode::checkDecisionNodeOutgoingSuccessionSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+      "function": "check_decision_node_outgoing_succession_specialization"
     },
     "DecisionNode::checkDecisionNodeSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+      "function": "check_decision_node_specialization"
     },
     "EventOccurrenceUsage::checkEventOccurrenceUsageSpecialization": {
       "status": "done",
@@ -213,9 +213,9 @@
       "function": "check_event_occurrence_usage_specialization"
     },
     "ExhibitStateUsage::checkExhibitStateUsageSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+      "function": "check_exhibit_state_usage_specialization"
     },
     "FlowDefinition::checkFlowDefinitionBinarySpecialization": {
       "status": "done",
@@ -238,34 +238,34 @@
       "function": "check_flow_usage_specialization"
     },
     "ForLoopActionUsage::checkForLoopActionUsageSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+      "function": "check_for_loop_action_usage_specialization"
     },
     "ForLoopActionUsage::checkForLoopActionUsageSubactionSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+      "function": "check_for_loop_action_usage_subaction_specialization"
     },
     "ForLoopActionUsage::checkForLoopActionUsageVarRedefinition": {
-      "status": "open",
+      "status": "done",
       "table": "Redefinition",
-      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+      "function": "check_for_loop_action_usage_var_redefinition"
     },
     "ForkNode::checkForkNodeSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+      "function": "check_fork_node_specialization"
     },
     "IfActionUsage::checkIfActionUsageSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+      "function": "check_if_action_usage_specialization"
     },
     "IfActionUsage::checkIfActionUsageSubactionSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+      "function": "check_if_action_usage_subaction_specialization"
     },
     "IncludeUseCaseUsage::checkIncludeUseCaseSpecialization": {
       "status": "open",
@@ -308,19 +308,19 @@
       "function": "check_item_usage_subitem_specialization"
     },
     "JoinNode::checkJoinNodeSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+      "function": "check_join_node_specialization"
     },
     "MergeNode::checkMergeNodeIncomingSuccessionSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+      "function": "check_merge_node_incoming_succession_specialization"
     },
     "MergeNode::checkMergeNodeSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+      "function": "check_merge_node_specialization"
     },
     "MetadataDefinition::checkMetadataDefinitionSpecialization": {
       "status": "open",
@@ -388,9 +388,9 @@
       "function": "check_part_usage_subpart_specialization"
     },
     "PerformActionUsage::checkPerformActionUsageSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+      "function": "check_perform_action_usage_specialization"
     },
     "PortDefinition::checkPortDefinitionSpecialization": {
       "status": "done",
@@ -468,39 +468,39 @@
       "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
     },
     "SendActionUsage::checkSendActionUsageSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+      "function": "check_send_action_usage_specialization"
     },
     "SendActionUsage::checkSendActionUsageSubactionSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+      "function": "check_send_action_usage_subaction_specialization"
     },
     "StateDefinition::checkStateDefinitionSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+      "function": "check_state_definition_specialization"
     },
     "StateUsage::checkStateUsageExclusiveStateSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+      "function": "check_state_usage_exclusive_state_specialization"
     },
     "StateUsage::checkStateUsageOwnedStateSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+      "function": "check_state_usage_owned_state_specialization"
     },
     "StateUsage::checkStateUsageSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+      "function": "check_state_usage_specialization"
     },
     "StateUsage::checkStateUsageSubstateSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+      "function": "check_state_usage_substate_specialization"
     },
     "SuccessionFlowUsage::checkSuccessionFlowUsageSpecialization": {
       "status": "done",
@@ -508,54 +508,54 @@
       "function": "check_succession_flow_usage_specialization"
     },
     "TerminateActionUsage::checkTerminateActionUsageSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+      "function": "check_terminate_action_usage_specialization"
     },
     "TerminateActionUsage::checkTerminateActionUsageSubactionSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+      "function": "check_terminate_action_usage_subaction_specialization"
     },
     "TransitionUsage::checkTransitionUsageActionSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+      "function": "check_transition_usage_action_specialization"
     },
     "TransitionUsage::checkTransitionUsagePayloadSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+      "function": "check_transition_usage_payload_specialization"
     },
     "TransitionUsage::checkTransitionUsageSourceBindingConnector": {
-      "status": "open",
+      "status": "done",
       "table": "BindingConnector",
-      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+      "function": "check_transition_usage_source_binding_connector"
     },
     "TransitionUsage::checkTransitionUsageSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+      "function": "check_transition_usage_specialization"
     },
     "TransitionUsage::checkTransitionUsageStateSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+      "function": "check_transition_usage_state_specialization"
     },
     "TransitionUsage::checkTransitionUsageSuccessionBindingConnector": {
-      "status": "open",
+      "status": "done",
       "table": "BindingConnector",
-      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+      "function": "check_transition_usage_succession_binding_connector"
     },
     "TransitionUsage::checkTransitionUsageSuccessionSourceSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+      "function": "check_transition_usage_succession_source_specialization"
     },
     "TransitionUsage::checkTransitionUsageTransitionFeatureSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+      "function": "check_transition_usage_transition_feature_specialization"
     },
     "Usage::checkUsageVariationDefinitionSpecialization": {
       "status": "done",
@@ -633,14 +633,14 @@
       "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
     },
     "WhileLoopActionUsage::checkWhileLoopActionUsageSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+      "function": "check_while_loop_action_usage_specialization"
     },
     "WhileLoopActionUsage::checkWhileLoopActionUsageSubactionSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, third PR: 8.4.13\u20138.4.14, actions and states"
+      "function": "check_while_loop_action_usage_subaction_specialization"
     }
   }
 }

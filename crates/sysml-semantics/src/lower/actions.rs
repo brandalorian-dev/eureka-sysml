@@ -134,13 +134,17 @@ impl Lowerer<'_> {
             // AssignmentTargetBinding of the target written before the first `.`, if any.
             M::AssignmentActionUsage => match k {
                 K::ReferenceUsage => {
-                    self.node_parameter(e, c);
+                    let p = self.node_parameter(e, c);
+                    if st.params == 0 {
+                        self.assignment_target_features(p, c);
+                    }
                     st.params += 1;
                     true
                 }
                 K::QualifiedName | K::FeatureChain => {
                     if st.params == 0 {
-                        self.empty_parameter(e, c);
+                        let p = self.parameter_of(e, c, M::ReferenceUsage);
+                        self.assignment_target_features(p, c);
                         st.params = 1;
                     }
                     self.feature_chain_member(e, c);
@@ -261,9 +265,23 @@ impl Lowerer<'_> {
 
     /// NodeParameterMember : ParameterMembership, NodeParameter : ReferenceUsage =
     /// FeatureBinding (8.2.2.17.4): an input parameter whose FeatureValue is the expression.
-    fn node_parameter(&mut self, e: ElementIx, c: &SyntaxNode) {
+    fn node_parameter(&mut self, e: ElementIx, c: &SyntaxNode) -> ElementIx {
         let p = self.parameter_of(e, c, M::ReferenceUsage);
         self.declaration(p, c, Context::Type);
+        p
+    }
+
+    /// The features of an assignment's target parameter that the constraints of SysML 8.3.17.5
+    /// require it to own: a feature, implied to redefine `AssignmentAction::target::startingAt`,
+    /// owning one implied to redefine its `accessedFeature` and the referent
+    /// (checkAssignmentActionUsageStartingAtRedefinition, …AccessedFeatureRedefinition,
+    /// …ReferentRedefinition). No production writes them; they are built empty, as the pilot
+    /// builds them, so that they have the implied relationships of written features (ADR 0028).
+    fn assignment_target_features(&mut self, p: ElementIx, n: &SyntaxNode) {
+        let r = self.rel(p, M::FeatureMembership, n);
+        let starting_at = self.related(r, M::ReferenceUsage, n);
+        let r = self.rel(starting_at, M::FeatureMembership, n);
+        self.related(r, M::ReferenceUsage, n);
     }
 
     /// EmptyParameterMember : ParameterMembership, EmptyUsage : ReferenceUsage = {}
