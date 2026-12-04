@@ -670,6 +670,35 @@ fn owned_features(g: &Graph, t: ElementIx) -> impl Iterator<Item = ElementIx> + 
         .filter_map(|r| g.owned_related_elements(*r).first().copied())
 }
 
+/// Whether a namespace of the fragment owns a binding connector written there that has the
+/// feature `s` as the target of one of its ends (`featureTarget` of a related feature, as the
+/// check `checkSatisfyRequirementUsageBindingConnector` reads them).
+fn binds_written(
+    db: &dyn salsa::Database,
+    project: Project,
+    file: SourceFile,
+    ns: ElementIx,
+    s: ElementIx,
+) -> bool {
+    let l = structure(db, file);
+    let g = l.graph();
+    let subject = at(file, s);
+    g.owned_relationships(ns)
+        .iter()
+        .filter(|r| g.metaclass(**r).specializes(M::OwningMembership))
+        .filter_map(|r| g.owned_related_elements(*r).first().copied())
+        .filter(|c| g.metaclass(*c).specializes(M::BindingConnector))
+        .flat_map(|c| {
+            owned_features(g, c)
+                .filter(|e| g.flag(*e, Attr::IsEnd))
+                .collect::<Vec<_>>()
+        })
+        .flat_map(|e| g.owned_relationships(e).to_vec())
+        .filter(|r| g.metaclass(*r).specializes(M::ReferenceSubsetting))
+        .filter_map(|r| end_of(db, project, at(file, r), sysml_model::Slot::Target))
+        .any(|t| chain_target(db, project, t) == subject)
+}
+
 /// The element at an end of a relationship of the fragment: written there, or the member element
 /// of the membership its name resolves to (KerML 8.2.3.5).
 fn end_of(
@@ -1885,10 +1914,13 @@ pub fn implied_redefinitions(
                 if let Some(i) = owned_parameters(g, t).iter().position(|f| *f == x) {
                     // KerML 8.4.4.9.5: an invocation of a feature "is effectively treated as an
                     // invocation of that Function", so where the instantiated type owns no
-                    // parameters, the arguments redefine the inputs it inherits (ADR 0028).
+                    // parameters, the arguments redefine the inputs it inherits (ADR 0028). An
+                    // owned feature chain, as in `a.f(x)`, stands for its featureTarget, as the
+                    // generals do.
                     let instantiated = invocation
                         .then(|| instantiated_type(db, project, tg))
                         .flatten()
+                        .map(|s| chain_target(db, project, s))
                         .filter(|s| !owns_parameters(db, *s));
                     for s in supers.iter().copied().filter(|s| *s != tg) {
                         if Some(s) == instantiated {
@@ -1917,6 +1949,7 @@ pub fn implied_redefinitions(
                 // feature inherits, as an invocation of its Function would (ADR 0028).
                 if invocation {
                     if let Some(s) = instantiated_type(db, project, tg)
+                        .map(|s| chain_target(db, project, s))
                         .filter(|s| *s != tg && !is_function_or_expression(db, *s))
                         .filter(|s| metaclass(db, *s).specializes(M::Feature))
                     {
@@ -2460,19 +2493,25 @@ fn enumeration(g: &Graph, x: ElementIx, a: Attr) -> Option<&'static str> {
     }
 }
 
-/// SysML 8.3.22.2 `objectiveRequirement` of a case definition or usage: the requirement it owns
-/// through an ObjectiveMembership, else the one it inherits (`featureMembership`), the nearest
-/// through its generals.
+/// SysML 8.3.22.2 `objectiveRequirement` of a case definition or usage:
+/// `featureMembership->selectByKind(ObjectiveMembership).ownedObjectiveRequirement->first()`,
+/// on the fragments. `featureMembership` lists the owned memberships, then the inherited ones
+/// general by general, each general's own first, so the first is found depth first through the
+/// generals in order: the same requirement as `derived::objective_requirement`, which the check
+/// `checkRequirementUsageObjectiveRedefinition` reads on the view (ADR 0028).
 pub(crate) fn objective_requirement(
     db: &dyn salsa::Database,
     project: Project,
     t: Global,
 ) -> Option<Global> {
-    let mut seen: Vec<Global> = Vec::new();
-    let mut queue = std::collections::VecDeque::from([t]);
-    while let Some(c) = queue.pop_front() {
+    fn first(
+        db: &dyn salsa::Database,
+        project: Project,
+        c: Global,
+        seen: &mut Vec<Global>,
+    ) -> Option<Global> {
         if seen.contains(&c) || !in_fragment_global(db, c) {
-            continue;
+            return None;
         }
         seen.push(c);
         let l = structure(db, c.file);
@@ -2485,13 +2524,14 @@ pub(crate) fn objective_requirement(
         if let Some(o) = owned {
             return Some(at(c.file, *o));
         }
-        queue.extend(
-            generals(db, project, c)
-                .iter()
-                .map(|s| chain_target(db, project, *s)),
-        );
+        generals(db, project, c)
+            .iter()
+            .map(|s| chain_target(db, project, *s))
+            .collect::<Vec<_>>()
+            .into_iter()
+            .find_map(|s| first(db, project, s, seen))
     }
-    None
+    first(db, project, t, &mut Vec::new())
 }
 
 /// The kind of the StateSubactionMembership that owns `x`, if one does.
@@ -3107,7 +3147,8 @@ pub fn implied_bindings(
     // SysML 8.3.21.10 checkSatisfyRequirementUsageBindingConnector: a satisfy requirement usage
     // written without `by` binds its subject parameter to `Base::things::that` (8.4.17.3). With
     // `by`, the binding of the subject's FeatureValue (checkFeatureValueBindingConnector, below)
-    // binds it to the satisfying feature (ADR 0028).
+    // binds it to the satisfying feature; a `bind` of the subject written in the usage or its
+    // subject meets the constraint itself (ADR 0028).
     if m.specializes(M::SatisfyRequirementUsage) {
         let subject = g
             .owned_relationships(f)
@@ -3118,7 +3159,9 @@ pub fn implied_bindings(
             let valued = g
                 .owned_relationships(s)
                 .iter()
-                .any(|r| g.metaclass(*r).specializes(M::FeatureValue));
+                .any(|r| g.metaclass(*r).specializes(M::FeatureValue))
+                || binds_written(db, project, file, f, s)
+                || binds_written(db, project, file, s, s);
             if let (false, Some(that)) = (valued, *library(db, project, "Base::things::that")) {
                 out.push(owned(
                     BindingEnd::Feature(at(file, s)),
