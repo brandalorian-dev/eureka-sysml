@@ -658,14 +658,7 @@ fn flag(db: &dyn salsa::Database, project: Project, x: Global, a: Attr) -> bool 
 }
 
 fn direction(db: &dyn salsa::Database, project: Project, f: Global) -> Option<Direction> {
-    let v = crate::view(db, project, f.file);
-    v.values(f.ix(), Attr::Direction)
-        .next()
-        .map(|value| match value {
-            sysml_model::Value::Enumeration("in") => Direction::In,
-            sysml_model::Value::Enumeration("out") => Direction::Out,
-            _ => Direction::Inout,
-        })
+    d::feature_direction(db, project, f)
 }
 
 /// The first source and target of a relationship.

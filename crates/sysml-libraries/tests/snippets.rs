@@ -85,11 +85,11 @@ fn the_valid_kerml_snippets_resolve_or_leave_their_recorded_names_open() {
         );
     }
     // the 191 valid KerML snippets: 43 resolve with zero diagnostics; 148 leave names open, with
-    // 507 occurrences of them and 118 diagnostics in all
+    // 507 occurrences of them and 114 diagnostics in all
     let occurrences: usize = open.values().map(|o| o.open.len()).sum();
     let diagnostics: usize = open.values().map(|o| o.diagnostics.len()).sum();
     assert_eq!(
         (valid, closed, open.len(), occurrences, diagnostics),
-        (191, 43, 148, 507, 118)
+        (191, 43, 148, 507, 114)
     );
 }

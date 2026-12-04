@@ -237,6 +237,27 @@ fn validate_event_occurrence_usage_is_reference() {
 }
 
 #[test]
+fn validate_event_occurrence_usage_reference() {
+    // referencedFeatureTarget() <> null implies
+    // referencedFeatureTarget().oclIsKindOf(OccurrenceUsage)
+    let text = "occurrence o; attribute a;
+        occurrence def O { event occurrence e ::> o; event occurrence f ::> a; }";
+    satisfies(text, "O::e", "validateEventOccurrenceUsageReference");
+    violates(text, "O::f", "validateEventOccurrenceUsageReference");
+    // an end of a message, as SimpleVehicleModel references them: `source` is the occurrence
+    // usage Flows::messages::source, which the message specializes (ADR 0028, decision 10)
+    let text = "occurrence def O {
+            part p { event m.source; }
+            message m;
+        }";
+    satisfies(
+        text,
+        "O::p::EventOccurrenceUsage#1",
+        "validateEventOccurrenceUsageReference",
+    );
+}
+
+#[test]
 fn validate_occurrence_usage_individual_definition() {
     // occurrenceDefinition->selectByKind(OccurrenceDefinition)->select(isIndividual).size() <= 1
     let text = "individual occurrence def I1; individual occurrence def I2;
@@ -357,6 +378,40 @@ fn validate_port_usage_nested_usages_not_composite() {
         "port q { item i; port s; }",
         "q",
         "validatePortUsageNestedUsagesNotComposite",
+    );
+}
+
+// ---- Connections (SysML 8.3.13) ----
+
+#[test]
+fn validate_connection_definition_is_sufficient() {
+    // isSufficient: a connection definition always is (no text declares it otherwise)
+    satisfies(
+        "connection def C { end part a; end part b; }",
+        "C",
+        "validateConnectionDefinitionIsSufficient",
+    );
+}
+
+// ---- Flows (SysML 8.3.16) ----
+
+#[test]
+fn validate_flow_definition_flow_ends() {
+    // flowEnd->size() <= 2
+    let c = "validateFlowDefinitionFlowEnds";
+    satisfies("flow def F { end part a; end part b; }", "F", c);
+    violates("flow def F { end part a; end part b; end part c; }", "F", c);
+    // an inherited end counts, unless an owned end redefines it (KerML
+    // checkFeatureEndRedefinition)
+    satisfies(
+        "flow def F { end part a; end part b; } flow def G :> F { end part c; }",
+        "G",
+        c,
+    );
+    violates(
+        "flow def F { end part a; end part b; } flow def G :> F { end part c; end part d; end part e; }",
+        "G",
+        c,
     );
 }
 

@@ -108,6 +108,12 @@ pub const VALIDATIONS: &[(M, &str, &str, Validation)] = &[
         validate_event_occurrence_usage_is_reference,
     ),
     (
+        M::EventOccurrenceUsage,
+        "validateEventOccurrenceUsageReference",
+        "SysML 8.3.9.2",
+        validate_event_occurrence_usage_reference,
+    ),
+    (
         M::OccurrenceUsage,
         "validateOccurrenceUsageIndividualDefinition",
         "SysML 8.3.9.4",
@@ -174,6 +180,20 @@ pub const VALIDATIONS: &[(M, &str, &str, Validation)] = &[
         "validatePortUsageNestedUsagesNotComposite",
         "SysML 8.3.12.6",
         validate_port_usage_nested_usages_not_composite,
+    ),
+    // ---- Connections (SysML 8.3.13) ----
+    (
+        M::ConnectionDefinition,
+        "validateConnectionDefinitionIsSufficient",
+        "SysML 8.3.13.3",
+        validate_connection_definition_is_sufficient,
+    ),
+    // ---- Flows (SysML 8.3.16) ----
+    (
+        M::FlowDefinition,
+        "validateFlowDefinitionFlowEnds",
+        "SysML 8.3.16.2",
+        validate_flow_definition_flow_ends,
     ),
 ];
 
@@ -403,6 +423,18 @@ pub fn validate_event_occurrence_usage_is_reference(
     !is(db, project, x, M::EventOccurrenceUsage) || d::is_reference(db, project, x)
 }
 
+/// SysML 8.3.9.2 validateEventOccurrenceUsageReference: `referencedFeatureTarget() <> null implies
+/// referencedFeatureTarget().oclIsKindOf(OccurrenceUsage)`.
+pub fn validate_event_occurrence_usage_reference(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    !is(db, project, x, M::EventOccurrenceUsage)
+        || d::referenced_feature_target(db, project, x)
+            .is_none_or(|t| is(db, project, t, M::OccurrenceUsage))
+}
+
 /// SysML 8.3.9.4 validateOccurrenceUsageIndividualDefinition:
 /// `occurrenceDefinition->selectByKind(OccurrenceDefinition)->select(isIndividual).size() <= 1`.
 pub fn validate_occurrence_usage_individual_definition(
@@ -544,4 +576,27 @@ pub fn validate_port_usage_nested_usages_not_composite(
 ) -> bool {
     !is(db, project, x, M::PortUsage)
         || only_ports_composite(db, project, d::owned_usage(db, project, x))
+}
+
+// ---- Connections (SysML 8.3.13) ----
+
+/// SysML 8.3.13.3 validateConnectionDefinitionIsSufficient: `isSufficient`, which a connection
+/// definition always has (its default, redefined from KerML's).
+pub fn validate_connection_definition_is_sufficient(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    !is(db, project, x, M::ConnectionDefinition) || flag(db, project, x, Attr::IsSufficient)
+}
+
+// ---- Flows (SysML 8.3.16) ----
+
+/// SysML 8.3.16.2 validateFlowDefinitionFlowEnds: `flowEnd->size() <= 2`.
+pub fn validate_flow_definition_flow_ends(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    !is(db, project, x, M::FlowDefinition) || d::flow_definition_end(db, project, x).len() <= 2
 }

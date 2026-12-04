@@ -140,6 +140,85 @@ pub const CHECKS: &[(M, &str, Check)] = &[
         "checkPortUsageSubportSpecialization",
         check_port_usage_subport_specialization,
     ),
+    // ---- Connections (SysML 8.3.13) ----
+    (
+        M::ConnectionDefinition,
+        "checkConnectionDefinitionBinarySpecialization",
+        check_connection_definition_binary_specialization,
+    ),
+    (
+        M::ConnectionDefinition,
+        "checkConnectionDefinitionSpecializations",
+        check_connection_definition_specializations,
+    ),
+    (
+        M::ConnectionUsage,
+        "checkConnectionUsageBinarySpecialization",
+        check_connection_usage_binary_specialization,
+    ),
+    (
+        M::ConnectionUsage,
+        "checkConnectionUsageSpecialization",
+        check_connection_usage_specialization,
+    ),
+    // ---- Interfaces (SysML 8.3.14) ----
+    (
+        M::InterfaceDefinition,
+        "checkInterfaceDefinitionBinarySpecialization",
+        check_interface_definition_binary_specialization,
+    ),
+    (
+        M::InterfaceDefinition,
+        "checkInterfaceDefinitionSpecialization",
+        check_interface_definition_specialization,
+    ),
+    (
+        M::InterfaceUsage,
+        "checkInterfaceUsageBinarySpecialization",
+        check_interface_usage_binary_specialization,
+    ),
+    (
+        M::InterfaceUsage,
+        "checkInterfaceUsageSpecialization",
+        check_interface_usage_specialization,
+    ),
+    // ---- Allocations (SysML 8.3.15) ----
+    (
+        M::AllocationDefinition,
+        "checkAllocationDefinitionSpecialization",
+        check_allocation_definition_specialization,
+    ),
+    (
+        M::AllocationUsage,
+        "checkAllocationUsageSpecialization",
+        check_allocation_usage_specialization,
+    ),
+    // ---- Flows (SysML 8.3.16) ----
+    (
+        M::FlowDefinition,
+        "checkFlowDefinitionBinarySpecialization",
+        check_flow_definition_binary_specialization,
+    ),
+    (
+        M::FlowDefinition,
+        "checkFlowDefinitionSpecialization",
+        check_flow_definition_specialization,
+    ),
+    (
+        M::FlowUsage,
+        "checkFlowUsageFlowSpecialization",
+        check_flow_usage_flow_specialization,
+    ),
+    (
+        M::FlowUsage,
+        "checkFlowUsageSpecialization",
+        check_flow_usage_specialization,
+    ),
+    (
+        M::SuccessionFlowUsage,
+        "checkSuccessionFlowUsageSpecialization",
+        check_succession_flow_usage_specialization,
+    ),
 ];
 
 // ---- helpers ----
@@ -181,6 +260,20 @@ fn composite_in(
 /// Whether the owning membership of `x` is of metaclass `m`.
 fn owned_through(db: &dyn salsa::Database, project: Project, x: Global, m: M) -> bool {
     d::owning_membership(db, project, x).is_some_and(|r| is(db, project, r, m))
+}
+
+/// `ownedEndFeature->size() = 2 implies specializesFromLibrary(name)`, for an element of a
+/// metaclass.
+fn binary_from_library(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+    m: M,
+    name: &str,
+) -> bool {
+    !is(db, project, x, m)
+        || d::owned_end_feature(db, project, x).len() != 2
+        || d::specializes_from_library(db, project, x, name)
 }
 
 // ---- Definition and usage (SysML 8.3.6) ----
@@ -525,5 +618,231 @@ pub fn check_port_usage_subport_specialization(
         M::PortUsage,
         &[M::PortDefinition, M::PortUsage],
         "Ports::Port::subports",
+    )
+}
+
+// ---- Connections (SysML 8.3.13) ----
+
+/// SysML 8.3.13.3 checkConnectionDefinitionBinarySpecialization: `ownedEndFeature->size() = 2
+/// implies specializesFromLibrary('Connections::BinaryConnection')`; the OCL's
+/// `BinaryConnections` is not in the library (ADR 0028).
+pub fn check_connection_definition_binary_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    binary_from_library(
+        db,
+        project,
+        x,
+        M::ConnectionDefinition,
+        "Connections::BinaryConnection",
+    )
+}
+
+/// SysML 8.3.13.3 checkConnectionDefinitionSpecializations:
+/// `specializesFromLibrary('Connections::Connection')`.
+pub fn check_connection_definition_specializations(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    from_library(
+        db,
+        project,
+        x,
+        M::ConnectionDefinition,
+        "Connections::Connection",
+    )
+}
+
+/// SysML 8.3.13.4 checkConnectionUsageBinarySpecialization: `ownedEndFeature->size() = 2 implies
+/// specializesFromLibrary('Connections::binaryConnections')`.
+pub fn check_connection_usage_binary_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    binary_from_library(
+        db,
+        project,
+        x,
+        M::ConnectionUsage,
+        "Connections::binaryConnections",
+    )
+}
+
+/// SysML 8.3.13.4 checkConnectionUsageSpecialization:
+/// `specializesFromLibrary('Connections::connections')`.
+pub fn check_connection_usage_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    from_library(
+        db,
+        project,
+        x,
+        M::ConnectionUsage,
+        "Connections::connections",
+    )
+}
+
+// ---- Interfaces (SysML 8.3.14) ----
+
+/// SysML 8.3.14.2 checkInterfaceDefinitionBinarySpecialization: `ownedEndFeature->size() = 2
+/// implies specializesFromLibrary('Interfaces::BinaryInterface')`.
+pub fn check_interface_definition_binary_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    binary_from_library(
+        db,
+        project,
+        x,
+        M::InterfaceDefinition,
+        "Interfaces::BinaryInterface",
+    )
+}
+
+/// SysML 8.3.14.2 checkInterfaceDefinitionSpecialization:
+/// `specializesFromLibrary('Interfaces::Interface')`.
+pub fn check_interface_definition_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    from_library(
+        db,
+        project,
+        x,
+        M::InterfaceDefinition,
+        "Interfaces::Interface",
+    )
+}
+
+/// SysML 8.3.14.3 checkInterfaceUsageBinarySpecialization: `ownedEndFeature->size() = 2 implies
+/// specializesFromLibrary('Interfaces::binaryInterfaces')`.
+pub fn check_interface_usage_binary_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    binary_from_library(
+        db,
+        project,
+        x,
+        M::InterfaceUsage,
+        "Interfaces::binaryInterfaces",
+    )
+}
+
+/// SysML 8.3.14.3 checkInterfaceUsageSpecialization:
+/// `specializesFromLibrary('Interfaces::interfaces')`.
+pub fn check_interface_usage_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    from_library(db, project, x, M::InterfaceUsage, "Interfaces::interfaces")
+}
+
+// ---- Allocations (SysML 8.3.15) ----
+
+/// SysML 8.3.15.2 checkAllocationDefinitionSpecialization:
+/// `specializesFromLibrary('Allocations::Allocation')`.
+pub fn check_allocation_definition_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    from_library(
+        db,
+        project,
+        x,
+        M::AllocationDefinition,
+        "Allocations::Allocation",
+    )
+}
+
+/// SysML 8.3.15.3 checkAllocationUsageSpecialization:
+/// `specializesFromLibrary('Allocations::allocations')`.
+pub fn check_allocation_usage_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    from_library(
+        db,
+        project,
+        x,
+        M::AllocationUsage,
+        "Allocations::allocations",
+    )
+}
+
+// ---- Flows (SysML 8.3.16) ----
+
+/// SysML 8.3.16.2 checkFlowDefinitionBinarySpecialization: `flowEnd->size() = 2 implies
+/// specializesFromLibrary('Flows::Message')`.
+pub fn check_flow_definition_binary_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    !is(db, project, x, M::FlowDefinition)
+        || d::flow_definition_end(db, project, x).len() != 2
+        || d::specializes_from_library(db, project, x, "Flows::Message")
+}
+
+/// SysML 8.3.16.2 checkFlowDefinitionSpecialization:
+/// `specializesFromLibrary('Flows::MessageAction')`.
+pub fn check_flow_definition_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    from_library(db, project, x, M::FlowDefinition, "Flows::MessageAction")
+}
+
+/// SysML 8.3.16.3 checkFlowUsageFlowSpecialization: `ownedEndFeatures->notEmpty() implies
+/// specializesFromLibrary('Flows::flows')`, with the owned end features read as the FlowEnds, as
+/// for KerML's flows (ADR 0020): the library's `Flows::messages` owns ends and cannot specialize
+/// `flows`, which subsets it (ADR 0028).
+pub fn check_flow_usage_flow_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    !is(db, project, x, M::FlowUsage)
+        || !d::owned_end_feature(db, project, x)
+            .into_iter()
+            .any(|e| is(db, project, e, M::FlowEnd))
+        || d::specializes_from_library(db, project, x, "Flows::flows")
+}
+
+/// SysML 8.3.16.3 checkFlowUsageSpecialization: `specializesFromLibrary('Flows::messages')`.
+pub fn check_flow_usage_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    from_library(db, project, x, M::FlowUsage, "Flows::messages")
+}
+
+/// SysML 8.3.16.4 checkSuccessionFlowUsageSpecialization:
+/// `specializesFromLibrary('Flows::successionFlows')`.
+pub fn check_succession_flow_usage_specialization(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    from_library(
+        db,
+        project,
+        x,
+        M::SuccessionFlowUsage,
+        "Flows::successionFlows",
     )
 }

@@ -673,12 +673,12 @@ pub(crate) fn owned_generals(
             Some(Endpoint::Element(e)) => *e == ty.ix(),
             Some(Endpoint::Name(_)) => false,
         };
-        if (m.specializes(M::Specialization) || m == M::Conjugation) && special {
+        if (m.specializes(M::Specialization) || m.specializes(M::Conjugation)) && special {
             if let Some(e) = resolve_end(db, project, at, Slot::Target, 0)
                 .as_ref()
                 .and_then(|e| member_element(db, project, e))
             {
-                if m == M::Conjugation {
+                if m.specializes(M::Conjugation) {
                     original.get_or_insert(e);
                 } else {
                     out.push(e);
@@ -1219,7 +1219,7 @@ fn context(g: &Graph, file: SourceFile, rel: ElementIx) -> Option<Context> {
         }
         return Some(Context::Namespace(at(ns)));
     }
-    if m.specializes(M::Specialization) || m == M::Conjugation {
+    if m.specializes(M::Specialization) || m.specializes(M::Conjugation) {
         let owning_type = owner.filter(|o| g.metaclass(*o).specializes(M::Type));
         if let Some(t) = owning_type {
             // A Redefinition of a feature with an owning type: the generals of that type.
@@ -1273,17 +1273,21 @@ pub fn resolve_end(
     if !in_fragment(db, rel.file, rel.index) {
         return None;
     }
-    // A file of the library snapshot has its names resolved already (ADR 0024).
-    if let Some(image) = crate::image::resolving(db, project, rel.file) {
-        return image.end(rel.index, slot, position);
-    }
     let l = structure(db, rel.file);
     let g = &l.graph();
     let ends = match slot {
         Slot::Source => g.source(rel.ix()),
         _ => g.target(rel.ix()),
     };
-    let name = match ends.get(position as usize)? {
+    let end = ends.get(position as usize)?;
+    // A file of the library snapshot has its names resolved already (ADR 0024); its image holds
+    // the name ends only, and an owned element is the same in the structure.
+    if matches!(end, Endpoint::Name(_)) {
+        if let Some(image) = crate::image::resolving(db, project, rel.file) {
+            return image.end(rel.index, slot, position);
+        }
+    }
+    let name = match end {
         // An owned feature chain: its own element.
         Endpoint::Element(e) => {
             return Some(Entry {

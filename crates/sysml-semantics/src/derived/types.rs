@@ -237,15 +237,33 @@ pub enum Direction {
 }
 
 fn direction(db: &dyn salsa::Database, project: Project, f: Global) -> Option<Direction> {
-    match view(db, project, f.file)
-        .values(f.ix(), Attr::Direction)
-        .next()
-    {
-        Some(Value::Enumeration("in")) => Some(Direction::In),
-        Some(Value::Enumeration("out")) => Some(Direction::Out),
-        Some(Value::Enumeration("inout")) => Some(Direction::Inout),
-        _ => None,
+    feature_direction(db, project, f)
+}
+
+/// The `direction` of a feature: as stored or, for the flow feature of a FlowEnd, which the
+/// grammar writes without one, "the direction of its redefinedFeature, relative to its owning
+/// FlowEnd": `owningType.directionOf(ownedRedefinition->at(1).redefinedFeature)` (KerML
+/// 8.2.5.9.2 and SysML 8.2.2.16, Note 1; ADR 0028). It needs resolution, so the lowering cannot
+/// store it.
+pub fn feature_direction(
+    db: &dyn salsa::Database,
+    project: Project,
+    f: Global,
+) -> Option<Direction> {
+    let v = view(db, project, f.file);
+    match v.values(f.ix(), Attr::Direction).next() {
+        Some(Value::Enumeration("in")) => return Some(Direction::In),
+        Some(Value::Enumeration("out")) => return Some(Direction::Out),
+        Some(Value::Enumeration("inout")) => return Some(Direction::Inout),
+        _ => {}
     }
+    let end = owning_type(db, project, f).filter(|e| kind_of(db, project, *e, M::FlowEnd))?;
+    let redefined = owned_redefinition(db, project, f)
+        .into_iter()
+        .next()
+        .and_then(|r| first_end(db, project, r))
+        .filter(|r| *r != f)?;
+    direction_of(db, project, end, redefined)
 }
 
 /// `owningType` (KerML 8.3.3.3.4): the type that owns the feature through a FeatureMembership.
@@ -876,14 +894,22 @@ pub fn redefines_from_library(
 }
 
 /// `allRedefinedFeatures()` (KerML 8.3.3.3.4): the feature, then the features it redefines,
-/// directly or indirectly.
+/// directly or indirectly. An implied element (ADR 0022), such as the snapshots feature of a
+/// variable feature, has its redefinitions in the view, not among the queries of resolution.
 pub fn all_redefined_features(
     db: &dyn salsa::Database,
     project: Project,
     f: Global,
 ) -> Vec<Global> {
     let mut out = vec![f];
-    out.extend(redefined_features(db, project, f).iter().copied());
+    if crate::resolve::in_fragment(db, f.file, f.index) {
+        out.extend(redefined_features(db, project, f).iter().copied());
+    } else {
+        for r in direct_redefined(db, project, f) {
+            out.push(r);
+            out.extend(redefined_features(db, project, r).iter().copied());
+        }
+    }
     unique(out)
 }
 
