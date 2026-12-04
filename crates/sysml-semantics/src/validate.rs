@@ -748,6 +748,14 @@ pub fn validate_namespace_distinguishibility(
     !is(db, project, x, M::Namespace) || indistinguishable(db, project, x).is_none()
 }
 
+/// Whether an element is in a standard library package (`isStandard`, KerML 8.3.4.13.3), the
+/// libraries the readings of ADR 0028 (decisions 9 and 37) take as conformant. A library package
+/// a model declares without `standard` is checked as any other namespace.
+fn is_standard_library_element(db: &dyn salsa::Database, project: Project, x: Global) -> bool {
+    d::library_namespace(db, project, x)
+        .is_some_and(|p| crate::view(db, project, p.file).flag(p.ix(), Attr::IsStandard))
+}
+
 /// The later membership, in membership order, of the first two memberships of a namespace that
 /// are not distinguishable (validateNamespaceDistinguishibility), if any.
 pub fn indistinguishable(db: &dyn salsa::Database, project: Project, x: Global) -> Option<Global> {
@@ -766,7 +774,7 @@ pub fn indistinguishable(db: &dyn salsa::Database, project: Project, x: Global) 
     // reached through two generals, so they are distinguishable (ADR 0023). In a library, the
     // standard libraries taken as conformant, any two inherited memberships are (ADR 0028).
     let owned: HashSet<Global> = set(d::owned_membership(db, project, x));
-    let library = d::is_library_element(db, project, x);
+    let library = is_standard_library_element(db, project, x);
     let redefined = |m: Global| -> HashSet<Global> {
         crate::derived::membership_entry(db, project, m)
             .owned_element
@@ -1158,7 +1166,8 @@ pub fn validate_subsetting_uniqueness_conformance(
     let (Some(s), Some(t)) = ends(db, project, x) else {
         return true;
     };
-    if crate::view(db, project, x.file).is_implied(x.ix()) && d::is_library_element(db, project, s)
+    if crate::view(db, project, x.file).is_implied(x.ix())
+        && is_standard_library_element(db, project, s)
     {
         return true;
     }

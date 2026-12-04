@@ -147,17 +147,25 @@ fn validate_namespace_distinguishibility() {
         "C",
         "validateNamespaceDistinguishibility",
     );
-    // in a library, the standard libraries taken as conformant, two inherited memberships are
-    // read as one member, as `Actions::SendAction::sentMessage` inherits `payload` from
-    // MessageTransfer and MessageAction (ADR 0028); an owned one still collides
+    // in a standard library, the standard libraries taken as conformant, two inherited
+    // memberships are read as one member, as `Actions::SendAction::sentMessage` inherits
+    // `payload` from MessageTransfer and MessageAction (ADR 0028); an owned one still collides
     satisfies(
-        "library package L { classifier A { feature d; } classifier B { feature d; } \
+        "standard library package L { classifier A { feature d; } classifier B { feature d; } \
          classifier C specializes A, B; }",
         "L::C",
         "validateNamespaceDistinguishibility",
     );
     violates(
-        "library package L { classifier A { feature d; } classifier C specializes A { feature d; } }",
+        "standard library package L { classifier A { feature d; } \
+         classifier C specializes A { feature d; } }",
+        "L::C",
+        "validateNamespaceDistinguishibility",
+    );
+    // a library package a model declares without `standard` is checked as any other namespace
+    violates(
+        "library package L { classifier A { feature d; } classifier B { feature d; } \
+         classifier C specializes A, B; }",
         "L::C",
         "validateNamespaceDistinguishibility",
     );

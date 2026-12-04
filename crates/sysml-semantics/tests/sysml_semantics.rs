@@ -464,3 +464,22 @@ fn an_invocation_of_a_parameter_redefining_an_expression_redefines_its_inputs() 
         "{found:?}"
     );
 }
+
+#[test]
+fn an_invocation_through_a_feature_chain_redefines_the_parameters_its_target_inherits() {
+    // `h.f(1, 2)` invokes the target of the owned chain `h.f`, as `f(1, 2)` does (KerML 8.4.4.9.5,
+    // 8.2.5.8.3 InstantiatedTypeMember; ADR 0028)
+    let m = sysml_model_with_library(
+        "calc def F { in a; in b; return r; } part def H { calc f : F; } \
+         part def P { part h : H; attribute v = h.f(1, 2); }",
+    );
+    let found = violated_constraints(&m);
+    assert!(
+        !found.contains(&"validateInvocationExpressionParameterRedefinition"),
+        "{found:?}"
+    );
+    assert!(
+        !found.contains(&"validateExpressionResultParameterMembership"),
+        "{found:?}"
+    );
+}

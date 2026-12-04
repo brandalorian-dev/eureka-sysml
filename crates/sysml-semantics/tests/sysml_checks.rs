@@ -1555,6 +1555,15 @@ fn check_requirement_usage_objective_redefinition() {
         c::check_requirement_usage_objective_redefinition,
         "Redefinition C1::o1",
     );
+    // the first objective of the general's featureMembership: its first general's inherited
+    // objective comes before its second general's owned one
+    implies(
+        "case def A11 { objective a; } case def A1 :> A11; case def A2 { objective b; } \
+         case def A :> A1, A2; case def C :> A { objective o; }",
+        "C::o",
+        c::check_requirement_usage_objective_redefinition,
+        "Redefinition A11::a",
+    );
     not_applicable(
         "requirement def R { requirement o; }",
         "R::o",
@@ -1627,6 +1636,16 @@ fn check_satisfy_requirement_usage_binding_connector() {
         "Subsetting Requirements::satisfiedRequirementChecks",
     );
     assert_eq!(implied_bindings(by, "P::s"), 0);
+    // a `bind` of the subject written in the usage meets the constraint itself (8.4.17.3)
+    let bind = "requirement def R; part def P { part q; \
+                satisfy requirement s : R { subject subj; bind subj = q; } }";
+    let m = sysml_model_with_library(bind);
+    assert!(holds(
+        &m,
+        c::check_satisfy_requirement_usage_binding_connector,
+        m.get("P::s")
+    ));
+    assert_eq!(implied_bindings(bind, "P::s"), 0);
 }
 
 #[test]
