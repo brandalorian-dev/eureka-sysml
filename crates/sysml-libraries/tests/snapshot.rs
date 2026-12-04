@@ -11,42 +11,86 @@ use wasm_bindgen_test::wasm_bindgen_test as test;
 
 /// The KerML libraries loaded from their text, in the snapshot's order.
 fn from_text(db: &Database) -> (Project, Vec<SourceFile>) {
+    from_text_of(db, &[sysml_corpus::Language::KerML])
+}
+
+/// The libraries of the languages loaded from their text, in the snapshot's order: the KerML
+/// libraries, then the SysML ones, each in the snapshot's order of its files.
+fn from_text_of(db: &Database, languages: &[sysml_corpus::Language]) -> (Project, Vec<SourceFile>) {
     let corpus = sysml_corpus::Corpus::load().unwrap();
-    let files: Vec<SourceFile> = corpus
+    let order: Vec<String> = sysml_libraries::decode(sysml_libraries::SNAPSHOT)
+        .unwrap()
+        .files
+        .into_iter()
+        .map(|f| f.path)
+        .collect();
+    let mut sources: Vec<_> = corpus
         .sources()
-        .filter(|s| s.language == sysml_corpus::Language::KerML)
+        .filter(|s| languages.contains(&s.language) && order.contains(&s.id))
+        .collect();
+    sources.sort_by_key(|s| order.iter().position(|p| *p == s.id));
+    let files: Vec<SourceFile> = sources
+        .into_iter()
         .enumerate()
         .map(|(i, s)| {
-            SourceFile::new(
-                db,
-                FileId(i as u32),
-                s.id.clone(),
-                Language::KerML,
-                s.text.clone(),
-            )
+            let language = match s.language {
+                sysml_corpus::Language::KerML => Language::KerML,
+                sysml_corpus::Language::SysML => Language::SysML,
+            };
+            SourceFile::new(db, FileId(i as u32), s.id.clone(), language, s.text.clone())
         })
         .collect();
     (Project::new(db, files.clone()), files)
 }
 
+/// All the libraries loaded from their text, in the snapshot's order.
+fn all_from_text(db: &Database) -> (Project, Vec<SourceFile>) {
+    from_text_of(
+        db,
+        &[sysml_corpus::Language::KerML, sysml_corpus::Language::SysML],
+    )
+}
+
 #[test]
-fn the_snapshot_holds_the_kerml_libraries_from_the_pinned_archives() {
+fn the_snapshot_holds_the_kerml_and_sysml_libraries_from_the_pinned_archives() {
     let snapshot = sysml_libraries::decode(sysml_libraries::SNAPSHOT).unwrap();
     let h = &snapshot.header;
     assert_eq!(h.format, sysml_libraries::FORMAT);
-    assert_eq!(h.release, "https://www.omg.org/spec/KerML/20250201");
+    assert_eq!(
+        h.releases,
+        [
+            "https://www.omg.org/spec/KerML/20250201",
+            "https://www.omg.org/spec/SysML/20250201"
+        ]
+    );
     let archives: Vec<&str> = h.archives.iter().map(|a| a.0.as_str()).collect();
     assert_eq!(
         archives,
         [
             "KerML/normative/Data-Type-Library.kpar",
             "KerML/normative/Function-Library.kpar",
-            "KerML/normative/Semantic-Library.kpar"
+            "KerML/normative/Semantic-Library.kpar",
+            "normative/Analysis-Domain-Library.kpar",
+            "normative/Cause-and-Effect-Domain-Library.kpar",
+            "normative/Geometry-Domain-Library.kpar",
+            "normative/Metadata-Domain-Library.kpar",
+            "normative/Quantities-and-Units-Domain-Library.kpar",
+            "normative/Requirement-Derivation-Domain-Library.kpar",
+            "normative/Systems-Library.kpar",
         ]
     );
     assert!(h.archives.iter().all(|a| a.1.len() == 64));
     assert_eq!(h.crate_version, env!("CARGO_PKG_VERSION"));
-    assert_eq!(snapshot.files.len(), 36);
+    // the 36 KerML files first, each image resolved among them alone, then the 58 SysML files,
+    // resolved among all (ADR 0024)
+    assert_eq!(snapshot.files.len(), 36 + 58);
+    let (kerml, sysml) = snapshot.files.split_at(36);
+    assert!(kerml
+        .iter()
+        .all(|f| f.language == "kerml" && f.image.scope == 36));
+    assert!(sysml
+        .iter()
+        .all(|f| f.language == "sysml" && f.image.scope == 94));
     // the key of what the code made of them
     assert_eq!(
         h.files,
@@ -57,16 +101,16 @@ fn the_snapshot_holds_the_kerml_libraries_from_the_pinned_archives() {
 #[test]
 fn loaded_from_the_snapshot_the_libraries_are_what_their_text_gives() {
     // every name resolves to the same element, every overlay is the same, and every element,
-    // implied ones included, has the same path() and KerML 9.1 id
+    // implied ones included, has the same path() and KerML 9.1 or SysML 9.1 id
     let text_db = Database::default();
-    let (text_project, text_files) = from_text(&text_db);
+    let (text_project, text_files) = all_from_text(&text_db);
     let mut db = Database::default();
     let libraries = sysml_libraries::load_builtin(&mut db, FileId(0));
     assert_eq!(libraries.files.len(), text_files.len());
     let position = |files: &[SourceFile], g: Global| {
         (files.iter().position(|f| *f == g.file).unwrap(), g.index)
     };
-    let (mut names, mut elements) = (0, 0);
+    let (mut names, mut lowered, mut elements) = ([0, 0], [0, 0], [0, 0]);
     for (i, (f, t)) in libraries.files.iter().zip(&text_files).enumerate() {
         assert_eq!(f.path(&db), t.path(&text_db));
         let ours = resolved_names(&db, libraries.project, *f);
@@ -84,7 +128,6 @@ fn loaded_from_the_snapshot_the_libraries_are_what_their_text_gives() {
                 f.path(&db)
             );
         }
-        names += ours.len();
         // the same overlay, byte for byte once each reference is a file position
         let ours = overlay(&db, libraries.project, *f)
             .to_image(&|g| (position(&libraries.files, g).0 as u32, g.index));
@@ -110,21 +153,41 @@ fn loaded_from_the_snapshot_the_libraries_are_what_their_text_gives() {
                 identity::element_id(&text_db, text_project, y)
             );
         }
-        elements += n;
+        let sysml = usize::from(*f.language(&db) == Language::SysML);
+        names[sysml] += resolved_names(&db, libraries.project, *f).len();
+        lowered[sysml] += sysml_semantics::lowered(&db, *f).graph.len();
+        elements[sysml] += n;
     }
-    // the 4,003 names, and the 24,931 lowered and 52,329 implied elements, of the libraries (two
-    // more since an invocation of a feature redefines the result it inherits, ADR 0028)
-    assert_eq!((names, elements), (4_003, 24_931 + 52_329));
+    let implied = [elements[0] - lowered[0], elements[1] - lowered[1]];
+    // the names, and the lowered and implied elements, of the KerML libraries (two implied more
+    // since an invocation of a feature redefines the result it inherits, ADR 0028), then of the
+    // SysML libraries
+    assert_eq!(
+        (names, lowered, implied),
+        ([4_003, 14_581], [24_931, 83_664], [52_329, 237_577])
+    );
 }
 
 #[test]
 fn the_snapshot_is_what_the_text_gives_byte_for_byte() {
     // images built here from text encode as those the build script wrote: the snapshot is
-    // deterministic, and holds nothing but what the text gives
+    // deterministic, and holds nothing but what the text gives; the KerML images resolved among
+    // the KerML libraries alone, the SysML ones among all
     let db = Database::default();
-    let (project, _) = from_text(&db);
-    let ours = sysml_semantics::image::build(&db, project);
+    let (project, files) = all_from_text(&db);
     let snapshot = sysml_libraries::decode(sysml_libraries::SNAPSHOT).unwrap();
+    let kerml = snapshot
+        .files
+        .iter()
+        .filter(|f| f.language == "kerml")
+        .count();
+    let mut ours = sysml_semantics::image::build(&db, Project::new(&db, files[..kerml].to_vec()));
+    ours.extend(
+        sysml_semantics::image::build(&db, project)
+            .into_iter()
+            .skip(kerml),
+    );
+    assert_eq!(ours.len(), snapshot.files.len());
     for (a, b) in ours.iter().zip(&snapshot.files) {
         assert_eq!(
             postcard::to_stdvec(a).unwrap(),
@@ -226,6 +289,29 @@ fn a_snapshot_that_refers_to_what_it_does_not_have_is_not_loaded() {
         bad(&|e| e.membership.1 = u32::MAX),
         Some(sysml_libraries::Error::Invalid(_))
     ));
+    // a KerML image refers to no SysML file: they are beyond its scope
+    assert!(matches!(
+        bad(&|e| e.membership.0 = 40),
+        Some(sysml_libraries::Error::Invalid(_))
+    ));
+}
+
+#[test]
+fn a_snapshot_whose_scopes_do_not_fit_its_files_is_not_loaded() {
+    // a scope beyond the snapshot's files, or one without the image's own file
+    let invalid = |scope: u32| {
+        let mut snapshot = sysml_libraries::decode(sysml_libraries::SNAPSHOT).unwrap();
+        snapshot.files[40].image.scope = scope;
+        let bytes = postcard::to_stdvec(&snapshot).unwrap();
+        let mut db = Database::default();
+        matches!(
+            sysml_libraries::load(&mut db, &bytes, FileId(0)),
+            Err(sysml_libraries::Error::Invalid(_))
+        )
+    };
+    assert!(invalid(95));
+    assert!(invalid(40));
+    assert!(!invalid(94));
 }
 
 #[test]
@@ -321,7 +407,7 @@ fn an_end_crossing_a_library_feature_chain_is_checked_as_from_text() {
     let (_, text_files) = from_text(&text_db);
     let mut db = Database::default();
     let libraries = sysml_libraries::load_builtin(&mut db, FileId(0));
-    let ours = violations(&mut db, libraries.files);
+    let ours = violations(&mut db, libraries.kerml);
     assert_eq!(ours, violations(&mut text_db, text_files));
     assert!(!ours.iter().any(|c| c.contains("CrossFeature")), "{ours:?}");
 }
@@ -359,24 +445,25 @@ fn once_a_library_file_is_edited_the_others_are_resolved_again() {
     text_files[base].set_text(&mut text_db).to(edited.clone());
     let mut db = Database::default();
     let libraries = sysml_libraries::load_builtin(&mut db, FileId(0));
-    libraries.files[base].set_text(&mut db).to(edited);
+    libraries.kerml[base].set_text(&mut db).to(edited);
+    let kerml = Project::new(&db, libraries.kerml.clone());
     assert_eq!(
-        resolutions(&db, libraries.project, &libraries.files),
+        resolutions(&db, kerml, &libraries.kerml),
         resolutions(&text_db, text_project, &text_files)
     );
 }
 
 #[test]
 fn in_a_project_without_all_the_libraries_they_are_resolved_from_text() {
-    // the images resolved names among all the snapshot's files (ADR 0024)
+    // the KerML images resolved names among all the KerML libraries (ADR 0024)
     let text_db = Database::default();
     let (_, text_files) = from_text(&text_db);
     let mut db = Database::default();
     let libraries = sysml_libraries::load_builtin(&mut db, FileId(0));
-    let ours = Project::new(&db, libraries.files[1..].to_vec());
+    let ours = Project::new(&db, libraries.kerml[1..].to_vec());
     let theirs = Project::new(&text_db, text_files[1..].to_vec());
     assert_eq!(
-        resolutions(&db, ours, &libraries.files[1..]),
+        resolutions(&db, ours, &libraries.kerml[1..]),
         resolutions(&text_db, theirs, &text_files[1..])
     );
 }

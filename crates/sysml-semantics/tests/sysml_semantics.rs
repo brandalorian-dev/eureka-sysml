@@ -5,7 +5,9 @@
 //! direction of a flow feature (8.2.2.16), the sources and targets of the succession shorthands and
 //! of transitions written without a source (7.17.4, 7.17.5, 7.18.3), where a transition's names
 //! resolve, the name of its payload parameter (8.3.6.3), and the invocation of a feature that
-//! owns no parameters (KerML 8.4.4.9.5); ADR 0028.
+//! owns no parameters (KerML 8.4.4.9.5); ADR 0028. Since step 1b.4: the parameters that redefine
+//! those of a definition "as inherited" (SysML 8.4.13, 8.4.14), the trigger, guard and effect of a
+//! transition, and the features named by what they reference (SysML `namingFeature()`); ADR 0029.
 
 mod common;
 
@@ -482,4 +484,96 @@ fn an_invocation_through_a_feature_chain_redefines_the_parameters_its_target_inh
         !found.contains(&"validateExpressionResultParameterMembership"),
         "{found:?}"
     );
+}
+
+/// The effective name of the element at `path`.
+fn name(m: &Model, path: &str) -> Option<String> {
+    d::effective_name(&m.db, m.project, m.get(path)).map(|n| n.to_string())
+}
+
+/// Whether the feature at `path` redefines the library feature `library`.
+fn redefines(m: &Model, path: &str, library: &str) -> bool {
+    d::redefines_from_library(&m.db, m.project, m.get(path), library)
+}
+
+#[test]
+fn the_parameters_of_an_assignment_redefine_those_of_assignment_action() {
+    // SysML 8.4.13 parses `assign tgt := val` as subsetting `Actions::assignmentActions`, with
+    // parameters that redefine AssignmentAction::target and replacementValues: those of the
+    // definition of the step, which owns none of its own (ADR 0029)
+    let m = sysml_model_with_library(
+        "action def A { attribute i : ScalarValues::Integer; action a assign i := 1; }",
+    );
+    let target = "A::a::ReferenceUsage#1";
+    let values = "A::a::ReferenceUsage#2";
+    assert!(redefines(&m, target, "Actions::AssignmentAction::target"));
+    assert!(redefines(
+        &m,
+        values,
+        "Actions::AssignmentAction::replacementValues"
+    ));
+    assert_eq!(name(&m, target).as_deref(), Some("target"));
+    assert_eq!(name(&m, values).as_deref(), Some("replacementValues"));
+}
+
+#[test]
+fn a_transition_redefines_the_parameters_and_features_of_its_transition_action() {
+    // SysML 8.4.14: the transitionLinkSource and payload parameters redefine those of
+    // StateTransitionAction, as inherited; the trigger redefines TransitionAction::accepter, and
+    // its parameters those of AcceptMessageAction, `receiver` the one it inherits (ADR 0029)
+    let m = sysml_model_with_library(
+        "part def Q; state def S { part q : Q; state s1; state s2; \
+         transition t first s1 accept x : ScalarValues::Integer via q then s2; }",
+    );
+    let source = "S::t::ReferenceUsage#1";
+    assert!(redefines(
+        &m,
+        source,
+        "States::StateTransitionAction::transitionLinkSource"
+    ));
+    assert_eq!(name(&m, source).as_deref(), Some("transitionLinkSource"));
+    assert!(redefines(
+        &m,
+        "S::t::ReferenceUsage#2",
+        "States::StateTransitionAction::payload"
+    ));
+    let trigger = "S::t::AcceptActionUsage#1";
+    assert!(redefines(
+        &m,
+        trigger,
+        "Actions::TransitionAction::accepter"
+    ));
+    assert_eq!(name(&m, trigger).as_deref(), Some("accepter"));
+    assert_eq!(
+        name(&m, &format!("{trigger}::ReferenceUsage#2")).as_deref(),
+        Some("receiver")
+    );
+    // the payload parameter, `in` by its production, redefines the `out` payload of
+    // StateTransitionAction: taken as conformant
+    let found = violated_constraints(&m);
+    assert!(found.is_empty(), "{found:?}");
+}
+
+#[test]
+fn a_feature_is_named_by_what_it_references() {
+    // SysML namingFeature(): a required constraint by its referenced constraint (8.3.20.3), a
+    // perform action by its performed action (8.3.17.14), a variant by its referenced feature
+    // (8.3.6.4); and the reference does not resolve to the feature it names (ADR 0029)
+    let m = sysml_model_with_library(
+        "requirement def R { constraint c; } requirement def S :> R { require c; } \
+         action def A { action b; action c { perform b; } } \
+         part def P { part a; variation part v { variant a; } }",
+    );
+    let required = "S::ConstraintUsage#1";
+    assert_eq!(name(&m, required).as_deref(), Some("c"));
+    let referenced = |path: &str| {
+        d::referenced_feature_target(&m.db, m.project, m.get(path)).map(|x| m.label(x))
+    };
+    assert_eq!(referenced(required), Some(m.label(m.get("R::c"))));
+    let perform = "A::c::PerformActionUsage#1";
+    assert_eq!(name(&m, perform).as_deref(), Some("b"));
+    assert_eq!(referenced(perform), Some(m.label(m.get("A::b"))));
+    let variant = "P::v::ReferenceUsage#1";
+    assert_eq!(name(&m, variant).as_deref(), Some("a"));
+    assert_eq!(referenced(variant), Some(m.label(m.get("P::a"))));
 }

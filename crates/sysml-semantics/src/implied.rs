@@ -797,7 +797,7 @@ pub(crate) fn invokes_non_function(
 
 /// `featureTarget` (KerML 8.3.3.3.4) of a feature in the fragments: its last chaining feature,
 /// for a feature chain; the feature itself otherwise.
-fn chain_target(db: &dyn salsa::Database, project: Project, f: Global) -> Global {
+pub(crate) fn chain_target(db: &dyn salsa::Database, project: Project, f: Global) -> Global {
     if !crate::resolve::in_fragment(db, f.file, f.index) {
         return f;
     }
@@ -833,6 +833,77 @@ pub(crate) fn parameter_general(
         [t] if metaclass(db, t).specializes(M::Behavior) => Some(t),
         _ => None,
     }
+}
+
+/// The parameters other than the result that a Behavior or Step stands for by position
+/// (`checkFeatureParameterRedefinition`): those it owns. One that owns none stands for those of
+/// its definition: the first of its types, then of its other generals, that has parameters, depth
+/// first, whose parameters are those it owns, then those it inherits (KerML 8.3.3.1.10
+/// `directedFeature`, owned features first). So a step that subsets
+/// `Actions::Action::assignments : AssignmentAction` redefines `AssignmentAction::target` and
+/// `replacementValues`, as SysML 8.4.13 parses an assignment, and the trigger of a transition, which
+/// redefines `TransitionAction::accepter : AcceptMessageAction`, redefines `payload` and the
+/// `receiver` AcceptMessageAction inherits (8.4.14; ADR 0029).
+fn positional_parameters(db: &dyn salsa::Database, project: Project, s: Global) -> Vec<Global> {
+    fn walk(
+        db: &dyn salsa::Database,
+        project: Project,
+        s: Global,
+        seen: &mut Vec<Global>,
+    ) -> Vec<Global> {
+        if seen.contains(&s) || !crate::resolve::in_fragment(db, s.file, s.index) {
+            return Vec::new();
+        }
+        seen.push(s);
+        let l = structure(db, s.file);
+        let owned: Vec<Global> = owned_parameters(l.graph(), s.ix())
+            .into_iter()
+            .map(|p| at(s.file, p))
+            .collect();
+        if !owned.is_empty() {
+            if seen.len() == 1 {
+                return owned;
+            }
+            let inherited = inherited_parameters(db, project, s);
+            return owned.into_iter().chain(inherited).collect();
+        }
+        let types = if metaclass(db, s).specializes(M::Feature) {
+            feature_type(db, project, s)
+        } else {
+            Vec::new()
+        };
+        let generals: Vec<Global> = types
+            .into_iter()
+            .chain(
+                generals(db, project, s)
+                    .iter()
+                    .map(|g| chain_target(db, project, *g)),
+            )
+            .collect();
+        generals
+            .into_iter()
+            .map(|g| walk(db, project, g, seen))
+            .find(|p| !p.is_empty())
+            .unwrap_or_default()
+    }
+    walk(db, project, s, &mut Vec::new())
+}
+
+/// The parameters other than the result that `s` inherits, in the order of its inherited
+/// memberships, not hidden by a redefinition (KerML 8.3.3.1.10 `directedFeature`).
+fn inherited_parameters(db: &dyn salsa::Database, project: Project, s: Global) -> Vec<Global> {
+    crate::resolve::inherited_memberships(db, project, s.file, s.index, false)
+        .iter()
+        .filter(|e| !e.hidden)
+        .filter_map(|e| e.owned_element)
+        .filter(|f| {
+            let l = structure(db, f.file);
+            let g = l.graph();
+            g.metaclass(f.ix()).specializes(M::Feature)
+                && g.values(f.ix(), Attr::Direction).next().is_some()
+                && !is_result(g, f.ix())
+        })
+        .collect()
 }
 
 /// Whether `s` owns a parameter other than its result.
@@ -1415,27 +1486,6 @@ pub fn implied_generals(
                 .any(|t| metaclass(db, *t).specializes(kind))
         };
         let composite = g.flag(x, Attr::IsComposite);
-        // SysML 8.3.18.9 checkTransitionUsageTransitionFeatureSpecialization: the triggerAction,
-        // guardExpression and effectAction of a transition usage specialize the accepter, guard and
-        // effect of `Actions::TransitionAction`. (The OCL's guardExpression selects the trigger
-        // memberships; read with the guard ones, as the text says; ADR 0028.)
-        if owner.is_some_and(|t| metaclass(db, t).specializes(M::TransitionUsage)) {
-            match transition_feature_kind(g, x) {
-                Some("trigger") if m.specializes(M::AcceptActionUsage) => {
-                    push(subset, lib("Actions::TransitionAction::accepter"));
-                }
-                Some("guard") if m.specializes(M::Expression) => {
-                    push(
-                        subset,
-                        *library_inherited(db, project, "Actions::TransitionAction::guard"),
-                    );
-                }
-                Some("effect") if m.specializes(M::ActionUsage) => {
-                    push(subset, lib("Actions::TransitionAction::effect"));
-                }
-                _ => {}
-            }
-        }
         sysml_usage_generals(db, project, file, x, &push);
         // KerML 8.3.4.8.9–8.3.4.8.14 checkLiteral*Specialization, 8.3.4.8.16
         // checkNullExpression…, 8.3.4.8.15 checkMetadataAccessExpression…, 8.3.4.8.3
@@ -1889,6 +1939,29 @@ pub fn implied_redefinitions(
                 .iter()
                 .map(|s| chain_target(db, project, *s))
                 .collect();
+            // SysML 8.3.18.9 checkTransitionUsageTransitionFeatureSpecialization: the
+            // triggerAction, guardExpression and effectAction of a transition usage specialize
+            // the accepter, guard and effect of `Actions::TransitionAction`, by redefining them,
+            // as 8.4.14 parses a transition (ADR 0029). (The OCL's guardExpression selects the
+            // trigger memberships; read with the guard ones, as the text says; ADR 0028.)
+            if g.metaclass(t).specializes(M::TransitionUsage) {
+                match transition_feature_kind(g, x) {
+                    Some("trigger") if m.specializes(M::AcceptActionUsage) => {
+                        redefine(lib("Actions::TransitionAction::accepter"));
+                    }
+                    Some("guard") if m.specializes(M::Expression) => {
+                        redefine(*library_inherited(
+                            db,
+                            project,
+                            "Actions::TransitionAction::guard",
+                        ));
+                    }
+                    Some("effect") if m.specializes(M::ActionUsage) => {
+                        redefine(lib("Actions::TransitionAction::effect"));
+                    }
+                    _ => {}
+                }
+            }
             // KerML 8.3.3.3.4 checkFeatureEndRedefinition
             if g.flag(x, Attr::IsEnd) {
                 let ends: Vec<ElementIx> = owned_features(g, t)
@@ -1930,9 +2003,10 @@ pub fn implied_redefinitions(
                         let Some(s) = parameter_general(db, project, s) else {
                             continue;
                         };
-                        let sl = structure(db, s.file);
-                        let p = owned_parameters(sl.graph(), s.ix()).get(i).copied();
-                        redefine(p.map(|p| at(s.file, p)));
+                        // SysML 8.4.13, 8.4.14: a general that owns no parameters, such as the
+                        // step `Actions::Action::assignments` an assignment subsets, stands for
+                        // those of its definition, `AssignmentAction` (ADR 0029).
+                        redefine(positional_parameters(db, project, s).get(i).copied());
                     }
                 }
             }

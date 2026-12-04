@@ -43,20 +43,28 @@ fn library_load(bencher: Bencher) {
 /// The same libraries from their text, which the snapshot spares.
 #[divan::bench(sample_count = 10)]
 fn library_load_from_text(bencher: Bencher) {
-    let sources: Vec<(String, String)> = sysml_corpus::Corpus::load()
-        .unwrap()
+    // the KerML libraries, then the SysML ones (the Systems Library and the domain libraries)
+    let corpus = sysml_corpus::Corpus::load().unwrap();
+    let mut sources: Vec<(String, Language, String)> = corpus
         .sources()
-        .filter(|s| s.language == sysml_corpus::Language::KerML)
-        .map(|s| (s.id.clone(), s.text.clone()))
+        .filter_map(|s| {
+            match s.language {
+                sysml_corpus::Language::KerML => Some(Language::KerML),
+                sysml_corpus::Language::SysML if s.id.starts_with("SysML ") => {
+                    Some(Language::SysML)
+                }
+                _ => None,
+            }
+            .map(|l| (s.id.clone(), l, s.text.clone()))
+        })
         .collect();
+    sources.sort_by_key(|s| s.1 == Language::SysML);
     bencher.bench_local(|| {
         let db = Database::default();
         let files: Vec<SourceFile> = sources
             .iter()
             .enumerate()
-            .map(|(i, (p, t))| {
-                SourceFile::new(&db, FileId(i as u32), p.clone(), Language::KerML, t.clone())
-            })
+            .map(|(i, (p, l, t))| SourceFile::new(&db, FileId(i as u32), p.clone(), *l, t.clone()))
             .collect();
         let project = Project::new(&db, files.clone());
         let n = ready(&db, project, &files);

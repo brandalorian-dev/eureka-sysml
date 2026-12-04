@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Writes the library snapshot (ADR 0024) into `OUT_DIR`: the KerML standard libraries, from the
-//! archives pinned in `specs.lock.json`, loaded from text, resolved, and saved as images. It is
-//! made at build time and never committed (CLAUDE.md). The SysML libraries join it when they
-//! can be loaded (Phase 1b).
+//! Writes the library snapshot (ADR 0024) into `OUT_DIR`: the KerML and SysML standard libraries,
+//! from the archives pinned in `specs.lock.json`, loaded from text, resolved, and saved as images.
+//! It is made at build time and never committed (CLAUDE.md). The KerML libraries are resolved
+//! among themselves, so their images answer in a KerML project; the SysML libraries among all.
 
 #[path = "src/format.rs"]
 mod format;
@@ -17,31 +17,39 @@ fn main() {
     println!("cargo:rerun-if-env-changed=EUREKA_SPECS_DIR");
     println!("cargo:rerun-if-changed=../../specs.lock.json");
     println!("cargo:rerun-if-changed=src/format.rs");
-    let sources = kerml_sources();
+    let kerml = sources(kpar::Language::KerML);
+    let sysml = sources(kpar::Language::SysML);
 
     let db = Database::default();
-    let files: Vec<SourceFile> = sources
+    let files: Vec<SourceFile> = kerml
         .iter()
+        .map(|s| (s, Language::KerML))
+        .chain(sysml.iter().map(|s| (s, Language::SysML)))
         .enumerate()
-        .map(|(i, s)| {
+        .map(|(i, (s, language))| {
             SourceFile::new(
                 &db,
                 FileId(i as u32),
                 s.id.clone(),
-                Language::KerML,
+                language,
                 s.text.clone(),
             )
         })
         .collect();
-    let project = Project::new(&db, files);
-    let images = sysml_semantics::image::build(&db, project);
+    // The KerML images from a project of the KerML libraries alone, the SysML ones from one of all.
+    let mut images =
+        sysml_semantics::image::build(&db, Project::new(&db, files[..kerml.len()].to_vec()));
+    let all = sysml_semantics::image::build(&db, Project::new(&db, files.clone()));
+    images.extend(all.into_iter().skip(kerml.len()));
 
-    let files: Vec<SnapshotFile> = sources
+    let files: Vec<SnapshotFile> = kerml
         .iter()
+        .map(|s| (s, "kerml"))
+        .chain(sysml.iter().map(|s| (s, "sysml")))
         .zip(images)
-        .map(|(s, image)| SnapshotFile {
+        .map(|((s, language), image)| SnapshotFile {
             path: s.id.clone(),
-            language: "kerml".to_owned(),
+            language: language.to_owned(),
             text: s.text.clone(),
             image,
         })
@@ -68,15 +76,15 @@ fn specs_dir() -> std::path::PathBuf {
         })
 }
 
-/// The model files of the KerML library archives that `specs.lock.json` pins, in its order, each
-/// archive checked against its SHA-256 there and read as a project interchange file (KerML
-/// 10.3).
-fn kerml_sources() -> Vec<Source> {
+/// The model files of the library archives of a language that `specs.lock.json` pins, in its
+/// order, each archive checked against its SHA-256 there and read as a project interchange file
+/// (KerML 10.3).
+fn sources(language: kpar::Language) -> Vec<Source> {
     let lock: serde_json::Value = serde_json::from_str(LOCK).expect("specs.lock.json is JSON");
     let mut sources = Vec::new();
     for f in lock["files"].as_array().into_iter().flatten() {
         let path = f["path"].as_str().unwrap_or_default();
-        if !is_kerml_archive(path) {
+        if archive_language(path) != Some(language) {
             continue;
         }
         let full = specs_dir().join(path);
@@ -97,37 +105,49 @@ fn kerml_sources() -> Vec<Source> {
         let url = f["url"].as_str().unwrap_or_default();
         let library = kpar::Library::from_archive(&bytes, path, url)
             .unwrap_or_else(|e| panic!("{path}: {e}"));
-        assert_eq!(library.language, kpar::Language::KerML, "{path}");
+        assert_eq!(library.language, language, "{path}");
         sources.extend(library.sources);
     }
     sources
 }
 
-/// A KerML library archive, as `specs.lock.json` names it.
-fn is_kerml_archive(path: &str) -> bool {
-    path.starts_with("KerML/normative/") && kpar::is_library_archive(path)
+/// The language of a library archive, as `specs.lock.json` names it: those of KerML under
+/// `KerML/normative/`, those of SysML under `normative/`.
+fn archive_language(path: &str) -> Option<kpar::Language> {
+    if !kpar::is_library_archive(path) {
+        None
+    } else if path.starts_with("KerML/normative/") {
+        Some(kpar::Language::KerML)
+    } else if path.starts_with("normative/") {
+        Some(kpar::Language::SysML)
+    } else {
+        None
+    }
 }
 
-/// The header: the KerML archives as `specs.lock.json` pins them, and the files' fingerprint.
+/// The header: the archives as `specs.lock.json` pins them, their releases, and the files'
+/// fingerprint.
 fn header(files: String) -> Header {
     let lock: serde_json::Value = serde_json::from_str(LOCK).unwrap();
     let mut archives = Vec::new();
-    let mut release = String::new();
+    let mut releases = Vec::new();
     for f in lock["files"].as_array().into_iter().flatten() {
         let path = f["path"].as_str().unwrap_or_default();
-        if is_kerml_archive(path) {
+        if archive_language(path).is_some() {
             archives.push((
                 path.to_owned(),
                 f["sha256"].as_str().unwrap_or_default().to_owned(),
             ));
             let url = f["url"].as_str().unwrap_or_default();
-            release = url[..url.rfind('/').unwrap_or(0)].to_owned();
+            releases.push(url[..url.rfind('/').unwrap_or(0)].to_owned());
         }
     }
     archives.sort();
+    releases.sort();
+    releases.dedup();
     Header {
         format: FORMAT,
-        release,
+        releases,
         archives,
         crate_version: env!("CARGO_PKG_VERSION").to_owned(),
         files,
