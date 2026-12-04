@@ -58,24 +58,24 @@
       "function": "check_allocation_usage_specialization"
     },
     "AnalysisCaseDefinition::checkAnalysisCaseDefinitionSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+      "function": "check_analysis_case_definition_specialization"
     },
     "AnalysisCaseUsage::checkAnalysisCaseUsageSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+      "function": "check_analysis_case_usage_specialization"
     },
     "AnalysisCaseUsage::checkAnalysisCaseUsageSubAnalysisCaseSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+      "function": "check_analysis_case_usage_sub_analysis_case_specialization"
     },
     "AssertConstraintUsage::checkAssertConstraintUsageSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+      "function": "check_assert_constraint_usage_specialization"
     },
     "AssignmentActionUsage::checkAssignmentActionUsageAccessedFeatureRedefinition": {
       "status": "done",
@@ -108,49 +108,49 @@
       "function": "check_attribute_usage_specialization"
     },
     "CalculationDefinition::checkCalculationDefinitionSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+      "function": "check_calculation_definition_specialization"
     },
     "CalculationUsage::checkCalculationUsageSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+      "function": "check_calculation_usage_specialization"
     },
     "CalculationUsage::checkCalculationUsageSubcalculationSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+      "function": "check_calculation_usage_subcalculation_specialization"
     },
     "CaseDefinition::checkCaseDefinitionSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+      "function": "check_case_definition_specialization"
     },
     "CaseUsage::checkCaseUsageSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+      "function": "check_case_usage_specialization"
     },
     "CaseUsage::checkCaseUsageSubcaseSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+      "function": "check_case_usage_subcase_specialization"
     },
     "ConcernDefinition::checkConcernDefinitionSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+      "function": "check_concern_definition_specialization"
     },
     "ConcernUsage::checkConcernUsageFramedConcernSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+      "function": "check_concern_usage_framed_concern_specialization"
     },
     "ConcernUsage::checkConcernUsageSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+      "function": "check_concern_usage_specialization"
     },
     "ConnectionDefinition::checkConnectionDefinitionBinarySpecialization": {
       "status": "done",
@@ -173,24 +173,24 @@
       "function": "check_connection_usage_specialization"
     },
     "ConstraintDefinition::checkConstraintDefinitionSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+      "function": "check_constraint_definition_specialization"
     },
     "ConstraintUsage::checkConstraintUsageCheckedConstraintSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+      "function": "check_constraint_usage_checked_constraint_specialization"
     },
     "ConstraintUsage::checkConstraintUsageRequirementConstraintSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+      "function": "check_constraint_usage_requirement_constraint_specialization"
     },
     "ConstraintUsage::checkConstraintUsageSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+      "function": "check_constraint_usage_specialization"
     },
     "ControlNode::checkControlNodeSpecialization": {
       "status": "done",
@@ -268,9 +268,9 @@
       "function": "check_if_action_usage_subaction_specialization"
     },
     "IncludeUseCaseUsage::checkIncludeUseCaseSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+      "function": "check_include_use_case_specialization"
     },
     "InterfaceDefinition::checkInterfaceDefinitionBinarySpecialization": {
       "status": "done",
@@ -323,14 +323,14 @@
       "function": "check_merge_node_specialization"
     },
     "MetadataDefinition::checkMetadataDefinitionSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+      "function": "check_metadata_definition_specialization"
     },
     "MetadataUsage::checkMetadataUsageSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+      "function": "check_metadata_usage_specialization"
     },
     "OccurrenceDefinition::checkOccurrenceDefinitionIndividualSpecialization": {
       "status": "done",
@@ -413,59 +413,59 @@
       "function": "check_port_usage_subport_specialization"
     },
     "RenderingDefinition::checkRenderingDefinitionSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+      "function": "check_rendering_definition_specialization"
     },
     "RenderingUsage::checkRenderingUsageRedefinition": {
-      "status": "open",
+      "status": "done",
       "table": "Redefinition",
-      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+      "function": "check_rendering_usage_redefinition"
     },
     "RenderingUsage::checkRenderingUsageSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+      "function": "check_rendering_usage_specialization"
     },
     "RenderingUsage::checkRenderingUsageSubrenderingSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+      "function": "check_rendering_usage_subrendering_specialization"
     },
     "RequirementDefinition::checkRequirementDefinitionSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+      "function": "check_requirement_definition_specialization"
     },
     "RequirementUsage::checkRequirementUsageObjectiveRedefinition": {
-      "status": "open",
+      "status": "done",
       "table": "Redefinition",
-      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+      "function": "check_requirement_usage_objective_redefinition"
     },
     "RequirementUsage::checkRequirementUsageRequirementVerificationSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+      "function": "check_requirement_usage_requirement_verification_specialization"
     },
     "RequirementUsage::checkRequirementUsageSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+      "function": "check_requirement_usage_specialization"
     },
     "RequirementUsage::checkRequirementUsageSubrequirementSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+      "function": "check_requirement_usage_subrequirement_specialization"
     },
     "SatisfyRequirementUsage::checkSatisfyRequirementUsageBindingConnector": {
-      "status": "open",
+      "status": "done",
       "table": "BindingConnector",
-      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+      "function": "check_satisfy_requirement_usage_binding_connector"
     },
     "SatisfyRequirementUsage::checkSatisfyRequirementUsageSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+      "function": "check_satisfy_requirement_usage_specialization"
     },
     "SendActionUsage::checkSendActionUsageSpecialization": {
       "status": "done",
@@ -573,64 +573,64 @@
       "function": "check_usage_variation_usage_type_featuring"
     },
     "UseCaseDefinition::checkUseCaseDefinitionSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+      "function": "check_use_case_definition_specialization"
     },
     "UseCaseUsage::checkUseCaseUsageSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+      "function": "check_use_case_usage_specialization"
     },
     "UseCaseUsage::checkUseCaseUsageSubUseCaseSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+      "function": "check_use_case_usage_sub_use_case_specialization"
     },
     "VerificationCaseDefinition::checkVerificationCaseSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+      "function": "check_verification_case_specialization"
     },
     "VerificationCaseUsage::checkVerificationCaseUsageSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+      "function": "check_verification_case_usage_specialization"
     },
     "VerificationCaseUsage::checkVerificationCaseUsageSubVerificationCaseSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+      "function": "check_verification_case_usage_sub_verification_case_specialization"
     },
     "ViewDefinition::checkViewDefinitionSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+      "function": "check_view_definition_specialization"
     },
     "ViewUsage::checkViewUsageSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+      "function": "check_view_usage_specialization"
     },
     "ViewUsage::checkViewUsageSubviewSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+      "function": "check_view_usage_subview_specialization"
     },
     "ViewpointDefinition::checkViewpointDefinitionSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+      "function": "check_viewpoint_definition_specialization"
     },
     "ViewpointUsage::checkViewpointUsageSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+      "function": "check_viewpoint_usage_specialization"
     },
     "ViewpointUsage::checkViewpointUsageViewpointSatisfactionSpecialization": {
-      "status": "open",
+      "status": "done",
       "table": "Specialization",
-      "waits": "step 1b.3, fourth PR: 8.4.15\u20138.4.23, calculations to metadata"
+      "function": "check_viewpoint_usage_viewpoint_satisfaction_specialization"
     },
     "WhileLoopActionUsage::checkWhileLoopActionUsageSpecialization": {
       "status": "done",

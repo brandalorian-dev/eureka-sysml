@@ -938,3 +938,328 @@ fn validate_transition_usage_trigger_actions() {
         c,
     );
 }
+
+// ---- Constraints (SysML 8.3.20) ----
+
+#[test]
+fn validate_assert_constraint_usage_reference() {
+    // referencedFeatureTarget() <> null implies referencedFeatureTarget().oclIsKindOf(
+    // ConstraintUsage) (the OCL's `referencedFeaureTarget` read as `referencedFeatureTarget`)
+    let c = "validateAssertConstraintUsageReference";
+    satisfies(
+        "constraint k; part def P { assert k; }",
+        "P::AssertConstraintUsage#1",
+        c,
+    );
+    violates(
+        "part q; part def P { assert q; }",
+        "P::AssertConstraintUsage#1",
+        c,
+    );
+}
+
+// ---- Requirements (SysML 8.3.21) ----
+
+#[test]
+fn validate_actor_membership_owning_type() {
+    // the owningType is a requirement or case definition or usage: the grammar writes actors only
+    // in their bodies
+    let m = sysml_model_with_library("requirement def R { actor a; } use case u { actor b; }");
+    for p in ["R", "u"] {
+        let r = m.relationship(p, Metaclass::ActorMembership, 1);
+        assert!(!violated(&m, r).contains(&"validateActorMembershipOwningType"));
+    }
+}
+
+#[test]
+fn validate_framed_concern_membership_constraint_kind() {
+    // kind = requirement: the grammar gives every framed concern that kind
+    let m = sysml_model_with_library("requirement def R { frame concern c; }");
+    let r = m.relationship("R", Metaclass::FramedConcernMembership, 1);
+    assert!(!violated(&m, r).contains(&"validateFramedConcernMembershipConstraintKind"));
+}
+
+#[test]
+fn validate_requirement_constraint_membership_is_composite() {
+    // ownedConstraint.isComposite: the grammar writes no `ref` before `assume` or `require`
+    let m = sysml_model_with_library(
+        "constraint k; requirement def R { require k; assume constraint a; }",
+    );
+    for i in [1, 2] {
+        let r = m.relationship("R", Metaclass::RequirementConstraintMembership, i);
+        assert!(!violated(&m, r).contains(&"validateRequirementConstraintMembershipIsComposite"));
+    }
+}
+
+#[test]
+fn validate_requirement_constraint_membership_owning_type() {
+    // the owningType is a RequirementDefinition or RequirementUsage: the grammar writes assumed
+    // and required constraints only in requirement bodies
+    let m = sysml_model_with_library("requirement r { require constraint a; }");
+    let r = m.relationship("r", Metaclass::RequirementConstraintMembership, 1);
+    assert!(!violated(&m, r).contains(&"validateRequirementConstraintMembershipOwningType"));
+}
+
+#[test]
+fn validate_requirement_definition_only_one_subject() {
+    // featureMembership->selectByKind(SubjectMembership)->size() <= 1
+    let c = "validateRequirementDefinitionOnlyOneSubject";
+    satisfies("requirement def R { subject s; }", "R", c);
+    satisfies("requirement def R;", "R", c);
+    violates("requirement def R { subject s1; subject s2; }", "R", c);
+}
+
+#[test]
+fn validate_requirement_definition_subject_parameter_position() {
+    // input->notEmpty() and input->first() = subjectParameter
+    let c = "validateRequirementDefinitionSubjectParameterPosition";
+    satisfies("requirement def R { subject s; in x; }", "R", c);
+    satisfies("requirement def R;", "R", c);
+    violates("requirement def R { in x; subject s; }", "R", c);
+}
+
+#[test]
+fn validate_requirement_usage_only_one_subject() {
+    // featureMembership->selectByKind(SubjectMembership)->size() <= 1
+    let c = "validateRequirementUsageOnlyOneSubject";
+    satisfies("requirement r { subject s; }", "r", c);
+    violates("requirement r { subject s1; subject s2; }", "r", c);
+}
+
+#[test]
+fn validate_requirement_usage_subject_parameter_position() {
+    // input->notEmpty() and input->first() = subjectParameter
+    let c = "validateRequirementUsageSubjectParameterPosition";
+    satisfies("requirement r { subject s; in x; }", "r", c);
+    violates("requirement r { in x; subject s; }", "r", c);
+}
+
+#[test]
+fn validate_satisfy_requirement_usage_reference() {
+    // referencedFeatureTarget() <> null implies referencedFeatureTarget().oclIsKindOf(
+    // RequirementUsage)
+    let c = "validateSatisfyRequirementUsageReference";
+    satisfies(
+        "requirement r; part def P { satisfy r; }",
+        "P::SatisfyRequirementUsage#1",
+        c,
+    );
+    violates(
+        "part q; part def P { satisfy q; }",
+        "P::SatisfyRequirementUsage#1",
+        c,
+    );
+}
+
+#[test]
+fn validate_stakeholder_membership_owning_type() {
+    // the owningType is a RequirementDefinition or RequirementUsage: the grammar writes
+    // stakeholders only in requirement bodies
+    let m = sysml_model_with_library("requirement def R { stakeholder s; }");
+    let r = m.relationship("R", Metaclass::StakeholderMembership, 1);
+    assert!(!violated(&m, r).contains(&"validateStakeholderMembershipOwningType"));
+}
+
+#[test]
+fn validate_subject_membership_owning_type() {
+    // the owningType is a requirement or case definition or usage (the OCL's oclIsType, and its
+    // `RequiremenCaseRequirementDefinition`, read as in ADR 0028): the grammar writes subjects
+    // only in their bodies, and a satisfy requirement usage's subject is in a requirement usage
+    let m = sysml_model_with_library(
+        "requirement def R { subject s; } analysis a { subject t; } \
+         part def P { part q; satisfy R by q; }",
+    );
+    for p in ["R", "a", "P::SatisfyRequirementUsage#1"] {
+        let r = m.relationship(p, Metaclass::SubjectMembership, 1);
+        assert!(
+            !violated(&m, r).contains(&"validateSubjectMembershipOwningType"),
+            "{p}"
+        );
+    }
+}
+
+// ---- Cases (SysML 8.3.22) ----
+
+#[test]
+fn validate_case_definition_only_one_objective() {
+    // featureMembership->selectByKind(ObjectiveMembership)->size() <= 1: an objective redefines
+    // the inherited Cases::Case::obj
+    let c = "validateCaseDefinitionOnlyOneObjective";
+    satisfies("case def C { objective o; }", "C", c);
+    satisfies("case def C;", "C", c);
+    violates("case def C { objective o1; objective o2; }", "C", c);
+}
+
+#[test]
+fn validate_case_definition_only_one_subject() {
+    // featureMembership->selectByKind(SubjectMembership)->size() <= 1
+    let c = "validateCaseDefinitionOnlyOneSubject";
+    satisfies("case def C { subject s; }", "C", c);
+    satisfies("case def C;", "C", c);
+    violates("case def C { subject s1; subject s2; }", "C", c);
+}
+
+#[test]
+fn validate_case_definition_subject_parameter_position() {
+    // input->notEmpty() and input->first() = subjectParameter
+    let c = "validateCaseDefinitionSubjectParameterPosition";
+    satisfies("case def C { subject s; in x; }", "C", c);
+    satisfies("case def C;", "C", c);
+    violates("case def C { in x; subject s; }", "C", c);
+}
+
+#[test]
+fn validate_case_usage_only_one_objective() {
+    // featureMembership->selectByKind(ObjectiveMembership)->size() <= 1
+    let c = "validateCaseUsageOnlyOneObjective";
+    satisfies("case c { objective o; }", "c", c);
+    violates("case c { objective o1; objective o2; }", "c", c);
+}
+
+#[test]
+fn validate_case_usage_only_one_subject() {
+    // featureMembership->selectByKind(SubjectMembership)->size() <= 1
+    let c = "validateCaseUsageOnlyOneSubject";
+    satisfies("case c { subject s; }", "c", c);
+    violates("case c { subject s1; subject s2; }", "c", c);
+}
+
+#[test]
+fn validate_case_usage_subject_parameter_position() {
+    // input->notEmpty() and input->first() = subjectParameter
+    let c = "validateCaseUsageSubjectParameterPosition";
+    satisfies("case c { subject s; in x; }", "c", c);
+    violates("case c { in x; subject s; }", "c", c);
+}
+
+#[test]
+fn validate_objective_membership_is_composite() {
+    // ownedObjectiveRequirement.isComposite: the grammar writes no `ref` before `objective`
+    let m = sysml_model_with_library("case def C { objective o; }");
+    let r = m.relationship("C", Metaclass::ObjectiveMembership, 1);
+    assert!(!violated(&m, r).contains(&"validateObjectiveMembershipIsComposite"));
+}
+
+#[test]
+fn validate_objective_membership_owning_type() {
+    // the owningType is a case definition or usage (the OCL's oclIsType read as oclIsKindOf, as
+    // the library's VerificationCase owns an objective; ADR 0028): the grammar writes objectives
+    // only in case bodies
+    let m = sysml_model_with_library("case def C { objective o; } verification v { objective p; }");
+    for p in ["C", "v"] {
+        let r = m.relationship(p, Metaclass::ObjectiveMembership, 1);
+        assert!(
+            !violated(&m, r).contains(&"validateObjectiveMembershipOwningType"),
+            "{p}"
+        );
+    }
+}
+
+// ---- Use cases (SysML 8.3.25) ----
+
+#[test]
+fn validate_include_use_case_usage_reference() {
+    // referencedFeatureTarget() <> null implies referencedFeatureTarget().oclIsKindOf(
+    // UseCaseUsage)
+    let c = "validateIncludeUseCaseUsageReference";
+    satisfies(
+        "use case u; use case def U { include u; }",
+        "U::IncludeUseCaseUsage#1",
+        c,
+    );
+    violates(
+        "part q; use case def U { include q; }",
+        "U::IncludeUseCaseUsage#1",
+        c,
+    );
+}
+
+// ---- Verification cases (SysML 8.3.24) ----
+
+#[test]
+fn validate_requirement_verification_membership_kind() {
+    // kind = requirement: the grammar gives every verified requirement that kind
+    let m =
+        sysml_model_with_library("requirement r; verification def V { objective o { verify r; } }");
+    let rel = m.relationship("V::o", Metaclass::RequirementVerificationMembership, 1);
+    assert!(!violated(&m, rel).contains(&"validateRequirementVerificationMembershipKind"));
+}
+
+#[test]
+fn validate_requirement_verification_membership_owning_type() {
+    // the owningType is a RequirementUsage owned through an ObjectiveMembership
+    let c = "validateRequirementVerificationMembershipOwningType";
+    let m =
+        sysml_model_with_library("requirement r; verification def V { objective o { verify r; } }");
+    let rel = m.relationship("V::o", Metaclass::RequirementVerificationMembership, 1);
+    assert!(!violated(&m, rel).contains(&c));
+    let m = sysml_model_with_library("requirement r; requirement q { verify r; }");
+    let rel = m.relationship("q", Metaclass::RequirementVerificationMembership, 1);
+    assert!(violated(&m, rel).contains(&c));
+}
+
+// ---- Views and viewpoints (SysML 8.3.26) ----
+
+#[test]
+fn validate_expose_is_import_all() {
+    // isImportAll: the grammar makes every expose import all
+    let m = sysml_model_with_library("package Q { part a; } view v { expose Q::*; }");
+    let r = m.relationship("v", Metaclass::NamespaceExpose, 1);
+    assert!(!violated(&m, r).contains(&"validateExposeIsImportAll"));
+}
+
+#[test]
+fn validate_expose_owning_namespace() {
+    // importOwningNamespace.oclIsType(ViewUsage): the grammar writes exposes only in view usages
+    let m = sysml_model_with_library("package Q { part a; } view v { expose Q::a; }");
+    let r = m.relationship("v", Metaclass::MembershipExpose, 1);
+    assert!(!violated(&m, r).contains(&"validateExposeOwningNamespace"));
+}
+
+#[test]
+fn validate_expose_visibility() {
+    // visibility = protected: the grammar writes no visibility on an expose, which is protected
+    let m = sysml_model_with_library("package Q { part a; } view v { expose Q::a; }");
+    let r = m.relationship("v", Metaclass::MembershipExpose, 1);
+    assert!(!violated(&m, r).contains(&"validateExposeVisibility"));
+}
+
+#[test]
+fn validate_view_definition_only_one_view_rendering() {
+    // featureMembership->selectByKind(ViewRenderingMembership)->size() <= 1
+    let c = "validateViewDefinitionOnlyOneViewRendering";
+    satisfies("view def V { render rendering r; }", "V", c);
+    violates(
+        "view def V { render rendering r1; render rendering r2; }",
+        "V",
+        c,
+    );
+}
+
+#[test]
+fn validate_view_rendering_membership_owning_type() {
+    // the owningType is a ViewDefinition or ViewUsage: the grammar writes renderings only in view
+    // bodies
+    let m = sysml_model_with_library(
+        "view def V { render rendering r; } view v { render rendering s; }",
+    );
+    for p in ["V", "v"] {
+        let r = m.relationship(p, Metaclass::ViewRenderingMembership, 1);
+        assert!(
+            !violated(&m, r).contains(&"validateViewRenderingMembershipOwningType"),
+            "{p}"
+        );
+    }
+}
+
+#[test]
+fn validate_view_usage_only_one_view_rendering() {
+    // featureMembership->selectByKind(ViewRenderingMembership)->size() <= 1
+    let c = "validateViewUsageOnlyOneViewRendering";
+    satisfies("view v { render rendering r; }", "v", c);
+    violates(
+        "view v { render rendering r1; render rendering r2; }",
+        "v",
+        c,
+    );
+}

@@ -112,8 +112,9 @@ fn loaded_from_the_snapshot_the_libraries_are_what_their_text_gives() {
         }
         elements += n;
     }
-    // the 4,003 names, and the 24,931 lowered and 52,327 implied elements, of the libraries
-    assert_eq!((names, elements), (4_003, 24_931 + 52_327));
+    // the 4,003 names, and the 24,931 lowered and 52,329 implied elements, of the libraries (two
+    // more since an invocation of a feature redefines the result it inherits, ADR 0028)
+    assert_eq!((names, elements), (4_003, 24_931 + 52_329));
 }
 
 #[test]

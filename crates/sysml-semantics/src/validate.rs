@@ -752,21 +752,21 @@ pub fn validate_namespace_distinguishibility(
 /// are not distinguishable (validateNamespaceDistinguishibility), if any.
 pub fn indistinguishable(db: &dyn salsa::Database, project: Project, x: Global) -> Option<Global> {
     let memberships = d::membership(db, project, x);
-    let mut by_name: HashMap<String, Vec<Global>> = HashMap::new();
+    let mut by_name: HashMap<std::sync::Arc<str>, Vec<Global>> = HashMap::new();
     for m in &memberships {
         let e = crate::derived::membership_entry(db, project, *m);
-        let names: HashSet<String> = [e.name, e.short_name]
-            .into_iter()
-            .flatten()
-            .map(|n| n.to_string())
-            .collect();
-        for n in names {
-            by_name.entry(n).or_default().push(*m);
+        if let Some(n) = &e.name {
+            by_name.entry(n.clone()).or_default().push(*m);
+        }
+        if let Some(s) = e.short_name.filter(|s| Some(s) != e.name.as_ref()) {
+            by_name.entry(s).or_default().push(*m);
         }
     }
     // Two inherited memberships whose features redefine a common feature stand for one member,
-    // reached through two generals, so they are distinguishable (ADR 0023).
+    // reached through two generals, so they are distinguishable (ADR 0023). In a library, the
+    // standard libraries taken as conformant, any two inherited memberships are (ADR 0028).
     let owned: HashSet<Global> = set(d::owned_membership(db, project, x));
+    let library = d::is_library_element(db, project, x);
     let redefined = |m: Global| -> HashSet<Global> {
         crate::derived::membership_entry(db, project, m)
             .owned_element
@@ -779,7 +779,9 @@ pub fn indistinguishable(db: &dyn salsa::Database, project: Project, x: Global) 
             .unwrap_or_default()
     };
     let same_member = |a: Global, b: Global| {
-        !owned.contains(&a) && !owned.contains(&b) && !redefined(a).is_disjoint(&redefined(b))
+        !owned.contains(&a)
+            && !owned.contains(&b)
+            && (library || !redefined(a).is_disjoint(&redefined(b)))
     };
     let order: HashMap<Global, usize> = memberships
         .iter()

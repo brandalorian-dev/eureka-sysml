@@ -341,8 +341,9 @@ fn membership(n: &SyntaxNode, m: M, ctx: Context) -> (M, Option<&'static str>) {
         // RequirementConstraintMember with RequirementKind (SysML 8.2.2.21.1)
         Some(K::AssumeKw) => return (M::RequirementConstraintMembership, Some("assumption")),
         Some(K::RequireKw) => return (M::RequirementConstraintMembership, Some("requirement")),
-        // FramedConcernMember (SysML 8.2.2.21.1)
-        Some(K::FrameKw) => return (M::FramedConcernMembership, None),
+        // FramedConcernMember (SysML 8.2.2.21.1), whose `kind` (multiplicity 1) "must be
+        // requirement" (8.3.21.5), though the production does not write it
+        Some(K::FrameKw) => return (M::FramedConcernMembership, Some("requirement")),
         // RequirementVerificationMember: `'verify' { kind = 'requirement' }` (SysML 8.2.2.24)
         Some(K::VerifyKw) => return (M::RequirementVerificationMembership, Some("requirement")),
         // ObjectiveMember (SysML 8.2.2.22)

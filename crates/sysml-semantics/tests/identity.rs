@@ -107,9 +107,10 @@ fn implied_elements_of_the_libraries_have_distinct_uuids() {
         }
     }
     // every implied element of a library file is in its package, and so has an id; the count
-    // is that of the libraries' overlays since step 1a.10
+    // is that of the libraries' overlays: 52,327 since step 1a.10, two more since an invocation of
+    // a feature redefines the result it inherits (step 1b.3; ADR 0028)
     assert_eq!(implied_with_id, implied);
-    assert_eq!(implied, 52_327);
+    assert_eq!(implied, 52_329);
 }
 
 #[test]

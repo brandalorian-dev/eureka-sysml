@@ -407,6 +407,186 @@ pub const VALIDATIONS: &[(M, &str, &str, Validation)] = &[
         "SysML 8.3.18.9",
         validate_transition_usage_trigger_actions,
     ),
+    // ---- Constraints (SysML 8.3.20) ----
+    (
+        M::AssertConstraintUsage,
+        "validateAssertConstraintUsageReference",
+        "SysML 8.3.20.2",
+        validate_assert_constraint_usage_reference,
+    ),
+    // ---- Requirements (SysML 8.3.21) ----
+    (
+        M::ActorMembership,
+        "validateActorMembershipOwningType",
+        "SysML 8.3.21.2",
+        validate_actor_membership_owning_type,
+    ),
+    (
+        M::FramedConcernMembership,
+        "validateFramedConcernMembershipConstraintKind",
+        "SysML 8.3.21.5",
+        validate_framed_concern_membership_constraint_kind,
+    ),
+    (
+        M::RequirementConstraintMembership,
+        "validateRequirementConstraintMembershipIsComposite",
+        "SysML 8.3.21.7",
+        validate_requirement_constraint_membership_is_composite,
+    ),
+    (
+        M::RequirementConstraintMembership,
+        "validateRequirementConstraintMembershipOwningType",
+        "SysML 8.3.21.7",
+        validate_requirement_constraint_membership_owning_type,
+    ),
+    (
+        M::RequirementDefinition,
+        "validateRequirementDefinitionOnlyOneSubject",
+        "SysML 8.3.21.8",
+        validate_requirement_definition_only_one_subject,
+    ),
+    (
+        M::RequirementDefinition,
+        "validateRequirementDefinitionSubjectParameterPosition",
+        "SysML 8.3.21.8",
+        validate_requirement_definition_subject_parameter_position,
+    ),
+    (
+        M::RequirementUsage,
+        "validateRequirementUsageOnlyOneSubject",
+        "SysML 8.3.21.9",
+        validate_requirement_usage_only_one_subject,
+    ),
+    (
+        M::RequirementUsage,
+        "validateRequirementUsageSubjectParameterPosition",
+        "SysML 8.3.21.9",
+        validate_requirement_usage_subject_parameter_position,
+    ),
+    (
+        M::SatisfyRequirementUsage,
+        "validateSatisfyRequirementUsageReference",
+        "SysML 8.3.21.10",
+        validate_satisfy_requirement_usage_reference,
+    ),
+    (
+        M::SubjectMembership,
+        "validateSubjectMembershipOwningType",
+        "SysML 8.3.21.11",
+        validate_subject_membership_owning_type,
+    ),
+    (
+        M::StakeholderMembership,
+        "validateStakeholderMembershipOwningType",
+        "SysML 8.3.21.12",
+        validate_stakeholder_membership_owning_type,
+    ),
+    // ---- Cases (SysML 8.3.22) ----
+    (
+        M::CaseDefinition,
+        "validateCaseDefinitionOnlyOneObjective",
+        "SysML 8.3.22.2",
+        validate_case_definition_only_one_objective,
+    ),
+    (
+        M::CaseDefinition,
+        "validateCaseDefinitionOnlyOneSubject",
+        "SysML 8.3.22.2",
+        validate_case_definition_only_one_subject,
+    ),
+    (
+        M::CaseDefinition,
+        "validateCaseDefinitionSubjectParameterPosition",
+        "SysML 8.3.22.2",
+        validate_case_definition_subject_parameter_position,
+    ),
+    (
+        M::CaseUsage,
+        "validateCaseUsageOnlyOneObjective",
+        "SysML 8.3.22.3",
+        validate_case_usage_only_one_objective,
+    ),
+    (
+        M::CaseUsage,
+        "validateCaseUsageOnlyOneSubject",
+        "SysML 8.3.22.3",
+        validate_case_usage_only_one_subject,
+    ),
+    (
+        M::CaseUsage,
+        "validateCaseUsageSubjectParameterPosition",
+        "SysML 8.3.22.3",
+        validate_case_usage_subject_parameter_position,
+    ),
+    (
+        M::ObjectiveMembership,
+        "validateObjectiveMembershipIsComposite",
+        "SysML 8.3.22.4",
+        validate_objective_membership_is_composite,
+    ),
+    (
+        M::ObjectiveMembership,
+        "validateObjectiveMembershipOwningType",
+        "SysML 8.3.22.4",
+        validate_objective_membership_owning_type,
+    ),
+    // ---- Verification cases (SysML 8.3.24) ----
+    (
+        M::RequirementVerificationMembership,
+        "validateRequirementVerificationMembershipKind",
+        "SysML 8.3.24.2",
+        validate_requirement_verification_membership_kind,
+    ),
+    (
+        M::RequirementVerificationMembership,
+        "validateRequirementVerificationMembershipOwningType",
+        "SysML 8.3.24.2",
+        validate_requirement_verification_membership_owning_type,
+    ),
+    // ---- Use cases (SysML 8.3.25) ----
+    (
+        M::IncludeUseCaseUsage,
+        "validateIncludeUseCaseUsageReference",
+        "SysML 8.3.25.2",
+        validate_include_use_case_usage_reference,
+    ),
+    // ---- Views and viewpoints (SysML 8.3.26) ----
+    (
+        M::Expose,
+        "validateExposeIsImportAll",
+        "SysML 8.3.26.2",
+        validate_expose_is_import_all,
+    ),
+    (
+        M::Expose,
+        "validateExposeOwningNamespace",
+        "SysML 8.3.26.2",
+        validate_expose_owning_namespace,
+    ),
+    (
+        M::Expose,
+        "validateExposeVisibility",
+        "SysML 8.3.26.2",
+        validate_expose_visibility,
+    ),
+    (
+        M::ViewDefinition,
+        "validateViewDefinitionOnlyOneViewRendering",
+        "SysML 8.3.26.7",
+        validate_view_definition_only_one_view_rendering,
+    ),
+    (
+        M::ViewRenderingMembership,
+        "validateViewRenderingMembershipOwningType",
+        "SysML 8.3.26.10",
+        validate_view_rendering_membership_owning_type,
+    ),
+    (
+        M::ViewUsage,
+        "validateViewUsageOnlyOneViewRendering",
+        "SysML 8.3.26.11",
+        validate_view_usage_only_one_view_rendering,
+    ),
 ];
 
 // ---- helpers ----
@@ -1401,4 +1581,429 @@ pub fn validate_transition_usage_trigger_actions(
     !is(db, project, x, M::TransitionUsage)
         || !d::transition_source(db, project, x).is_some_and(|s| !is(db, project, s, M::StateUsage))
         || d::trigger_action(db, project, x).is_empty()
+}
+
+/// `owningType` of the membership `x`, of metaclass `m`, is of one of `kinds`; true for any
+/// other element.
+fn membership_owned_by(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+    m: M,
+    kinds: &[M],
+) -> bool {
+    !is(db, project, x, m)
+        || d::membership_owning_type(db, project, x)
+            .is_some_and(|t| kinds.iter().any(|k| is(db, project, t, *k)))
+}
+
+/// `ownedMemberElement.isComposite` of the membership `x`, of metaclass `m`.
+fn member_composite(db: &dyn salsa::Database, project: Project, x: Global, m: M) -> bool {
+    !is(db, project, x, m)
+        || d::membership_member_element(db, project, x)
+            .is_some_and(|e| flag(db, project, e, Attr::IsComposite))
+}
+
+/// `kind = RequirementConstraintKind::requirement` of the membership `x`, of metaclass `m`.
+fn requirement_kind(db: &dyn salsa::Database, project: Project, x: Global, m: M) -> bool {
+    !is(db, project, x, m) || d::kind(db, project, x) == Some("requirement")
+}
+
+/// `referencedFeatureTarget() <> null implies referencedFeatureTarget().oclIsKindOf(k)`, for
+/// an element of metaclass `m`.
+fn references_a(db: &dyn salsa::Database, project: Project, x: Global, m: M, k: M) -> bool {
+    !is(db, project, x, m)
+        || d::referenced_feature_target(db, project, x).is_none_or(|t| is(db, project, t, k))
+}
+
+/// `featureMembership->selectByKind(k)->size() <= 1`, for an element of metaclass `m`.
+fn at_most_one(db: &dyn salsa::Database, project: Project, x: Global, m: M, k: M) -> bool {
+    !is(db, project, x, m) || d::feature_memberships_of(db, project, x, k).len() <= 1
+}
+
+/// `input->notEmpty() and input->first() = subjectParameter`, for an element of metaclass `m`.
+fn subject_first(db: &dyn salsa::Database, project: Project, x: Global, m: M) -> bool {
+    !is(db, project, x, m)
+        || d::input(db, project, x)
+            .first()
+            .is_some_and(|i| Some(*i) == d::subject_parameter(db, project, x))
+}
+
+// ---- Constraints (SysML 8.3.20) ----
+
+/// SysML 8.3.20.2 validateAssertConstraintUsageReference: `referencedFeatureTarget() <> null
+/// implies referencedFeatureTarget().oclIsKindOf(ConstraintUsage)` (the OCL's
+/// `referencedFeaureTarget` read as `referencedFeatureTarget`).
+pub fn validate_assert_constraint_usage_reference(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    references_a(db, project, x, M::AssertConstraintUsage, M::ConstraintUsage)
+}
+
+// ---- Requirements (SysML 8.3.21) ----
+
+/// SysML 8.3.21.2 validateActorMembershipOwningType: the `owningType` is a RequirementUsage,
+/// RequirementDefinition, CaseDefinition or CaseUsage.
+pub fn validate_actor_membership_owning_type(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    membership_owned_by(
+        db,
+        project,
+        x,
+        M::ActorMembership,
+        &[
+            M::RequirementUsage,
+            M::RequirementDefinition,
+            M::CaseDefinition,
+            M::CaseUsage,
+        ],
+    )
+}
+
+/// SysML 8.3.21.5 validateFramedConcernMembershipConstraintKind: `kind =
+/// RequirementConstraintKind::requirement`.
+pub fn validate_framed_concern_membership_constraint_kind(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    requirement_kind(db, project, x, M::FramedConcernMembership)
+}
+
+/// SysML 8.3.21.7 validateRequirementConstraintMembershipIsComposite:
+/// `ownedConstraint.isComposite`.
+pub fn validate_requirement_constraint_membership_is_composite(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    member_composite(db, project, x, M::RequirementConstraintMembership)
+}
+
+/// SysML 8.3.21.7 validateRequirementConstraintMembershipOwningType: the `owningType` is a
+/// RequirementDefinition or RequirementUsage.
+pub fn validate_requirement_constraint_membership_owning_type(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    membership_owned_by(
+        db,
+        project,
+        x,
+        M::RequirementConstraintMembership,
+        &[M::RequirementDefinition, M::RequirementUsage],
+    )
+}
+
+/// SysML 8.3.21.8 validateRequirementDefinitionOnlyOneSubject:
+/// `featureMembership->selectByKind(SubjectMembership)->size() <= 1`.
+pub fn validate_requirement_definition_only_one_subject(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    at_most_one(
+        db,
+        project,
+        x,
+        M::RequirementDefinition,
+        M::SubjectMembership,
+    )
+}
+
+/// SysML 8.3.21.8 validateRequirementDefinitionSubjectParameterPosition: `input->notEmpty() and
+/// input->first() = subjectParameter`.
+pub fn validate_requirement_definition_subject_parameter_position(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    subject_first(db, project, x, M::RequirementDefinition)
+}
+
+/// SysML 8.3.21.9 validateRequirementUsageOnlyOneSubject:
+/// `featureMembership->selectByKind(SubjectMembership)->size() <= 1`.
+pub fn validate_requirement_usage_only_one_subject(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    at_most_one(db, project, x, M::RequirementUsage, M::SubjectMembership)
+}
+
+/// SysML 8.3.21.9 validateRequirementUsageSubjectParameterPosition: `input->notEmpty() and
+/// input->first() = subjectParameter`.
+pub fn validate_requirement_usage_subject_parameter_position(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    subject_first(db, project, x, M::RequirementUsage)
+}
+
+/// SysML 8.3.21.10 validateSatisfyRequirementUsageReference: `referencedFeatureTarget() <> null
+/// implies referencedFeatureTarget().oclIsKindOf(RequirementUsage)`.
+pub fn validate_satisfy_requirement_usage_reference(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    references_a(
+        db,
+        project,
+        x,
+        M::SatisfyRequirementUsage,
+        M::RequirementUsage,
+    )
+}
+
+/// SysML 8.3.21.11 validateSubjectMembershipOwningType: the `owningType` is a
+/// RequirementDefinition, RequirementUsage, CaseDefinition or CaseUsage. The OCL tests
+/// `oclIsType`, which no subtype satisfies, and names a `RequiremenCaseRequirementDefinition`; it
+/// is read with `oclIsKindOf` and RequirementUsage, as the ActorMembership constraint names them
+/// (ADR 0028).
+pub fn validate_subject_membership_owning_type(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    membership_owned_by(
+        db,
+        project,
+        x,
+        M::SubjectMembership,
+        &[
+            M::RequirementDefinition,
+            M::RequirementUsage,
+            M::CaseDefinition,
+            M::CaseUsage,
+        ],
+    )
+}
+
+/// SysML 8.3.21.12 validateStakeholderMembershipOwningType: the `owningType` is a
+/// RequirementUsage or RequirementDefinition.
+pub fn validate_stakeholder_membership_owning_type(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    membership_owned_by(
+        db,
+        project,
+        x,
+        M::StakeholderMembership,
+        &[M::RequirementUsage, M::RequirementDefinition],
+    )
+}
+
+// ---- Cases (SysML 8.3.22) ----
+
+/// SysML 8.3.22.2 validateCaseDefinitionOnlyOneObjective:
+/// `featureMembership->selectByKind(ObjectiveMembership)->size() <= 1`.
+pub fn validate_case_definition_only_one_objective(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    at_most_one(db, project, x, M::CaseDefinition, M::ObjectiveMembership)
+}
+
+/// SysML 8.3.22.2 validateCaseDefinitionOnlyOneSubject:
+/// `featureMembership->selectByKind(SubjectMembership)->size() <= 1`.
+pub fn validate_case_definition_only_one_subject(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    at_most_one(db, project, x, M::CaseDefinition, M::SubjectMembership)
+}
+
+/// SysML 8.3.22.2 validateCaseDefinitionSubjectParameterPosition: `input->notEmpty() and
+/// input->first() = subjectParameter`.
+pub fn validate_case_definition_subject_parameter_position(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    subject_first(db, project, x, M::CaseDefinition)
+}
+
+/// SysML 8.3.22.3 validateCaseUsageOnlyOneObjective:
+/// `featureMembership->selectByKind(ObjectiveMembership)->size() <= 1`.
+pub fn validate_case_usage_only_one_objective(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    at_most_one(db, project, x, M::CaseUsage, M::ObjectiveMembership)
+}
+
+/// SysML 8.3.22.3 validateCaseUsageOnlyOneSubject:
+/// `featureMembership->selectByKind(SubjectMembership)->size() <= 1`.
+pub fn validate_case_usage_only_one_subject(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    at_most_one(db, project, x, M::CaseUsage, M::SubjectMembership)
+}
+
+/// SysML 8.3.22.3 validateCaseUsageSubjectParameterPosition: `input->notEmpty() and
+/// input->first() = subjectParameter`.
+pub fn validate_case_usage_subject_parameter_position(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    subject_first(db, project, x, M::CaseUsage)
+}
+
+/// SysML 8.3.22.4 validateObjectiveMembershipIsComposite: `ownedObjectiveRequirement.isComposite`.
+pub fn validate_objective_membership_is_composite(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    member_composite(db, project, x, M::ObjectiveMembership)
+}
+
+/// SysML 8.3.22.4 validateObjectiveMembershipOwningType: the `owningType` is a CaseDefinition
+/// or CaseUsage. The OCL tests `oclIsType`, which would reject the objective of every analysis,
+/// verification or use case, `VerificationCases::VerificationCase::obj` among them; it is read
+/// with `oclIsKindOf` (ADR 0028).
+pub fn validate_objective_membership_owning_type(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    membership_owned_by(
+        db,
+        project,
+        x,
+        M::ObjectiveMembership,
+        &[M::CaseDefinition, M::CaseUsage],
+    )
+}
+
+// ---- Verification cases (SysML 8.3.24) ----
+
+/// SysML 8.3.24.2 validateRequirementVerificationMembershipKind: `kind =
+/// RequirementConstraintKind::requirement`.
+pub fn validate_requirement_verification_membership_kind(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    requirement_kind(db, project, x, M::RequirementVerificationMembership)
+}
+
+/// SysML 8.3.24.2 validateRequirementVerificationMembershipOwningType: the `owningType` is a
+/// RequirementUsage owned through an ObjectiveMembership.
+pub fn validate_requirement_verification_membership_owning_type(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    !is(db, project, x, M::RequirementVerificationMembership)
+        || d::membership_owning_type(db, project, x).is_some_and(|t| {
+            is(db, project, t, M::RequirementUsage)
+                && d::owning_membership(db, project, t)
+                    .is_some_and(|r| is(db, project, r, M::ObjectiveMembership))
+        })
+}
+
+// ---- Use cases (SysML 8.3.25) ----
+
+/// SysML 8.3.25.2 validateIncludeUseCaseUsageReference: `referencedFeatureTarget() <> null
+/// implies referencedFeatureTarget().oclIsKindOf(UseCaseUsage)`.
+pub fn validate_include_use_case_usage_reference(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    references_a(db, project, x, M::IncludeUseCaseUsage, M::UseCaseUsage)
+}
+
+// ---- Views and viewpoints (SysML 8.3.26) ----
+
+/// SysML 8.3.26.2 validateExposeIsImportAll: `isImportAll`.
+pub fn validate_expose_is_import_all(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    !is(db, project, x, M::Expose) || flag(db, project, x, Attr::IsImportAll)
+}
+
+/// SysML 8.3.26.2 validateExposeOwningNamespace: `importOwningNamespace.oclIsType(ViewUsage)`.
+pub fn validate_expose_owning_namespace(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    !is(db, project, x, M::Expose)
+        || crate::view(db, project, x.file)
+            .owning_related_element(x.ix())
+            .is_some_and(|ns| {
+                let ns = Global {
+                    file: x.file,
+                    index: ns.index() as u32,
+                };
+                metaclass(db, project, ns) == M::ViewUsage
+            })
+}
+
+/// SysML 8.3.26.2 validateExposeVisibility: `visibility = VisibilityKind::protected`.
+pub fn validate_expose_visibility(db: &dyn salsa::Database, project: Project, x: Global) -> bool {
+    !is(db, project, x, M::Expose)
+        || crate::view(db, project, x.file).visibility(x.ix()) == crate::Visibility::Protected
+}
+
+/// SysML 8.3.26.7 validateViewDefinitionOnlyOneViewRendering:
+/// `featureMembership->selectByKind(ViewRenderingMembership)->size() <= 1`.
+pub fn validate_view_definition_only_one_view_rendering(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    at_most_one(
+        db,
+        project,
+        x,
+        M::ViewDefinition,
+        M::ViewRenderingMembership,
+    )
+}
+
+/// SysML 8.3.26.10 validateViewRenderingMembershipOwningType: the `owningType` is a
+/// ViewDefinition or ViewUsage.
+pub fn validate_view_rendering_membership_owning_type(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    membership_owned_by(
+        db,
+        project,
+        x,
+        M::ViewRenderingMembership,
+        &[M::ViewDefinition, M::ViewUsage],
+    )
+}
+
+/// SysML 8.3.26.11 validateViewUsageOnlyOneViewRendering:
+/// `featureMembership->selectByKind(ViewRenderingMembership)->size() <= 1`.
+pub fn validate_view_usage_only_one_view_rendering(
+    db: &dyn salsa::Database,
+    project: Project,
+    x: Global,
+) -> bool {
+    at_most_one(db, project, x, M::ViewUsage, M::ViewRenderingMembership)
 }

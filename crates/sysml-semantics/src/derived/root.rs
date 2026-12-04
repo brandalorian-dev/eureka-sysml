@@ -605,8 +605,14 @@ pub fn is_distinguishable_from(
 }
 
 /// A membership as resolution sees it: its member names (an OwningMembership's are its owned
-/// element's, `ownedMemberName` and `ownedMemberShortName`).
+/// element's, `ownedMemberName` and `ownedMemberShortName`). Cached: the distinguishability of
+/// a namespace reads every membership it inherits (ADR 0023).
 pub(crate) fn membership_entry(db: &dyn salsa::Database, project: Project, m: Global) -> Entry {
+    membership_entry_query(db, project, m).clone()
+}
+
+#[salsa::tracked(returns(ref))]
+fn membership_entry_query(db: &dyn salsa::Database, project: Project, m: Global) -> Entry {
     let g = view(db, project, m.file);
     let owned = g
         .owned_related_elements(m.ix())
