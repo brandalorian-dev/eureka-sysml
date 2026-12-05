@@ -128,6 +128,17 @@ fn feature_reference_expression_model_level_evaluable() {
     assert!(!d::model_level_evaluable(db, p, value(&m, "r"), &[]));
 }
 
+#[test]
+fn a_reference_to_an_expression_without_featuring_types_is_evaluable() {
+    // KerML 8.3.4.8.5: the clauses are alternatives, so a referent that is an Expression but not
+    // model-level evaluable, as `e` with a feature of its own, still qualifies by having no
+    // featuring types, as an analysis named in SimpleVehicleModel's metadata does (ADR 0029)
+    let m = model("expr e { feature z; } feature w = e;");
+    let (db, p) = (&m.db, m.project);
+    assert!(!d::model_level_evaluable(db, p, m.get("e"), &[]));
+    assert!(d::model_level_evaluable(db, p, value(&m, "w"), &[]));
+}
+
 // ---- invocations (Tables 5 and 7) ----
 
 const ARITHMETIC: &str = r#"
@@ -540,10 +551,11 @@ fn a_package_filter_filters_the_names_its_conditions_use() {
 #[test]
 fn a_package_filter_selects_after_the_exclusion_of_collisions() {
     // KerML 8.3.4.13.4: the filter selects from Namespace::importedMemberships, which has already
-    // excluded the two colliding X, the one with the metadata too.
+    // excluded the later of the two colliding X (ADR 0029): the earlier one, without the
+    // metadata, is not selected, and the later, with it, is not there to be.
     let m = model_with_library(
         "package Lib { metaclass Approved; }
-        package A1 { class X { @Lib::Approved; } } package B1 { class X; }
+        package A1 { class X; } package B1 { class X { @Lib::Approved; } }
         package P { private import A1::*; private import B1::*; filter @Lib::Approved; feature x : X; }",
     );
     let (db, p) = (&m.db, m.project);

@@ -625,9 +625,10 @@ fn a_chained_name_resolves_only_among_the_features_of_the_argument() {
 }
 
 #[test]
-fn imported_memberships_that_collide_are_excluded() {
+fn of_imported_memberships_that_collide_the_first_is_kept() {
     // KerML 8.3.2.4.5 importedMemberships, 8.3.2.4.3 isDistinguishableFrom: two classes named X
-    // collide; a class and a feature named Y do not, so the first import's is found.
+    // collide, and the later is excluded, so the first import's is found (ADR 0029); a class and a
+    // feature named Y do not collide, and the first import's is found too.
     let db = Database::default();
     let user = "package A { public class X; public class Y; }
         package B { public class X; public feature Y; }
@@ -636,8 +637,23 @@ fn imported_memberships_that_collide_are_excluded() {
     expect![[r#"
         NamespaceImport A -> A
         NamespaceImport B -> B
-        FeatureTyping X -> unresolved
+        FeatureTyping X -> A::X
         FeatureTyping Y -> A::Y
+    "#]]
+    .assert_eq(&resolutions(&db, project, files[0]));
+}
+
+#[test]
+fn a_recursive_import_keeps_the_first_of_two_members_of_one_name() {
+    // `Cb::**` brings `PT::vb` and `D::vb`, which collide: the first is kept, as SysML's
+    // SimpleVehicleModel needs of `VehicleConfiguration_b::**` (KerML 8.3.2.4.5; ADR 0029)
+    let db = Database::default();
+    let user = "package Cb { package PT { class vb; } package D { class vb; } }
+        package A { public import Cb::**; feature x : vb; }";
+    let (project, files) = project(&db, &[user], false);
+    expect![[r#"
+        MembershipImport Cb -> membership Cb
+        FeatureTyping vb -> Cb::PT::vb
     "#]]
     .assert_eq(&resolutions(&db, project, files[0]));
 }

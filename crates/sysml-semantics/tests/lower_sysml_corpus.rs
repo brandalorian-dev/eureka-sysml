@@ -48,5 +48,6 @@ fn the_valid_sysml_snippets_lower() {
             valid += 1;
         }
     }
-    assert_eq!(valid, 323);
+    // 319 since step 1b.4, which marks four fragments
+    assert_eq!(valid, 319);
 }
