@@ -257,7 +257,15 @@ pub fn effective_names(
     {
         referenced().map(|r| crate::implied::chain_target(db, project, r))
     } else if m.specializes(M::Usage) && is_in(M::VariantMembership) {
+        // `if ownedReferenceSubsetting = null then null`: a variant that references nothing has
+        // no naming feature, even one that redefines (8.3.6.4).
         return referenced()
+            .filter(|r| {
+                *r != (Global {
+                    file,
+                    index: element,
+                })
+            })
             .map(|r| effective_names(db, project, r.file, r.index).clone())
             .unwrap_or_default();
     } else {

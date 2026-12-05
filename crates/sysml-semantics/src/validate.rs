@@ -1259,7 +1259,10 @@ pub fn validate_redefinition_direction_conformance(
     let (Some(s), Some(t)) = ends(db, project, x) else {
         return true;
     };
-    if crate::view(db, project, x.file).is_implied(x.ix()) && is_transition_payload(db, s) {
+    if crate::view(db, project, x.file).is_implied(x.ix())
+        && is_transition_payload(db, s)
+        && d::library(db, project, "States::StateTransitionAction::payload") == Some(t)
+    {
         return true;
     }
     let featuring: Vec<Global> = if d::is_variable(db, project, s) {

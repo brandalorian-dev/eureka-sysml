@@ -844,7 +844,11 @@ pub(crate) fn parameter_general(
 /// `replacementValues`, as SysML 8.4.13 parses an assignment, and the trigger of a transition, which
 /// redefines `TransitionAction::accepter : AcceptMessageAction`, redefines `payload` and the
 /// `receiver` AcceptMessageAction inherits (8.4.14; ADR 0029).
-fn positional_parameters(db: &dyn salsa::Database, project: Project, s: Global) -> Vec<Global> {
+pub(crate) fn positional_parameters(
+    db: &dyn salsa::Database,
+    project: Project,
+    s: Global,
+) -> Vec<Global> {
     fn walk(
         db: &dyn salsa::Database,
         project: Project,
