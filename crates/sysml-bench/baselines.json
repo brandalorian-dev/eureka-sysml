@@ -3,7 +3,7 @@
   "rustc": "1.100.1",
   "library-load": {
     "probe": "examples/library_load_probe.rs",
-    "instructions": null,
+    "instructions": 1533838729,
     "threshold": 0.02
   }
 }

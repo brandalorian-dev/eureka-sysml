@@ -34,7 +34,7 @@ fn the_valid_kerml_snippets_resolve_or_leave_their_recorded_names_open() {
             sysml_syntax::Language::KerML,
             s.source.text.clone(),
         );
-        let mut files = libraries.files.clone();
+        let mut files = libraries.kerml.clone();
         files.push(file);
         let project = Project::new(&db, files);
         let g = &lowered(&db, file).graph;
