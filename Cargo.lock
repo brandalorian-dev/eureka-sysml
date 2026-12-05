@@ -863,6 +863,7 @@ dependencies = [
  "sysml-model",
  "sysml-semantics",
  "sysml-syntax",
+ "sysml-synth",
  "wasm-bindgen-test",
 ]
 

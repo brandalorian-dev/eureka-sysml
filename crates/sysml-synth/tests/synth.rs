@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The generator is deterministic, hits its size targets, and produces models whose every
-//! reference resolves to an earlier declaration (checked textually here; by the parser from
-//! Phase 1b).
+//! reference resolves to an earlier declaration (checked textually here; resolved by the engine
+//! in `sysml-libraries`' `tests/synthetic.rs`, step 1b.4).
 
 use std::collections::{BTreeMap, BTreeSet};
 use sysml_synth::{generate, Config, Stats};
@@ -67,7 +67,7 @@ fn tiny_model_counts() {
 
 #[test]
 fn element_estimate_follows_the_counting_rules() {
-    // Documented in Stats::elements; checked against the parser in Phase 1b.
+    // Documented in Stats::elements; the lowered models have these counts (step 1b.4).
     let s = Stats {
         files: 1,
         packages: 1,
@@ -82,7 +82,7 @@ fn element_estimate_follows_the_counting_rules() {
         multiplicities: 1,
         connections: 1,
     };
-    assert_eq!(s.elements(), 1 + 2 + 1 + 2 + 2 + 2 + 1 + 3 + 3 + 3 + 4 + 14);
+    assert_eq!(s.elements(), 1 + 2 + 1 + 2 + 2 + 5 + 1 + 3 + 3 + 3 + 4 + 14);
 }
 
 #[test]
