@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-12-04
-- Context: step 1b.4, the SysML libraries in the snapshot, their element ids, SimpleVehicleModel and the snippets (SysML 9.1, 9.2–9.8)
+- Context: step 1b.4, the SysML libraries in the snapshot, their element ids, SimpleVehicleModel and the snippets (SysML 9.1, 9.2–9.8). Decisions 1–5 came with the first PR, decision 6 with the second
 
 ## Context
 
@@ -23,8 +23,12 @@ Loaded from the snapshot, the SysML libraries first had 83,419 of their 83,548 i
    A ReferenceUsage that is the payload parameter of a transition keeps the reading of ADR 0028.
 5. **A feature does not reference itself.** A feature named by its referenced feature is then a member of the namespace its reference is resolved in, under the very name being resolved: `require viewpointSatisfactions` would resolve to itself, which then names nothing. KerML resolves a redefined feature from the generals of the owning type (8.2.3.5.1), which skips the redefining feature; nothing says the same for a reference subsetting. The reading: the reference subsetting of a feature that declares no name is resolved as from its namespace, without the feature's own membership. A feature with a declared name keeps full resolution, since its name does not depend on the reference.
 
+6. **Of imported memberships that collide, the first is kept.** The description of `Namespace::importedMemberships` excludes "Memberships that have distinguishability collisions with each other or with any ownedMembership" (KerML 8.3.2.4.5); its OCL body excludes none. ADR 0020, decision 5, excluded both of two colliding imported memberships. SimpleVehicleModel's `VehicleAnalysis` imports `VehicleConfigurations::VehicleConfiguration_b::**`, which brings `PartsTree::vehicle_b` and the `vehicle_b` parts nested in `DiscreteInteractions`, and then names `vehicle_b`, its `engine` and its `mass`; with both excluded, 15 diagnostics follow, in the analysis and in the trade-off study that redefines the vehicle's engine. Excluding none leaves the namespace with two members of one name, which `validateNamespaceDistinguishibility` rejects, and KerML 8.2.3.5.3 assumes a well-formed namespace has at most one. The reading: of imported memberships that collide with each other, the first in the order of the imports (and, within a recursive import, of `visibleMemberships`) is kept and the later ones excluded; an imported membership that collides with an owned one is excluded, as before. The spec's own example then resolves as the pilot resolves it.
+
 ## Consequences
 
 - The SysML libraries, loaded from the snapshot, have the pilot's ids for all 83,548 of their lowered elements other than the root namespaces and their memberships of the packages (`sysml-libraries`' `tests/sysml_identity.rs`). The walk of the pilot's XMI leaves out the implied elements the pilot builds in the tree, as `tests/oracle.rs` does; the two share `tests/common/pilot.rs`.
 - The KerML libraries keep their ids and their implied elements (52,329). The SysML libraries have 237,577 implied elements, 10 more than with the readings of ADR 0028, from decisions 1 and 2, and still produce zero diagnostics.
 - Decision 1 changes what a user model's action, transition and accept parameters redefine, and so their names: `t::transitionLinkSource`, `a::target` and `accepter::receiver` can be named in a model, as the pilot allows.
+- SimpleVehicleModel resolves against the libraries with zero diagnostics and zero check violations (`sysml-libraries`' `tests/sysml_libraries.rs`), with decision 6 and a correction of `FeatureReferenceExpression::modelLevelEvaluable`, whose clauses are alternatives: a referent that is an Expression, but not a model-level evaluable one, can still have no featuring types (KerML 8.3.4.8.5), as the analysis `@Rationale` names does.
+- The 319 valid SysML snippets resolve against all the libraries: 141 with zero diagnostics, 178 leaving names open that the specification declares elsewhere, recorded with their diagnostics in `snippet_open_names.json` (ADR 0016). Four snippets that resolve but are no valid model, a portion shown without its occurrence and two alternative declarations of `Flight`, are recorded as fragments in `snippets.json`.

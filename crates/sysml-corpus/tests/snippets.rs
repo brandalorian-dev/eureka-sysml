@@ -111,25 +111,21 @@ fn every_expectation_names_a_snippet_and_gives_a_reason() {
         .iter()
         .filter(|s| s.expect == Expectation::Invalid)
         .count();
-    // KerML 20 and 10 (step 1a.5), SysML 367 and 12 (step 1b.1)
-    assert_eq!((fragments, invalid), (20 + 367, 10 + 12));
+    // KerML 20 and 10 (step 1a.5), SysML 371 and 12 (step 1b.1; four fragments more since step
+    // 1b.4, members or alternatives shown alone that resolve but are not valid models)
+    assert_eq!((fragments, invalid), (20 + 371, 10 + 12));
 }
 
 #[test]
-fn every_snippet_with_open_names_is_a_valid_kerml_snippet() {
-    // snippet_open_names.json (ADR 0016) records only valid KerML snippets, each with a name it
-    // leaves open, in order
+fn every_snippet_with_open_names_is_a_valid_snippet() {
+    // snippet_open_names.json (ADR 0016) records only valid snippets, KerML and SysML, each with
+    // a name it leaves open, in order
     let all = snippets().unwrap();
     for (id, entry) in sysml_corpus::snippet_open_names().unwrap() {
         let s = all
             .iter()
             .find(|s| s.source.id == id)
             .unwrap_or_else(|| panic!("{id} is not a snippet"));
-        assert_eq!(
-            s.source.language,
-            Language::KerML,
-            "{id} is not a KerML snippet"
-        );
         assert_eq!(s.expect, Expectation::Valid, "{id} is not marked valid");
         assert!(!entry.open.is_empty(), "{id} records no open name");
         assert!(

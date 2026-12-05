@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The SysML libraries of the snapshot (step 1b.3's criterion, step 1b.4): the Systems Library
-//! and the six domain libraries are those of the corpus, and resolve with zero diagnostics, and
-//! every element of them, implied ones included, satisfies every check (SysML 8.4; ADR 0028).
+//! The SysML corpus against the snapshot (step 1b.3's criterion, and step 1b.4's): the Systems
+//! Library and the six domain libraries are those of the corpus, and they and the example models
+//! resolve with zero diagnostics, and every element of them, implied ones included, satisfies
+//! every check (SysML 8.4; ADRs 0028, 0029).
 
 use sysml_model::FileId;
 use sysml_semantics::{checks, validate};
@@ -41,6 +42,44 @@ fn the_sysml_libraries_produce_zero_diagnostics() {
         }
         for c in checks::violations(&db, project, *f) {
             found.push(format!("{path} {}", c.constraint));
+        }
+    }
+    assert!(found.is_empty(), "{}", found.join("\n"));
+}
+
+#[test]
+fn the_example_models_produce_zero_diagnostics() {
+    // step 1b.4's criterion with the libraries: the example models of the corpus, SimpleVehicleModel
+    // (SysML Annex A), resolve against the libraries with zero diagnostics, and every element,
+    // implied ones included, satisfies every check (ADR 0029)
+    let corpus = sysml_corpus::Corpus::load().unwrap();
+    let mut db = sysml_semantics::Database::default();
+    let libraries = sysml_libraries::load_builtin(&mut db, FileId(0));
+    let models: Vec<_> = corpus
+        .sources()
+        .filter(|s| s.language == sysml_corpus::Language::SysML && !s.id.starts_with("SysML "))
+        .collect();
+    assert_eq!(
+        models.iter().map(|s| s.id.as_str()).collect::<Vec<_>>(),
+        ["informative/ptc-25-04-31.sysml"]
+    );
+    let mut found = Vec::new();
+    for (i, s) in models.iter().enumerate() {
+        let f = sysml_semantics::SourceFile::new(
+            &db,
+            FileId(1000 + i as u32),
+            s.id.clone(),
+            Language::SysML,
+            s.text.clone(),
+        );
+        let mut files = libraries.files.clone();
+        files.push(f);
+        let project = sysml_semantics::Project::new(&db, files);
+        for d in validate::diagnostics(&db, project, f) {
+            found.push(format!("{} {}: {}", s.id, d.code, d.message));
+        }
+        for c in checks::violations(&db, project, f) {
+            found.push(format!("{} {}", s.id, c.constraint));
         }
     }
     assert!(found.is_empty(), "{}", found.join("\n"));
