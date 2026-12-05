@@ -115,8 +115,9 @@ pub enum Expectation {
     Invalid,
 }
 
-/// What a valid KerML spec snippet that names what it does not declare gives when resolved
-/// against the KerML libraries (`snippet_open_names.json`, ADR 0016). A spec example is often
+/// What a valid spec snippet that names what it does not declare gives when resolved against the
+/// libraries of its language, the KerML ones for a KerML snippet and all for a SysML one
+/// (`snippet_open_names.json`, ADR 0016). A spec example is often
 /// complete syntax but part of a larger model, which the specification leaves unwritten.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct OpenSnippet {

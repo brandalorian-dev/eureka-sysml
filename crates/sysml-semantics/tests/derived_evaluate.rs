@@ -561,6 +561,15 @@ fn a_package_filter_selects_after_the_exclusion_of_collisions() {
     let (db, p) = (&m.db, m.project);
     let t = m.relationship("P::x", sysml_model::Metaclass::FeatureTyping, 1);
     assert!(d::target(db, p, t).is_empty());
+    // with the metadata on the earlier X, that one is kept and selected
+    let m = model_with_library(
+        "package Lib { metaclass Approved; }
+        package A1 { class X { @Lib::Approved; } } package B1 { class X; }
+        package P { private import A1::*; private import B1::*; filter @Lib::Approved; feature x : X; }",
+    );
+    let (db, p) = (&m.db, m.project);
+    let t = m.relationship("P::x", sysml_model::Metaclass::FeatureTyping, 1);
+    assert_eq!(m.labels(d::target(db, p, t)), ["A1::X"]);
 }
 
 #[test]

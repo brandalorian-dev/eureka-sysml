@@ -530,21 +530,22 @@ pub fn imported_memberships(
     // Of imported memberships that collide with each other, the first is kept, as SysML's
     // SimpleVehicleModel needs (`VehicleConfiguration_b::**` brings two `vehicle_b`); the later ones
     // are excluded (ADR 0029, amending ADR 0020).
-    let keep: Vec<bool> = (0..out.len())
-        .map(|i| {
-            let collides_earlier = [&out[i].name, &out[i].short_name]
-                .into_iter()
-                .flatten()
-                .flat_map(|n| by_name.get(&**n).into_iter().flatten())
-                .any(|&j| {
-                    j < i
-                        && !collides_owned[j]
-                        && out[j].membership != out[i].membership
-                        && collide(&out[i], kinds[i], &out[j], kinds[j])
-                });
-            !collides_owned[i] && !collides_earlier
-        })
-        .collect();
+    // In order, so that a membership excluded itself excludes no later one: collision is not
+    // transitive.
+    let mut keep: Vec<bool> = Vec::with_capacity(out.len());
+    for i in 0..out.len() {
+        let collides_earlier = [&out[i].name, &out[i].short_name]
+            .into_iter()
+            .flatten()
+            .flat_map(|n| by_name.get(&**n).into_iter().flatten())
+            .any(|&j| {
+                j < i
+                    && keep[j]
+                    && out[j].membership != out[i].membership
+                    && collide(&out[i], kinds[i], &out[j], kinds[j])
+            });
+        keep.push(!collides_owned[i] && !collides_earlier);
+    }
     // KerML 8.3.4.13.4: a package's filter conditions select from `Namespace::importedMemberships`,
     // after the exclusion of collisions.
     out.into_iter()

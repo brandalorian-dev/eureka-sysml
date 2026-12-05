@@ -659,6 +659,45 @@ fn a_recursive_import_keeps_the_first_of_two_members_of_one_name() {
 }
 
 #[test]
+fn a_membership_excluded_by_a_collision_excludes_no_later_one() {
+    // `b` collides with `a` on X (its short name) and is excluded; `c` collides with `b` on Y,
+    // not with `a`, so it is kept: collision is not transitive (ADR 0029)
+    let db = Database::default();
+    let user = "package A { public class X; } package B { public class <X> Y; }
+        package C { public class Y; }
+        package U { public import A::*; public import B::*; public import C::*;
+            feature f : Y; feature g : X; }";
+    let (project, files) = project(&db, &[user], false);
+    expect![[r#"
+        NamespaceImport A -> A
+        NamespaceImport B -> B
+        NamespaceImport C -> C
+        FeatureTyping Y -> C::Y
+        FeatureTyping X -> A::X
+    "#]]
+    .assert_eq(&resolutions(&db, project, files[0]));
+}
+
+#[test]
+fn colliding_imports_through_an_import_cycle_settle_on_the_first() {
+    // A and B import each other, and each owns an X; U imports both: the first X is kept, the
+    // same in every evaluation (ADR 0029)
+    let db = Database::default();
+    let user = "package A { public import B::**; public class X; }
+        package B { public import A::**; public class X; }
+        package U { public import A::*; public import B::*; feature f : X; }";
+    let (project, files) = project(&db, &[user], false);
+    expect![[r#"
+        MembershipImport B -> membership B
+        MembershipImport A -> membership A
+        NamespaceImport A -> A
+        NamespaceImport B -> B
+        FeatureTyping X -> A::X
+    "#]]
+    .assert_eq(&resolutions(&db, project, files[0]));
+}
+
+#[test]
 fn circular_aliases_and_imports_settle_without_a_panic() {
     // KerML 8.2.3.5.1 allows circular imports; aliases of each other resolve to nothing, and
     // every fixpoint query settles (ADR 0020).
