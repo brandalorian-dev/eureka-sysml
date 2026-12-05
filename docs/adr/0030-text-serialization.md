@@ -1,0 +1,41 @@
+# ADR 0030: Text serialization and formatting
+
+- Status: Accepted
+- Date: 2026-12-05
+- Context: step 1b.5, the serializer and formatter (KerML 8.2, SysML 8.2.2, KerML 10.2)
+
+## Context
+
+The model is the source of truth, and text is a view of it (PROJECT_PLAN §4.3): a user opens a package as SysML text, which the serializer produces "with formatting and comments preserved as stored trivia", edits it, and the edit is re-parsed and diffed into element deltas. Diagrams and forms change the model without any text. So the model must be writable as text with no source at all, and with the source where there is one, without losing what the source had. Step 1b.5 asks for model → text serialization that reuses stored trivia where the model is unchanged, a deterministic formatter with an idempotent output, and tests that text → model → text is stable for the whole corpus, that formatting is idempotent, and that comments and documentation are never lost.
+
+KerML 10.2 makes the textual notation an interchange format: a model interchanged as text is the text of its root namespaces. It does not say which of the equivalent notations a tool writes (`:>` or `subsets`, `(a)` or `a`).
+
+The lowering (ADR 0018) walks a syntax tree in source order, and makes each element's owned relationships in the order they are written. Comments, documentation and textual representations are elements; the white space and the `//` notes of a source are trivia, kept in the lossless syntax tree (ADR 0011) and nowhere in the model.
+
+## Decision
+
+Three parts, in `sysml-interchange`, delivered in four PRs (the owner's choice, 2026-12-05): the printer for KerML, then for SysML, then the formatter, then trivia reuse.
+
+1. **The printer** (`text::print`) writes a model as text, without a source. It writes each element's owned relationships in their order, so that the text lowers to the same elements in the same order, and it has one canonical form for each construct:
+   - the symbolic keywords (`:>`, `:`, `::>`, `=>`, `:>>`, `~`), and `specializes` only where KerML has no symbol;
+   - one member per line, four spaces per level of nesting, `;` after a member without a body and `{ … }` around a body; an empty package body is `{}`;
+   - a name quoted (`'…'`, with the escapes of KerML Table 4) only when it is not a basic name or is a keyword of the language;
+   - every operator expression in parentheses, except a literal or a name: a parenthesized expression lowers to the expression itself (KerML 8.2.5.8.2), so the parentheses cost nothing and no precedence can go wrong;
+   - a comment as `/*`, a line break, and each line of its body after ` * `, which the body rules of KerML 8.2.3.3.2 (Note 1) read back as the same body; `*/` follows the last line, or a line of its own after a body that ends with a line break.
+2. **The formatter** (third PR) lays out a source on its lossless syntax tree: it changes white space only, keeps every comment and note, and its output is a fixpoint.
+3. **Trivia reuse** (fourth PR): printing a model with its source copies the source text of every element the model has not changed, with its layout and notes, and prints only what changed.
+
+**What stable means.** Text → model → text is stable when the printed text parses without diagnostics, lowers to a model equivalent to the original, and prints to the same text again. Two models are equivalent when they have the same elements in the same order, each with the same metaclass and the same value for every stored attribute: values with their metamodel defaults, names by their segments, elements by position. Spans and ids are not compared. The values are compared by attribute, not in the order they were set, since the order of the keywords that set them is not part of the model.
+
+**Readings.** Where two texts lower to the same model, the printer writes one of them; where the model holds less than the text, it writes what the model holds:
+- Defaults are not written: a membership's `public`, a parameter's `in` where its membership implies it, the `out` of a ReturnParameterMembership's parameter (KerML 8.3.4.7.8), which the lowering sets. An Import always has its visibility, which the grammar requires (KerML 8.2.3.4.2; ADR 0014): `public` where none is stored.
+- Leading metadata that is only a typing is written as prefix metadata, `#T`, before the element's keyword; `#T` and a body member `@T;` lower to the same elements.
+- A sequence is written flat, `(a, b, c)`: `(a, (b, c))` lowers to the same model (KerML 8.2.5.8.2).
+- The body of a relationship holds two lists, its owned related elements and its Annotations of annotating elements (KerML 8.2.3.1), whose interleaving the model does not record; they are written in the order the elements were made, which for a lowered model is the source order.
+- An owned multiplicity is written in the declaration (`[1..*]`); a body member `multiplicity [1..*];` with no name lowers the same.
+
+## Consequences
+
+- `sysml-interchange` depends on `sysml-model` and `sysml-syntax`; its tests lower text through `sysml-semantics` and read the corpus through `sysml-corpus`.
+- `tests/text.rs` checks the round trip for the 36 KerML library files and the 191 valid KerML snippets (first PR); the SysML libraries, SimpleVehicleModel, the SysML snippets and the synthetic models join it with the SysML productions.
+- The printer writes what the model holds, so a model with an element the textual notation cannot express (an element made by the API in a shape no production gives, or an implied one) has no text that lowers back to it: such an element is written in the form of the nearest construct, and the round trip does not hold for it. The printer is for the fragments the lowering makes, and for edits of them.
