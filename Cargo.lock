@@ -846,6 +846,11 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
+ "sysml-corpus",
+ "sysml-model",
+ "sysml-semantics",
+ "sysml-syntax",
+ "uuid",
  "wasm-bindgen-test",
  "zip",
 ]
