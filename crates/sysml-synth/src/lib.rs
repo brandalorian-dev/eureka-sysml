@@ -71,7 +71,7 @@ pub struct Config {
 }
 
 impl Default for Config {
-    /// One package of the default shape: 1,072 elements.
+    /// One package of the default shape: 1,075 elements.
     fn default() -> Self {
         Config {
             seed: 1,
@@ -193,23 +193,26 @@ pub struct Stats {
 }
 
 impl Stats {
-    /// An estimate of the number of model elements, counting the explicit abstract syntax
-    /// (relationships included, implied relationships excluded):
+    /// The number of model elements, counting the explicit abstract syntax (relationships
+    /// included, implied relationships excluded), as the lowering builds them:
     ///
     /// | Construct | Elements |
     /// |---|---|
     /// | file | 1: its root namespace (KerML 10.2) |
-    /// | package, definition, `doc` | 2: the element and its owning membership |
+    /// | package, part definition, `doc` | 2: the element and its owning membership |
+    /// | port definition | 5: the element and its owning membership, and the conjugated port definition it owns (SysML 8.2.2.12), its owning membership and its port conjugation |
     /// | import | 1: the namespace import |
     /// | specialization | 1: the subclassification |
     /// | typed usage | 3: the usage, its feature membership and its feature typing |
     /// | multiplicity `[n]` | 4: the multiplicity range and the literal, each with an owning membership |
     /// | connection | 14: the connection usage and its membership, and per end: the end feature membership, the end feature, its reference subsetting, the chained feature and its two feature chainings |
     ///
-    /// The rules are checked against the parser's element counts in Phase 1b.
+    /// The lowered models have exactly these counts, at 1k, 50k and 1M elements (step 1b.4;
+    /// `sysml-libraries`' `tests/synthetic.rs`, ADR 0007).
     pub fn elements(&self) -> usize {
         self.files
-            + 2 * (self.packages + self.part_defs + self.port_defs + self.docs)
+            + 2 * (self.packages + self.part_defs + self.docs)
+            + 5 * self.port_defs
             + self.imports
             + self.specializations
             + 3 * (self.attributes + self.ports + self.parts)
