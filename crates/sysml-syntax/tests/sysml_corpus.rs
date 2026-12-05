@@ -89,6 +89,8 @@ fn the_synthetic_models_parse() {
         for f in &model.files {
             parses(&format!("synthetic {target}: {}", f.name), &f.text);
         }
-        assert!(model.stats.elements() >= target, "{target}");
+        // within half a definition of the target (ADR 0007), as `sysml-synth`'s size test checks
+        let elements = model.stats.elements();
+        assert!(elements.abs_diff(target) <= 28, "{target}: {elements}");
     }
 }
