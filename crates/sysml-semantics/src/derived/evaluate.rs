@@ -970,8 +970,10 @@ fn feature_reference_evaluable(
     }
     let mut visited = visited.to_vec();
     visited.push(r);
-    if kind_of(db, project, r, M::Expression) {
-        return model_level_evaluable(db, project, r, &visited);
+    // The OCL's clauses are alternatives: an Expression that is not model-level evaluable, such
+    // as an analysis usage, may still be a referent without featuring types (KerML 8.3.4.8.5).
+    if kind_of(db, project, r, M::Expression) && model_level_evaluable(db, project, r, &visited) {
+        return true;
     }
     if let Some(t) = owning_type(db, project, r) {
         if kind_of(db, project, t, M::Metaclass) || kind_of(db, project, t, M::MetadataFeature) {

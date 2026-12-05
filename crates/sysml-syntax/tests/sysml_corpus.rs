@@ -76,9 +76,10 @@ fn the_sysml_spec_snippets_parse_as_expected() {
             }
         }
     }
-    // the 702 SysML snippets: 323 valid, 367 fragments (most of them cells of the textual
-    // notation tables of the overview clauses), 12 invalid
-    assert_eq!(counts, (323, 367, 12));
+    // the 702 SysML snippets: 319 valid, 371 fragments (most of them cells of the textual
+    // notation tables of the overview clauses; four more since step 1b.4, which valid models
+    // they are not), 12 invalid
+    assert_eq!(counts, (319, 371, 12));
 }
 
 #[test]

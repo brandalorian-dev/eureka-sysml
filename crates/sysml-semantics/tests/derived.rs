@@ -807,7 +807,7 @@ fn visibility_of_an_import_excluded_by_a_collision_is_private() {
 #[test]
 fn memberships_of_visibility_take_each_imports_own_memberships() {
     // membershipsOfVisibility: `ownedImport->select(…).importedMemberships(…)`, which excludes no
-    // collisions; the namespace's importedMembership excludes both X
+    // collisions; the namespace's importedMembership keeps the first X (ADR 0029)
     let m = model("package A { class X; } package B { class X; } package P { public import A::*; public import B::*; }");
     let (db, p) = (&m.db, m.project);
     assert_eq!(
@@ -819,7 +819,10 @@ fn memberships_of_visibility_take_each_imports_own_memberships() {
         )),
         ["OwningMembership(A::X)", "OwningMembership(B::X)"]
     );
-    assert!(d::imported_membership(db, p, m.get("P")).is_empty());
+    assert_eq!(
+        m.labels(d::imported_membership(db, p, m.get("P"))),
+        ["OwningMembership(A::X)"]
+    );
 }
 
 #[test]

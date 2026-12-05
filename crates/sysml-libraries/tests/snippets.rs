@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The valid KerML spec snippets against the KerML libraries (Phase 1a exit criterion X1.2;
-//! step 1a.12, ADR 0016). Each snippet is one file in a project with the libraries, loaded from
-//! the snapshot. A snippet that declares everything it names resolves with zero diagnostics.
-//! One that names what the specification declares elsewhere, or nowhere, gives exactly what
-//! `snippet_open_names.json` records: every occurrence of a name left open, and the code of every
-//! diagnostic. Any change, a name the engine stops or starts resolving or a diagnostic it gains or
-//! loses, fails the test.
+//! The valid spec snippets against the standard libraries (Phase 1a exit criterion X1.2, step
+//! 1a.12, for KerML; step 1b.4 for SysML; ADR 0016). Each snippet is one file in a project with
+//! the libraries of its language, loaded from the snapshot: the KerML ones for a KerML snippet,
+//! all for a SysML one. A snippet that declares everything it names resolves with zero
+//! diagnostics. One that names what the specification declares elsewhere, or nowhere, gives
+//! exactly what `snippet_open_names.json` records: every occurrence of a name left open, and the
+//! code of every diagnostic. Any change, a name the engine stops or starts resolving or a
+//! diagnostic it gains or loses, fails the test.
 
 use std::collections::BTreeMap;
 use sysml_corpus::{Expectation, Language, OpenSnippet};
@@ -14,16 +15,24 @@ use sysml_semantics::{lowered, resolved_names, validate, Project, SourceFile};
 #[cfg(target_arch = "wasm32")]
 use wasm_bindgen_test::wasm_bindgen_test as test;
 
-#[test]
-fn the_valid_kerml_snippets_resolve_or_leave_their_recorded_names_open() {
-    let recorded = sysml_corpus::snippet_open_names().unwrap();
+/// What the valid snippets of a language give: (valid, closed, open, occurrences, diagnostics).
+fn check(language: Language) -> (usize, usize, usize, usize, usize) {
+    let recorded: BTreeMap<String, OpenSnippet> = sysml_corpus::snippet_open_names()
+        .unwrap()
+        .into_iter()
+        .filter(|(id, _)| id.starts_with(prefix(language)))
+        .collect();
     let mut db = sysml_semantics::Database::default();
     let libraries = sysml_libraries::load_builtin(&mut db, FileId(0));
+    let (library, syntax) = match language {
+        Language::KerML => (libraries.kerml.clone(), sysml_syntax::Language::KerML),
+        Language::SysML => (libraries.files.clone(), sysml_syntax::Language::SysML),
+    };
     let mut open = BTreeMap::new();
     let mut problems = Vec::new();
     let (mut closed, mut valid) = (0, 0);
     for (i, s) in sysml_corpus::snippets().unwrap().into_iter().enumerate() {
-        if s.source.language != Language::KerML || s.expect != Expectation::Valid {
+        if s.source.language != language || s.expect != Expectation::Valid {
             continue;
         }
         valid += 1;
@@ -31,10 +40,10 @@ fn the_valid_kerml_snippets_resolve_or_leave_their_recorded_names_open() {
             &db,
             FileId(1000 + i as u32),
             s.source.id.clone(),
-            sysml_syntax::Language::KerML,
+            syntax,
             s.source.text.clone(),
         );
-        let mut files = libraries.kerml.clone();
+        let mut files = library.clone();
         files.push(file);
         let project = Project::new(&db, files);
         let g = &lowered(&db, file).graph;
@@ -84,12 +93,29 @@ fn the_valid_kerml_snippets_resolve_or_leave_their_recorded_names_open() {
             "{id} is recorded but leaves no name open"
         );
     }
-    // the 191 valid KerML snippets: 43 resolve with zero diagnostics; 148 leave names open, with
-    // 507 occurrences of them and 113 diagnostics in all
     let occurrences: usize = open.values().map(|o| o.open.len()).sum();
     let diagnostics: usize = open.values().map(|o| o.diagnostics.len()).sum();
-    assert_eq!(
-        (valid, closed, open.len(), occurrences, diagnostics),
-        (191, 43, 148, 507, 113)
-    );
+    (valid, closed, open.len(), occurrences, diagnostics)
+}
+
+/// The prefix of the snippet ids of a language.
+fn prefix(language: Language) -> &'static str {
+    match language {
+        Language::KerML => "kerml/",
+        Language::SysML => "sysml/",
+    }
+}
+
+#[test]
+fn the_valid_kerml_snippets_resolve_or_leave_their_recorded_names_open() {
+    // the 191 valid KerML snippets: 43 resolve with zero diagnostics; 148 leave names open, with
+    // 507 occurrences of them and 113 diagnostics in all
+    assert_eq!(check(Language::KerML), (191, 43, 148, 507, 113));
+}
+
+#[test]
+fn the_valid_sysml_snippets_resolve_or_leave_their_recorded_names_open() {
+    // the 319 valid SysML snippets, against all the libraries: 141 resolve with zero diagnostics;
+    // 178 leave names open, with 498 occurrences of them and 112 diagnostics in all
+    assert_eq!(check(Language::SysML), (319, 141, 178, 498, 112));
 }
