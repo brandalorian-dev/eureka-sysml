@@ -45,9 +45,14 @@ struct Printer<'g> {
     language: Language,
 }
 
-/// Indent nested lines by one level.
+/// Indent nested lines by one level, each line of a multi-line member too (a comment's), so that
+/// they follow their nesting.
 fn indent(lines: Lines) -> Lines {
-    lines.into_iter().map(|l| format!("    {l}")).collect()
+    lines
+        .iter()
+        .flat_map(|l| l.split('\n'))
+        .map(|l| format!("    {l}"))
+        .collect()
 }
 
 /// A declaration with its body: `head;` without members, else `head {`, the members, `}`.
@@ -317,13 +322,17 @@ impl<'g> Printer<'g> {
         };
         let (declaration, filters) = match self.g.target(r).first() {
             Some(Endpoint::Element(package)) if self.m(*package) == M::Package => {
-                let rels = self.rels(*package);
-                let filters: Vec<String> = rels[1..]
-                    .iter()
-                    .filter_map(|f| self.related(*f))
-                    .map(|x| format!("[{}]", self.expr(x)))
-                    .collect();
-                (rels[0], filters.join(""))
+                match self.rels(*package).split_first() {
+                    Some((declaration, rest)) => {
+                        let filters: Vec<String> = rest
+                            .iter()
+                            .filter_map(|f| self.related(*f))
+                            .map(|x| format!("[{}]", self.expr(x)))
+                            .collect();
+                        (*declaration, filters.join(""))
+                    }
+                    None => (r, String::new()),
+                }
             }
             _ => (r, String::new()),
         };
@@ -341,6 +350,9 @@ impl<'g> Printer<'g> {
     /// RelationshipBody (KerML 8.2.3.1): the owned related elements that are not ends, and the
     /// annotating elements of the owned Annotations, in the order they were made.
     fn relationship_body(&self, r: ElementIx) -> Vec<Lines> {
+        // only a Dependency has prefix metadata in its head (KerML 8.2.3.2); in the body of
+        // any other relationship, metadata stays a member of it
+        let prefixed = self.m(r) == M::Dependency;
         let mut parts: Vec<(ElementIx, Lines)> = Vec::new();
         for x in self.g.owned_related_elements(r) {
             if !self.is_end_of(r, *x) {
@@ -351,7 +363,8 @@ impl<'g> Printer<'g> {
             }
         }
         for a in self.rels(r) {
-            if self.m(*a) == M::Annotation && self.prefix_annotation(r, *a).is_none() {
+            if self.m(*a) == M::Annotation && !(prefixed && self.prefix_annotation(r, *a).is_some())
+            {
                 if let Some(x) = self.related(*a) {
                     parts.push((
                         x,
@@ -698,6 +711,10 @@ impl<'g> Printer<'g> {
         let mut multiplicity = false;
         let mut flags_written = false;
         let feature = self.m(e).specializes(M::Feature);
+        // where an owned multiplicity may still come: in a type or classifier before its
+        // specializations (KerML 8.2.4.1.1, 8.2.4.2.1), in a feature before its relationship
+        // parts and value (8.2.4.3.1)
+        let mut multiplicity_allowed = true;
         let flags = || {
             let ordered = if self.flag(e, Attr::IsOrdered) {
                 "ordered"
@@ -759,6 +776,9 @@ impl<'g> Printer<'g> {
                 parts.push(flags());
                 flags_written = true;
             }
+            if relationship_part || (!feature && keyword.is_some()) {
+                multiplicity_allowed = false;
+            }
             if let Some(k) = keyword {
                 let run = run(rm);
                 // Only `ReferenceSubsetting`, `CrossSubsetting`, `Conjugation` and
@@ -782,11 +802,13 @@ impl<'g> Printer<'g> {
                     parts.push(format!("chains {}", chain.join(".")));
                     i += run.len();
                 }
-                M::OwningMembership if !multiplicity && self.is_owned_multiplicity(r) => {
+                M::OwningMembership
+                    if multiplicity_allowed && !multiplicity && self.is_owned_multiplicity(r) =>
+                {
                     let range = self.related(r).unwrap();
                     parts.push(self.bounds(range));
                     multiplicity = true;
-                    if feature {
+                    if feature && !flags_written {
                         parts.push(flags());
                         flags_written = true;
                     }
@@ -799,6 +821,8 @@ impl<'g> Printer<'g> {
                     }
                     parts.push(self.value(r));
                     i += 1;
+                    // the value is the last part of a declaration (KerML 8.2.4.3.1)
+                    break;
                 }
                 _ => break,
             }
@@ -893,7 +917,7 @@ impl<'g> Printer<'g> {
             if matches!(m, M::Connector | M::BindingConnector | M::Succession) {
                 self.rels(e)[from..]
                     .iter()
-                    .take_while(|r| self.m(**r) == M::EndFeatureMembership)
+                    .take_while(|r| self.is_connector_end(**r))
                     .copied()
                     .collect()
             } else {
@@ -927,7 +951,7 @@ impl<'g> Printer<'g> {
             }
             let flow_ends: Vec<ElementIx> = self.rels(e)[from..]
                 .iter()
-                .take_while(|r| self.m(**r) == M::EndFeatureMembership)
+                .take_while(|r| self.is_flow_end(**r))
                 .copied()
                 .collect();
             if let [a, b] = flow_ends.as_slice() {
@@ -983,17 +1007,59 @@ impl<'g> Printer<'g> {
         let r = *self.rels(e).first()?;
         let x = self.related(r)?;
         let plain = matches!(self.m(x), M::Feature | M::ReferenceUsage);
-        if self.m(r) != M::OwningMembership || !plain || self.prefix(r).is_some() {
+        if self.m(r) != M::OwningMembership
+            || self.set(r, Attr::Visibility)
+            || !plain
+            || self.prefix(r).is_some()
+        {
+            return None;
+        }
+        // a cross feature is only a declaration: no body member after it
+        let (declaration, end) = self.declaration(x, 0);
+        if end < self.rels(x).len() {
             return None;
         }
         let direction = self.enumeration(x, Attr::Direction).unwrap_or("");
-        let (declaration, _) = self.declaration(x, 0);
         Some(words(&[
             direction,
             &self.basic_prefix(x),
             &self.identification(x),
             &declaration,
         ]))
+    }
+
+    /// Whether `r` is a ConnectorEndMember (KerML 8.2.5.5.1): an EndFeatureMembership of an end
+    /// with nothing but a name, a cross multiplicity and its reference subsetting.
+    fn is_connector_end(&self, r: ElementIx) -> bool {
+        if self.m(r) != M::EndFeatureMembership || self.set(r, Attr::Visibility) {
+            return false;
+        }
+        let Some(end) = self.related(r) else {
+            return false;
+        };
+        let rels = self.rels(end);
+        let cross = rels
+            .first()
+            .is_some_and(|x| self.m(*x) == M::OwningMembership);
+        let rest = &rels[usize::from(cross)..];
+        matches!(rest, [x] if self.m(*x) == M::ReferenceSubsetting)
+            && !self.set(end, Attr::DeclaredShortName)
+    }
+
+    /// Whether `r` is a FlowEndMember (KerML 8.2.5.9.2): an EndFeatureMembership of a FlowEnd
+    /// with at most its reference subsetting and its flow feature.
+    fn is_flow_end(&self, r: ElementIx) -> bool {
+        if self.m(r) != M::EndFeatureMembership || self.set(r, Attr::Visibility) {
+            return false;
+        }
+        self.related(r).is_some_and(|end| {
+            self.m(end) == M::FlowEnd
+                && !self.set(end, Attr::DeclaredName)
+                && self
+                    .rels(end)
+                    .iter()
+                    .all(|x| matches!(self.m(*x), M::ReferenceSubsetting | M::FeatureMembership))
+        })
     }
 
     /// ConnectorEnd (KerML 8.2.5.5.1): its cross multiplicity, its name before `references`, and
@@ -1345,7 +1411,13 @@ impl<'g> Printer<'g> {
                 if members.is_empty() {
                     "{ }".into()
                 } else {
-                    format!("{{ {} }}", members.join(" "))
+                    // a comment keeps its lines, which its body rules need (KerML 8.2.3.3.2)
+                    let separator = if members.iter().any(|l| l.contains("/*")) {
+                        "\n"
+                    } else {
+                        " "
+                    };
+                    format!("{{ {} }}", members.join(separator))
                 }
             }
             _ => String::new(),
@@ -1509,5 +1581,30 @@ impl<'g> Printer<'g> {
                 _ => String::new(),
             },
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[cfg(target_arch = "wasm32")]
+    use wasm_bindgen_test::wasm_bindgen_test as test;
+
+    #[test]
+    fn an_import_of_an_empty_filter_package_is_printed_without_a_panic() {
+        // a graph no text gives: a NamespaceImport whose FilterPackage owns nothing
+        let mut g = Graph::new();
+        let mut n = 0u128;
+        let mut id = || {
+            n += 1;
+            uuid::Uuid::from_u128(n)
+        };
+        let root = g.add(M::Namespace, id()).unwrap();
+        let import = g.add(M::NamespaceImport, id()).unwrap();
+        g.add_owned_relationship(root, import);
+        let package = g.add(M::Package, id()).unwrap();
+        g.add_owned_related_element(import, package);
+        g.add_target(import, Endpoint::Element(package));
+        assert_eq!(print(&g, root, Language::KerML), "public import ::*;\n");
     }
 }
