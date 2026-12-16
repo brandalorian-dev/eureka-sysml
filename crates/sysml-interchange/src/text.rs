@@ -2,16 +2,19 @@
 //! The canonical printer: a model as text (KerML 10.2, textual interchange), without the source it
 //! may have been lowered from (step 1b.5, ADR 0030).
 //!
-//! [`print`] writes the notation of KerML 8.2 for each element of a lowered fragment, in the order
-//! of its owned relationships, so that the text lowers back to the same elements in the same
-//! order. Each construct has one canonical form: the symbolic keywords (`:>`, `:`, `:>>`), one
-//! member per line indented by four spaces, every operator expression in parentheses, and
-//! comments as `/* … */` with one ` * ` line per line of their body. Comments and documentation
-//! are elements of the model, so they are kept; the layout and the `//` notes of a source are
-//! not, which is what printing with the source keeps (step 1b.5, its fourth PR).
+//! [`print`] writes the notation of KerML 8.2, or of SysML 8.2.2 (in `text/sysml.rs`), for each
+//! element of a lowered fragment, in the order of its owned relationships, so that the text lowers
+//! back to the same elements in the same order. Each construct has one canonical form: the
+//! symbolic keywords (`:>`, `:`, `:>>`), one member per line indented by four spaces, every
+//! operator expression in parentheses, and comments as `/* … */` with one ` * ` line per line of
+//! their body. Comments and documentation are elements of the model, so they are kept; the layout
+//! and the `//` notes of a source are not, which is what printing with the source keeps (step
+//! 1b.5, its fourth PR).
 
 use sysml_model::{Attr, ElementIx, Endpoint, Graph, Metaclass as M, Value};
 use sysml_syntax::Language;
+
+mod sysml;
 
 /// The model of a fragment, from its root namespace, as text in `language`.
 pub fn print(graph: &Graph, root: ElementIx, language: Language) -> String {
@@ -33,8 +36,10 @@ enum Ctx {
     Type,
     /// A function or expression body, with `return` features and a result expression (8.2.5.7.1).
     Function,
-    /// A metadata body, whose features redefine (KerML 8.2.5.12).
+    /// A metadata body, whose features redefine (KerML 8.2.5.12, SysML 8.2.2.27).
     Metadata,
+    /// An enumeration body, whose usages are enumerated values (SysML 8.2.2.8).
+    Enumeration,
 }
 
 /// The lines of a member: the first carries the declaration, the others are already indented.
@@ -247,12 +252,27 @@ impl<'g> Printer<'g> {
             .collect()
     }
 
+    /// The members of `e` from its `from`-th owned relationship on, each as its lines. A SysML
+    /// SourceSuccessionMember is written `then` before the member after it (SysML 8.2.2.9.3).
     fn member_list(&self, e: ElementIx, from: usize, ctx: Ctx) -> Vec<Lines> {
-        self.rels(e)
-            .iter()
-            .skip(from)
-            .map(|r| self.member(*r, ctx))
-            .collect()
+        let mut out = Vec::new();
+        let mut then = false;
+        for r in self.rels(e).iter().skip(from) {
+            if self.language == Language::SysML && self.is_source_succession(*r) {
+                then = true;
+                continue;
+            }
+            let mut lines = self.member(*r, ctx);
+            if lines.is_empty() {
+                continue;
+            }
+            if then {
+                lines[0] = format!("then {}", lines[0]);
+                then = false;
+            }
+            out.push(lines);
+        }
+        out
     }
 
     /// MemberPrefix (KerML 8.2.3.4.1): the visibility of a membership, if it is set.
@@ -262,6 +282,11 @@ impl<'g> Printer<'g> {
 
     /// One member, by its membership (KerML 8.2.3.4.1, 8.2.4.1.6, 8.2.5.7.1, 8.2.5.12).
     fn member(&self, r: ElementIx, ctx: Ctx) -> Lines {
+        if self.language == Language::SysML {
+            if let Some(lines) = self.sysml_member(r, ctx) {
+                return lines;
+            }
+        }
         let vis = self.visibility(r);
         match self.m(r) {
             M::Membership => {
@@ -289,7 +314,9 @@ impl<'g> Printer<'g> {
                 let lead = match m {
                     M::ReturnParameterMembership => "return",
                     M::OwningMembership
-                        if matches!(ctx, Ctx::Type | Ctx::Function) && self.is_feature(e) =>
+                        if self.language == Language::KerML
+                            && matches!(ctx, Ctx::Type | Ctx::Function)
+                            && self.is_feature(e) =>
                     {
                         "member"
                     }
@@ -337,7 +364,8 @@ impl<'g> Printer<'g> {
             _ => (r, String::new()),
         };
         let mut what = self.target(declaration);
-        if self.m(declaration) == M::NamespaceImport {
+        // a NamespaceImport, or a NamespaceExpose (SysML 8.2.2.26.2)
+        if self.m(declaration).specializes(M::NamespaceImport) {
             what.push_str("::*");
         }
         if self.flag(declaration, Attr::IsRecursive) {
@@ -417,10 +445,18 @@ impl<'g> Printer<'g> {
             | M::Disjoining
             | M::FeatureInverting
             | M::TypeFeaturing => self.standalone(e, lead),
-            M::MetadataFeature => self.metadata(e, lead),
+            M::MetadataFeature | M::MetadataUsage => self.metadata(e, lead),
             M::Multiplicity | M::MultiplicityRange => self.multiplicity(e, lead),
-            M::Feature if ctx == Ctx::Metadata && membership == M::FeatureMembership => {
+            // MetadataBodyFeature (KerML 8.2.5.12), MetadataBodyUsage (SysML 8.2.2.27)
+            M::Feature | M::ReferenceUsage
+                if ctx == Ctx::Metadata && membership == M::FeatureMembership =>
+            {
                 self.metadata_body_feature(e, lead)
+            }
+            _ if self.language == Language::SysML
+                && (m.specializes(M::Definition) || m.specializes(M::Usage)) =>
+            {
+                self.sysml_element(e, lead, ctx, membership)
             }
             _ if m.specializes(M::Feature) => self.feature(e, lead, membership),
             _ => self.classifier(e, lead),
@@ -741,7 +777,13 @@ impl<'g> Printer<'g> {
             };
             let list = |run: &[ElementIx]| {
                 run.iter()
-                    .map(|x| self.target(*x))
+                    .map(|x| {
+                        if self.m(*x) == M::ConjugatedPortTyping {
+                            format!("~{}", self.target(*x))
+                        } else {
+                            self.target(*x)
+                        }
+                    })
                     .collect::<Vec<_>>()
                     .join(", ")
             };
@@ -749,6 +791,8 @@ impl<'g> Printer<'g> {
                 M::Specialization => Some(":>"),
                 M::Subclassification => Some(":>"),
                 M::FeatureTyping => Some(":"),
+                // ConjugatedPortTyping (SysML 8.2.2.12): `~` and the port definition
+                M::ConjugatedPortTyping => Some(":"),
                 M::Subsetting => Some(":>"),
                 M::ReferenceSubsetting => Some("::>"),
                 M::CrossSubsetting => Some("=>"),
@@ -1368,6 +1412,7 @@ impl<'g> Printer<'g> {
                 format!("{first}#({})", rest.join(", "))
             }
             M::InvocationExpression => self.invocation(x),
+            M::TriggerInvocationExpression => self.trigger(x),
             M::ConstructorExpression => {
                 let name = self
                     .rels(x)

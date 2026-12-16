@@ -850,6 +850,7 @@ dependencies = [
  "sysml-model",
  "sysml-semantics",
  "sysml-syntax",
+ "sysml-synth",
  "uuid",
  "wasm-bindgen-test",
  "zip",
