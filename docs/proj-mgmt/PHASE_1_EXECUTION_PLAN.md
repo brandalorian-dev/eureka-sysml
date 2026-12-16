@@ -1,6 +1,6 @@
 # Eureka SysML: Phase 1 execution plan
 
-Status: Draft v1.40 · 2026-12-05 · Covers PROJECT_PLAN v0.7 §6, Phases 1a and 1b (Release 0.1 "Language")
+Status: Draft v1.41 · 2026-12-16 · Covers PROJECT_PLAN v0.7 §6, Phases 1a and 1b (Release 0.1 "Language")
 
 This plan breaks Phase 1 into ordered steps, each small enough for one or a few pull requests. PROJECT_PLAN.md remains the source of truth for scope, architecture and budgets. Where this plan finds something the project plan does not settle, it is listed under [decisions](#24-decisions-and-their-recommended-defaults), and settled by the [decision methodology](#25-decision-methodology): each recommended default is evaluated during the step that first depends on it.
 
@@ -42,6 +42,7 @@ Change history:
 - v1.34: step 1b.3's second PR, 8.4.9–8.4.12: the 15 checks and 2 validations of connections, interfaces, allocations and flows, with `validateEventOccurrenceUsageReference`, the default multiplicity of ends (SysML 7.13.2) and the direction of flow features (8.2.2.16, Note 1). It fixes the members of a conjugated port definition and the feature-chain ends of the library snapshot. Of the SysML libraries, only Actions, StateSpaceRepresentation and TradeStudies have diagnostics; 4 of the valid KerML snippets' recorded diagnostics are gone (114).
 - v1.35: step 1b.3's third PR, 8.4.13–8.4.14: the 47 checks and 35 validations of actions and states, with their implied specializations, redefinitions and binding connectors. The succession shorthands and transitions without a source take the source their notation gives (SysML 7.17.4, 7.17.5, 7.18.3), and a transition's names resolve in the state or action around it. SimpleVehicleModel goes from 59 diagnostics to 19, none of them from actions or states.
 - v1.40: step 1b.5's first PR: the canonical printer (`sysml_interchange::text::print`, KerML 10.2) for KerML, with the round trip text → model → text stable for the KerML libraries and the valid KerML snippets (ADR 0030).
+- v1.41: step 1b.5's second PR: the printer for SysML, with the round trip stable for the SysML libraries, SimpleVehicleModel, the valid SysML snippets and the synthetic models (ADR 0030, SysML readings).
 - v1.39: step 1b.4 done with its third PR: the synthetic models at 1k, 50k and 1M elements lower to exactly `Stats::elements`, once a port definition counts the conjugated port definition it owns; the 1k model (every run) and the 1M model (on demand) resolve with zero diagnostics and zero check violations (ADR 0007, amended).
 - v1.38: step 1b.4's second PR: SimpleVehicleModel resolves with zero diagnostics and zero check violations, as the SysML libraries do, once the first of two colliding imported memberships is kept (ADR 0029, decision 6, amending ADR 0020) and a feature reference's evaluability takes its clauses as alternatives. The valid SysML snippets resolve or leave their recorded names open (`snippet_open_names.json`), and four that are no valid model are fragments.
 - v1.37: step 1b.4's first PR: the SysML libraries in the snapshot, in a second layer (ADR 0024, amended), and their element ids checked against the pilot's (SysML 9.1), all 83,548. The ids brought five readings (ADR 0029): the parameters of a general that owns none, the trigger, guard and effect of a transition as redefinitions, the direction of its payload parameter, the features SysML names by what they reference, and their references resolved without themselves.
@@ -476,7 +477,7 @@ Each step below gives its goal, the spec clauses, what it delivers, the tests to
 #### 1b.5 Serializer and formatter
 - **Status:** in progress, in four PRs, as the owner chose on 2026-12-05:
   - **First PR:** the canonical printer for KerML (`sysml_interchange::text::print`, ADR 0030): a model as text without its source, one canonical form per construct, which lowers back to an equivalent model and prints to the same text again. The 36 KerML library files and the 191 valid KerML snippets survive text → model → text (`crates/sysml-interchange/tests/text.rs`).
-  - **Second PR:** the printer for SysML: the SysML libraries, SimpleVehicleModel, the SysML snippets and the synthetic models.
+  - **Second PR:** the printer for SysML (`text/sysml.rs`, the SysML readings of ADR 0030): the 58 SysML library files, SimpleVehicleModel, the 319 valid SysML snippets, the 1k synthetic model and the 50k working set survive text → model → text, with cases for the constructs the corpus does not write.
   - **Third PR:** the formatter, on the lossless syntax tree.
   - **Fourth PR:** printing with the source, which reuses the text of unchanged elements.
 - **Goal:** text from the model that keeps comments and formatting, and a deterministic formatter.

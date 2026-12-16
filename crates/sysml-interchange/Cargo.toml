@@ -25,6 +25,7 @@ sha2.workspace = true
 [dev-dependencies]
 sysml-corpus.workspace = true
 sysml-semantics.workspace = true
+sysml-synth.workspace = true
 uuid.workspace = true
 
 [target.'cfg(target_arch = "wasm32")'.dev-dependencies]
