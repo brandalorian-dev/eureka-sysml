@@ -9,12 +9,16 @@
 //! operator expression in parentheses, and comments as `/* … */` with one ` * ` line per line of
 //! their body. Comments and documentation are elements of the model, so they are kept; the layout
 //! and the `//` notes of a source are not, which is what printing with the source keeps (step
-//! 1b.5, its fourth PR).
+//! 1b.5, its fourth PR). [`format`] lays out a source in the same layout, changing its white
+//! space only (in `text/format.rs`).
 
 use sysml_model::{Attr, ElementIx, Endpoint, Graph, Metaclass as M, Value};
 use sysml_syntax::Language;
 
+mod format;
 mod sysml;
+
+pub use format::format;
 
 /// The model of a fragment, from its root namespace, as text in `language`.
 pub fn print(graph: &Graph, root: ElementIx, language: Language) -> String {
@@ -71,6 +75,15 @@ fn block(head: String, members: Vec<Lines>) -> Lines {
     }
     out.push("}".to_owned());
     out
+}
+
+/// A body inside a line, as a block: `{`, the members indented on lines of their own, `}`; the
+/// line goes on after the `}`.
+fn braced(members: Vec<Lines>) -> String {
+    let mut out = vec!["{".to_owned()];
+    out.extend(indent(members.into_iter().flatten().collect()));
+    out.push("}".to_owned());
+    out.join("\n")
 }
 
 /// Join words with single spaces, leaving out empty ones.
@@ -240,6 +253,15 @@ impl<'g> Printer<'g> {
             .iter()
             .chain(self.g.target(r))
             .any(|e| *e == Endpoint::Element(x))
+    }
+
+    /// Whether a comment or documentation, whose lines are kept (KerML 8.2.3.3.2), is among the
+    /// elements that `r` owns, at any depth.
+    fn has_comment(&self, r: ElementIx) -> bool {
+        self.g.owned_related_elements(r).iter().any(|x| {
+            matches!(self.m(*x), M::Comment | M::Documentation)
+                || self.rels(*x).iter().any(|r| self.has_comment(*r))
+        })
     }
 
     // ---- members ----
@@ -1466,17 +1488,16 @@ impl<'g> Printer<'g> {
                 if self.m(body) != M::Expression {
                     return self.paren(body);
                 }
-                let members = self.members(body, 0, Ctx::Function);
+                let members = self.member_list(body, 0, Ctx::Function);
                 if members.is_empty() {
                     "{ }".into()
+                } else if self.rels(body).iter().any(|r| self.has_comment(*r)) {
+                    // a comment keeps its lines, which its body rules need (KerML 8.2.3.3.2),
+                    // so its body is a block
+                    braced(members)
                 } else {
-                    // a comment keeps its lines, which its body rules need (KerML 8.2.3.3.2)
-                    let separator = if members.iter().any(|l| l.contains("/*")) {
-                        "\n"
-                    } else {
-                        " "
-                    };
-                    format!("{{ {} }}", members.join(separator))
+                    let members: Vec<String> = members.into_iter().flatten().collect();
+                    format!("{{ {} }}", members.join(" "))
                 }
             }
             _ => String::new(),

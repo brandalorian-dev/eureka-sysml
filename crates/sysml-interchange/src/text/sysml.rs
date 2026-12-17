@@ -10,7 +10,7 @@
 //! lowering would otherwise imply a value the model does not have (`ref` where a usage would be
 //! composite).
 
-use super::{block, indent, words, Ctx, Lines, Printer};
+use super::{block, braced, indent, words, Ctx, Lines, Printer};
 use sysml_model::{Attr, ElementIx, Metaclass as M, Value};
 
 /// The keyword of a definition before `def` (SysML 8.2.2.7–8.2.2.27).
@@ -277,15 +277,6 @@ impl Printer<'_> {
     fn expose(&self, r: ElementIx) -> Lines {
         let head = words(&["expose", &self.imported(r)]);
         block(head, self.relationship_body(r))
-    }
-
-    /// Whether a comment or documentation, whose lines are kept (KerML 8.2.3.3.2), is among the
-    /// elements that `r` owns, at any depth.
-    fn has_comment(&self, r: ElementIx) -> bool {
-        self.g.owned_related_elements(r).iter().any(|x| {
-            matches!(self.m(*x), M::Comment | M::Documentation)
-                || self.rels(*x).iter().any(|r| self.has_comment(*r))
-        })
     }
 
     // ---- definitions and usages ----
@@ -1049,16 +1040,13 @@ impl Printer<'_> {
                     _ => {
                         if let Some(a) = self.related(*r) {
                             let (text, from) = self.behavior(a);
-                            // the body of the effect is inside the transition's declaration; a
-                            // comment keeps its lines (KerML 8.2.3.3.2)
-                            let members = self.members(a, from, Ctx::Type);
-                            let commented =
-                                self.rels(a).iter().skip(from).any(|r| self.has_comment(*r));
-                            let separator = if commented { "\n" } else { " " };
+                            // the body of the effect is inside the transition's declaration, as
+                            // a block of its own lines
+                            let members = self.member_list(a, from, Ctx::Type);
                             let body = if members.is_empty() {
                                 String::new()
                             } else {
-                                format!("{{ {} }}", members.join(separator))
+                                braced(members)
                             };
                             effect = words(&["do", &text, &body]);
                         }
