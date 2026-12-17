@@ -229,14 +229,26 @@ fn the_valid_sysml_snippets_survive_text_to_model_to_text() {
 
 #[test]
 fn the_synthetic_models_survive_text_to_model_to_text() {
-    // the 1k model and the 50k working set (ADR 0007)
+    // the 1k model and the 50k working set (ADR 0007), every element of them: the files lower to
+    // the count Stats::elements gives
     let mut failures = Vec::new();
     for target in [1_000, 50_000] {
-        let model = sysml_synth::generate(&sysml_synth::Config::with_target_elements(target));
-        for f in &model.files {
+        let synthetic = sysml_synth::generate(&sysml_synth::Config::with_target_elements(target));
+        let mut elements = 0;
+        for f in &synthetic.files {
             let id = format!("synthetic {target}: {}", f.name);
+            elements += model(Language::SysML, &f.text).1.graph.len();
             failures.extend(round_trip(Language::SysML, &id, &f.text));
         }
+        assert_eq!(
+            elements,
+            synthetic.stats.elements(),
+            "the {target}-element model"
+        );
+        assert!(
+            elements >= target / 2,
+            "the {target}-element model has {elements}"
+        );
     }
     assert!(failures.is_empty(), "{}", failures.join("\n\n"));
 }
@@ -292,6 +304,10 @@ fn what_the_corpus_does_not_show_survives_text_to_model_to_text_in_sysml() {
          transition first off then on; transition on then off; accept S then on; \
          if true then off; transition then on; \
          transition first on do action e2 { action e3; } then off; }",
+        // an effect's body with a string like a comment, and with a comment deeper in it
+        // (KerML 8.2.3.3.2)
+        "state def St { state a; transition first a do action e { attribute s = \"/*\"; \
+         action f; } then a; transition first a do action g { action h { /* c */ } } then a; }",
         // views: expose and render (8.2.2.26)
         "package P { metadata def M; view def VD; view v : VD { expose P::*; expose P::VD; \
          expose P::**[@M]; render asTreeDiagram; render rendering r; } }",
