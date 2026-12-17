@@ -253,24 +253,32 @@ impl<'g> Printer<'g> {
     }
 
     /// The members of `e` from its `from`-th owned relationship on, each as its lines. A SysML
-    /// SourceSuccessionMember is written `then` before the member after it (SysML 8.2.2.9.3).
+    /// SourceSuccessionMember is written `then` before the member right after it (SysML
+    /// 8.2.2.9.3); one with no member written right after it is written as itself, so it is not
+    /// lost.
     fn member_list(&self, e: ElementIx, from: usize, ctx: Ctx) -> Vec<Lines> {
+        let rels = self.rels(e);
         let mut out = Vec::new();
-        let mut then = false;
-        for r in self.rels(e).iter().skip(from) {
+        let mut i = from;
+        while let Some(r) = rels.get(i) {
+            i += 1;
             if self.language == Language::SysML && self.is_source_succession(*r) {
-                then = true;
-                continue;
+                let next = rels
+                    .get(i)
+                    .filter(|n| !self.is_source_succession(**n))
+                    .map(|n| self.member(*n, ctx))
+                    .filter(|lines| !lines.is_empty());
+                if let Some(mut lines) = next {
+                    lines[0] = format!("then {}", lines[0]);
+                    out.push(lines);
+                    i += 1;
+                    continue;
+                }
             }
-            let mut lines = self.member(*r, ctx);
-            if lines.is_empty() {
-                continue;
+            let lines = self.member(*r, ctx);
+            if !lines.is_empty() {
+                out.push(lines);
             }
-            if then {
-                lines[0] = format!("then {}", lines[0]);
-                then = false;
-            }
-            out.push(lines);
         }
         out
     }
@@ -347,6 +355,13 @@ impl<'g> Printer<'g> {
         } else {
             ""
         };
+        let head = words(&[vis, "import", all, &self.imported(r)]);
+        block(head, self.relationship_body(r))
+    }
+
+    /// What an import or expose brings in: ImportDeclaration and FilterPackage (KerML 8.2.3.4.2,
+    /// 8.2.5.12; SysML 8.2.2.26.2).
+    fn imported(&self, r: ElementIx) -> String {
         let (declaration, filters) = match self.g.target(r).first() {
             Some(Endpoint::Element(package)) if self.m(*package) == M::Package => {
                 match self.rels(*package).split_first() {
@@ -371,8 +386,7 @@ impl<'g> Printer<'g> {
         if self.flag(declaration, Attr::IsRecursive) {
             what.push_str("::**");
         }
-        let head = format!("{}{filters}", words(&[vis, "import", all, &what]));
-        block(head, self.relationship_body(r))
+        format!("{what}{filters}")
     }
 
     /// RelationshipBody (KerML 8.2.3.1): the owned related elements that are not ends, and the

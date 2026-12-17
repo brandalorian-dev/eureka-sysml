@@ -275,15 +275,17 @@ impl Printer<'_> {
     /// Expose (SysML 8.2.2.26.2): MembershipExpose and NamespaceExpose, written as imports with
     /// `expose`, without the visibility and `all` that every expose has (8.3.26.2).
     fn expose(&self, r: ElementIx) -> Lines {
-        let import = self.import(r);
-        let head = import.first().cloned().unwrap_or_default();
-        let rest = head
-            .strip_prefix("protected import all ")
-            .or_else(|| head.strip_prefix("protected import "))
-            .unwrap_or(&head);
-        let mut out = import;
-        out[0] = format!("expose {rest}");
-        out
+        let head = words(&["expose", &self.imported(r)]);
+        block(head, self.relationship_body(r))
+    }
+
+    /// Whether a comment or documentation, whose lines are kept (KerML 8.2.3.3.2), is among the
+    /// elements that `r` owns, at any depth.
+    fn has_comment(&self, r: ElementIx) -> bool {
+        self.g.owned_related_elements(r).iter().any(|x| {
+            matches!(self.m(*x), M::Comment | M::Documentation)
+                || self.rels(*x).iter().any(|r| self.has_comment(*r))
+        })
     }
 
     // ---- definitions and usages ----
@@ -888,7 +890,14 @@ impl Printer<'_> {
                     let (text, members) = self.action_body_parameter(*r);
                     segments.push((words(&[&head, &keyword, &text]), members));
                 }
-                if let Some(x) = rels.get(rest + 1).and_then(|r| self.related(*r)) {
+                // `until` ExpressionParameterMember (SysML 8.2.2.18.2)
+                let condition = rels.get(rest + 1).filter(|r| {
+                    self.m(**r) == M::ParameterMembership
+                        && self
+                            .related(**r)
+                            .is_some_and(|x| self.m(x).specializes(M::Expression))
+                });
+                if let Some(x) = condition.and_then(|r| self.related(*r)) {
                     until = format!(" until {};", self.expr(x));
                 }
             }
@@ -1043,11 +1052,9 @@ impl Printer<'_> {
                             // the body of the effect is inside the transition's declaration; a
                             // comment keeps its lines (KerML 8.2.3.3.2)
                             let members = self.members(a, from, Ctx::Type);
-                            let separator = if members.iter().any(|l| l.contains("/*")) {
-                                "\n"
-                            } else {
-                                " "
-                            };
+                            let commented =
+                                self.rels(a).iter().skip(from).any(|r| self.has_comment(*r));
+                            let separator = if commented { "\n" } else { " " };
                             let body = if members.is_empty() {
                                 String::new()
                             } else {
