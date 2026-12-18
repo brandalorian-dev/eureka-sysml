@@ -10,8 +10,8 @@
 //! a line of its own. Lines are not wrapped. A comment or multiline note that spans lines moves
 //! with its first line, so its later lines keep their indentation relative to it; the body of a
 //! comment does not depend on it (KerML 8.2.3.3.2, Note 1). Lines end with the source's first line
-//! terminator, `\n` if it has none, as its comments' lines do (KerML 8.2.2.1, Note 1). The output
-//! is a fixpoint: formatting it again changes nothing.
+//! terminator, `\n` if it has none (KerML 8.2.2.1, Note 1); the terminators inside a comment are
+//! part of its body, and stay. The output is a fixpoint: formatting it again changes nothing.
 
 use sysml_syntax::{lex, parse, Language, SyntaxKind as K, SyntaxNode, SyntaxToken};
 
@@ -264,11 +264,15 @@ fn split_lines(text: &str) -> (&str, Vec<(&str, &str)>) {
     (first, lines)
 }
 
-/// The column of the start of `t` in its source, in characters.
+/// The column of the start of `t` in its source, in characters; a byte-order mark takes none, as
+/// in the output (ADR 0013).
 fn column_of(t: &SyntaxToken) -> usize {
     let mut column = 0;
     let mut token = t.prev_token();
     while let Some(p) = token {
+        if p.kind() == K::ByteOrderMark {
+            break;
+        }
         let text = p.text();
         match text.rfind(['\n', '\r']) {
             Some(i) => return column + text[i + 1..].chars().count(),
@@ -298,12 +302,20 @@ fn is_inline(t: &SyntaxToken) -> bool {
 }
 
 fn is_inline_body(body: &SyntaxNode) -> bool {
-    // a comment or note keeps its lines, so a body with one is a block (KerML 8.2.3.3.2)
+    // a comment or note keeps its lines, so a body with one is a block (KerML 8.2.3.3.2); so is a
+    // body with a member that has a body of its own, unless that is a body expression's too
     body.parent().is_some_and(|p| p.kind() == K::BodyExpression)
-        && !body
+        && body
             .descendants_with_tokens()
             .filter_map(|e| e.into_token())
-            .any(|t| matches!(t.kind(), K::RegularComment) || is_note(t.kind()))
+            .all(|t| match t.kind() {
+                K::RegularComment | K::SingleLineNote | K::MultilineNote => false,
+                K::LBrace => t
+                    .parent()
+                    .and_then(|b| b.parent())
+                    .is_some_and(|p| p.kind() == K::BodyExpression),
+                _ => true,
+            })
 }
 
 /// The node whose member `t` starts: the root namespace, if `t` is the first token of a child of

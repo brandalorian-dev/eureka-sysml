@@ -1491,9 +1491,13 @@ impl<'g> Printer<'g> {
                 let members = self.member_list(body, 0, Ctx::Function);
                 if members.is_empty() {
                     "{ }".into()
-                } else if self.rels(body).iter().any(|r| self.has_comment(*r)) {
+                } else if self.rels(body).iter().any(|r| self.has_comment(*r))
+                    || members
+                        .iter()
+                        .any(|m| m.len() > 1 || m.iter().any(|l| l.contains('\n')))
+                {
                     // a comment keeps its lines, which its body rules need (KerML 8.2.3.3.2),
-                    // so its body is a block
+                    // and a member with a body has lines of its own, so the body is a block
                     braced(members)
                 } else {
                     let members: Vec<String> = members.into_iter().flatten().collect();

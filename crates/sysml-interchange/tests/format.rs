@@ -139,7 +139,7 @@ fn formatting_the_synthetic_models_keeps_them_and_is_idempotent() {
 fn the_layout_of_what_the_printer_does_not_write() {
     // what the source chose and the model does not hold: blank lines between members, notes
     // where they are, comments moved with their lines; and text that does not parse
-    let cases: [(Language, &str, &str); 10] = [
+    let cases: [(Language, &str, &str); 13] = [
         // members on lines of their own, one blank line kept of several, none at a body's ends
         (
             Language::KerML,
@@ -171,6 +171,13 @@ fn the_layout_of_what_the_printer_does_not_write() {
             "feature x = xs -> select {\n in y; y\n};\nfeature z = xs->select { /* c */ in y; y };",
             "feature x = xs->select { in y; y };\nfeature z = xs->select {\n    /* c */\n    in y;\n    y\n};\n",
         ),
+        // a member with a body of its own makes a block of a body expression, unless that body
+        // is a body expression's too
+        (
+            Language::KerML,
+            "feature x = { in a; feature y { feature z; } a };\nfeature w = xs->select { in y; ys->exists { in z; z } };",
+            "feature x = {\n    in a;\n    feature y {\n        feature z;\n    }\n    a\n};\nfeature w = xs->select { in y; ys->exists { in z; z } };\n",
+        ),
         // `then` and the member after it (SysML 8.2.2.17.8)
         (
             Language::SysML,
@@ -194,6 +201,18 @@ fn the_layout_of_what_the_printer_does_not_write() {
             Language::KerML,
             "package P {\r\n/* a\r\n * b */ class A;}",
             "package P {\r\n    /* a\r\n     * b */\r\n    class A;\r\n}\r\n",
+        ),
+        // a comment keeps its own line terminators, which are in its body
+        (
+            Language::KerML,
+            "package P {\n/* a\r\n b */\n}",
+            "package P {\n    /* a\r\n     b */\n}\n",
+        ),
+        // a byte-order mark takes no column: a comment after it stays where it is (ADR 0013)
+        (
+            Language::KerML,
+            "\u{feff}/* a\n    b */ package P;",
+            "\u{feff}/* a\n    b */\npackage P;\n",
         ),
         // a byte-order mark stays first (ADR 0013); nothing but white space is nothing
         (Language::KerML, "\u{feff}package P;", "\u{feff}package P;\n"),
