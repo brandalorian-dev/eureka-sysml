@@ -195,7 +195,8 @@ fn what_the_corpus_does_not_show_survives_text_to_model_to_text() {
     // metadata in the body of an alias, an import and a standalone relationship, which have no
     // prefix metadata (KerML 8.2.3.1, 8.2.3.4); an end feature whose first member is no cross
     // feature (8.2.4.3.1); an unnamed multiplicity member where the declaration takes none
-    // (8.2.4.2.1, 8.2.4.3.1); end features in a connector's body (8.2.5.5.1)
+    // (8.2.4.2.1, 8.2.4.3.1); end features in a connector's body (8.2.5.5.1); a body expression
+    // with a member that has a body of its own, and with a body expression inside (8.2.5.8.2)
     let cases = [
         "package P { metaclass T; alias A for P { @T; } }",
         "package P { metaclass T; private import P::* { @T; } }",
@@ -205,6 +206,8 @@ fn what_the_corpus_does_not_show_survives_text_to_model_to_text() {
         "classifier C { feature x = 1 { multiplicity [1]; } }",
         "classifier C { feature a; feature x ordered chains a.a { multiplicity [1]; } }",
         "classifier T; connector c { end feature a : T; end feature b : T; }",
+        "package P { feature x = { in a; feature y { feature z; } a }; }",
+        "package P { feature xs; feature w = xs->select { in y; xs->exists { in z; z } }; }",
     ];
     let failures: Vec<String> = cases
         .iter()
