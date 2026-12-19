@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What the text tests share: lowering a text, and comparing two models (ADR 0030).
+#![allow(dead_code)] // each test binary uses some of the helpers
 
 use sysml_model::{Endpoint, FileId, Graph, Property};
 use sysml_semantics::{lower, Lowered};

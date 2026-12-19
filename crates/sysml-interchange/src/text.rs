@@ -8,25 +8,69 @@
 //! symbolic keywords (`:>`, `:`, `:>>`), one member per line indented by four spaces, every
 //! operator expression in parentheses, and comments as `/* … */` with one ` * ` line per line of
 //! their body. Comments and documentation are elements of the model, so they are kept; the layout
-//! and the `//` notes of a source are not, which is what printing with the source keeps (step
-//! 1b.5, its fourth PR). [`format`] lays out a source in the same layout, changing its white
-//! space only (in `text/format.rs`).
+//! and the `//` notes of a source are not, and printing with the source keeps them (step
+//! 1b.5, its fourth PR): [`print_with_source`] copies the text of every member the model has not
+//! changed from its source (in `text/source.rs`). [`format`] lays out a source in the printer's
+//! layout, changing its white space only (in `text/format.rs`).
 
 use sysml_model::{Attr, ElementIx, Endpoint, Graph, Metaclass as M, Value};
 use sysml_syntax::Language;
 
 mod format;
+mod source;
 mod sysml;
 
 pub use format::format;
+pub use source::Source;
 
 /// The model of a fragment, from its root namespace, as text in `language`.
 pub fn print(graph: &Graph, root: ElementIx, language: Language) -> String {
-    let p = Printer { g: graph, language };
+    let p = Printer {
+        g: graph,
+        language,
+        original: None,
+    };
     let mut out = String::new();
     for line in p.members(root, 0, Ctx::Namespace) {
         out.push_str(&line);
         out.push('\n');
+    }
+    out
+}
+
+/// The model of a fragment, from its root namespace, as text in `language`, with the `source` an
+/// earlier version of it was lowered from: the text of every member the model has not changed is
+/// copied from the source, with its layout and notes, and what changed is printed (step 1b.5,
+/// ADR 0030). The model and the source share the ids of the elements they share. Lines end with
+/// the source's first line terminator.
+pub fn print_with_source(
+    graph: &Graph,
+    root: ElementIx,
+    language: Language,
+    source: Source<'_>,
+) -> String {
+    let original = source::Original::new(graph, source, language);
+    if let Some(text) = original.whole(root) {
+        return text.to_owned();
+    }
+    let newline = match source.text.find(['\n', '\r']) {
+        Some(i) if source.text[i..].starts_with("\r\n") => "\r\n",
+        _ => "\n",
+    };
+    let p = Printer {
+        g: graph,
+        language,
+        original: Some(&original),
+    };
+    let mut out = String::new();
+    for line in p.members(root, 0, Ctx::Namespace) {
+        // a line of a comment, or copied, keeps the `\r` of its `\r\n`: not twice
+        let line = match newline {
+            "\r\n" => line.strip_suffix('\r').unwrap_or(&line),
+            _ => &line,
+        };
+        out.push_str(line);
+        out.push_str(newline);
     }
     out
 }
@@ -52,6 +96,8 @@ type Lines = Vec<String>;
 struct Printer<'g> {
     g: &'g Graph,
     language: Language,
+    /// The source to copy unchanged members from, when printing with it.
+    original: Option<&'g source::Original<'g>>,
 }
 
 /// Indent nested lines by one level, each line of a multi-line member too (a comment's), so that
@@ -60,7 +106,13 @@ fn indent(lines: Lines) -> Lines {
     lines
         .iter()
         .flat_map(|l| l.split('\n'))
-        .map(|l| format!("    {l}"))
+        .map(|l| {
+            if l.is_empty() {
+                String::new()
+            } else {
+                format!("    {l}")
+            }
+        })
         .collect()
 }
 
@@ -281,6 +333,9 @@ impl<'g> Printer<'g> {
     fn member_list(&self, e: ElementIx, from: usize, ctx: Ctx) -> Vec<Lines> {
         let rels = self.rels(e);
         let mut out = Vec::new();
+        if let Some(o) = self.original {
+            out.extend(o.opening(self.g, e));
+        }
         let mut i = from;
         while let Some(r) = rels.get(i) {
             i += 1;
@@ -288,21 +343,34 @@ impl<'g> Printer<'g> {
                 let next = rels
                     .get(i)
                     .filter(|n| !self.is_source_succession(**n))
-                    .map(|n| self.member(*n, ctx))
-                    .filter(|lines| !lines.is_empty());
-                if let Some(mut lines) = next {
+                    .map(|n| (*n, self.member(*n, ctx)))
+                    .filter(|(_, lines)| !lines.is_empty());
+                if let Some((n, mut lines)) = next {
                     lines[0] = format!("then {}", lines[0]);
-                    out.push(lines);
+                    out.push(self.with_source(*r, n, lines));
                     i += 1;
                     continue;
                 }
             }
             let lines = self.member(*r, ctx);
             if !lines.is_empty() {
-                out.push(lines);
+                out.push(self.with_source(*r, *r, lines));
             }
         }
+        if let Some(o) = self.original {
+            out.extend(o.dangling(self.g, e, self.g.owner(e).is_none()));
+        }
         out
+    }
+
+    /// The members `first` to `last` printed as `lines`: when printing with the source, its text
+    /// if they are unchanged, else `lines` with the notes the source had around them.
+    fn with_source(&self, first: ElementIx, last: ElementIx, lines: Lines) -> Lines {
+        let Some(o) = self.original else {
+            return lines;
+        };
+        o.reuse(first, last)
+            .unwrap_or_else(|| o.around(self.g, last, lines))
     }
 
     /// MemberPrefix (KerML 8.2.3.4.1): the visibility of a membership, if it is set.
@@ -1492,12 +1560,13 @@ impl<'g> Printer<'g> {
                 if members.is_empty() {
                     "{ }".into()
                 } else if self.rels(body).iter().any(|r| self.has_comment(*r))
-                    || members
-                        .iter()
-                        .any(|m| m.len() > 1 || m.iter().any(|l| l.contains('\n')))
+                    || members.iter().any(|m| {
+                        m.len() > 1 || m.iter().any(|l| l.contains('\n') || l.contains("//"))
+                    })
                 {
                     // a comment keeps its lines, which its body rules need (KerML 8.2.3.3.2),
-                    // and a member with a body has lines of its own, so the body is a block
+                    // a member with a body has lines of its own, and a note copied from the
+                    // source ends its line (8.2.2.1), so the body is a block
                     braced(members)
                 } else {
                     let members: Vec<String> = members.into_iter().flatten().collect();
