@@ -62,7 +62,11 @@ pub fn print_with_source(
         language,
         original: Some(&original),
     };
+    // a leading byte-order mark is trivia of the text, not of its first member (ADR 0013)
     let mut out = String::new();
+    if source.text.starts_with('\u{feff}') {
+        out.push('\u{feff}');
+    }
     for line in p.members(root, 0, Ctx::Namespace) {
         // a line of a comment, or copied, keeps the `\r` of its `\r\n`: not twice
         let line = match newline {
@@ -107,8 +111,8 @@ fn indent(lines: Lines) -> Lines {
         .iter()
         .flat_map(|l| l.split('\n'))
         .map(|l| {
-            if l.is_empty() {
-                String::new()
+            if l.is_empty() || l == "\r" {
+                l.to_owned()
             } else {
                 format!("    {l}")
             }
@@ -370,7 +374,7 @@ impl<'g> Printer<'g> {
             return lines;
         };
         o.reuse(first, last)
-            .unwrap_or_else(|| o.around(self.g, last, lines))
+            .unwrap_or_else(|| o.around(self.g, first, last, lines))
     }
 
     /// MemberPrefix (KerML 8.2.3.4.1): the visibility of a membership, if it is set.
@@ -1561,7 +1565,10 @@ impl<'g> Printer<'g> {
                     "{ }".into()
                 } else if self.rels(body).iter().any(|r| self.has_comment(*r))
                     || members.iter().any(|m| {
-                        m.len() > 1 || m.iter().any(|l| l.contains('\n') || l.contains("//"))
+                        m.len() > 1
+                            || m.iter().any(|l| {
+                                l.contains('\n') || self.original.is_some_and(|o| o.ends_in_note(l))
+                            })
                     })
                 {
                     // a comment keeps its lines, which its body rules need (KerML 8.2.3.3.2),

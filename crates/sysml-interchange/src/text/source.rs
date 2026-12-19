@@ -12,7 +12,10 @@
 use std::collections::HashMap;
 
 use sysml_model::{ElementIx, Endpoint, Graph, Property};
-use sysml_syntax::{parse, Language, SyntaxKind as K, SyntaxNode, SyntaxToken, TextSize};
+use sysml_syntax::{
+    lex, parse, Language, SyntaxElement, SyntaxKind as K, SyntaxNode, SyntaxToken, TextRange,
+    TextSize,
+};
 
 use super::Lines;
 
@@ -30,6 +33,7 @@ pub struct Source<'a> {
 pub(super) struct Original<'a> {
     text: &'a str,
     graph: &'a Graph,
+    language: Language,
     tree: SyntaxNode,
     /// For each element of the model printed, its element in the source if it is unchanged.
     unchanged: Vec<Option<ElementIx>>,
@@ -52,6 +56,7 @@ impl<'a> Original<'a> {
         Original {
             text: source.text,
             graph: source.graph,
+            language,
             tree: parse(language, source.text).syntax(),
             unchanged,
         }
@@ -95,16 +100,37 @@ impl<'a> Original<'a> {
         Some(self.lines(from, start, to))
     }
 
-    /// `lines`, a changed member printed, with the notes and blank lines the source had around
-    /// it.
-    pub(super) fn around(&self, g: &Graph, r: ElementIx, mut lines: Lines) -> Lines {
-        let Some((start, end)) = self.same(g, r).and_then(|o| self.range(o)) else {
+    /// Whether a line printed ends in a note (KerML 8.2.2.1), which only a line copied from the
+    /// source can.
+    pub(super) fn ends_in_note(&self, line: &str) -> bool {
+        line.contains("//")
+            && lex(self.language, line)
+                .tokens
+                .iter()
+                .any(|t| t.kind == K::SingleLineNote)
+    }
+
+    /// `lines`, the changed members `first` to `last` printed, with the notes and blank lines the
+    /// source had around them: before `first`, and after `last` on its last line.
+    pub(super) fn around(
+        &self,
+        g: &Graph,
+        first: ElementIx,
+        last: ElementIx,
+        mut lines: Lines,
+    ) -> Lines {
+        let range = |r| self.same(g, r).and_then(|o| self.range(o));
+        let (Some((start, _)), Some((_, end))) = (range(first), range(last)) else {
             return lines;
         };
         let from = self.leading(start);
         if from < start {
             let mut before = self.lines(from, start, start);
-            before.pop(); // the indentation of the member's line
+            // the start of the member's line: its indentation, and the notes before it there
+            let line = before.pop().unwrap_or_default();
+            if let Some(first) = lines.first_mut().filter(|_| !line.trim().is_empty()) {
+                *first = format!("{} {first}", line.trim());
+            }
             before.append(&mut lines);
             lines = before;
         }
@@ -125,11 +151,10 @@ impl<'a> Original<'a> {
         let (end, last) = if root {
             (self.text.len(), self.tree.last_token()?)
         } else {
-            let s = self.graph.span(o)?;
-            let close = self.token_at((s.end as usize).checked_sub(1)?)?;
-            if close.kind() != K::RBrace {
-                return None;
-            }
+            let close = self
+                .body(o)?
+                .last_token()
+                .filter(|t| t.kind() == K::RBrace)?;
             (usize::from(close.text_range().start()), close.prev_token()?)
         };
         if !last.kind().is_trivia() {
@@ -139,7 +164,11 @@ impl<'a> Original<'a> {
         while let Some(p) = first.prev_token().filter(|p| p.kind().is_trivia()) {
             first = p;
         }
-        let from = self.after_line(&first, end)?;
+        let from = if first.prev_token().is_none() {
+            self.bom()
+        } else {
+            self.after_line(&first, end)?
+        };
         let region = &self.text[from..end];
         let start = from + (region.len() - region.trim_start().len());
         let mut lines = self.lines(from, start.min(end), end);
@@ -155,18 +184,8 @@ impl<'a> Original<'a> {
     /// The notes on the line of the `{` of the source's body of `e`, which go with neither its
     /// head nor a member, as a line.
     pub(super) fn opening(&self, g: &Graph, e: ElementIx) -> Option<Lines> {
-        let s = self.graph.span(self.same(g, e)?)?;
-        let range = sysml_syntax::TextRange::new(s.start.into(), s.end.into());
-        let mut node = match self.tree.covering_element(range) {
-            sysml_syntax::SyntaxElement::Node(n) => n,
-            sysml_syntax::SyntaxElement::Token(t) => t.parent()?,
-        };
-        while let Some(p) = node.parent().filter(|p| p.text_range() == range) {
-            node = p;
-        }
-        let open = node
-            .children()
-            .find(|c| c.kind() == K::Body)?
+        let open = self
+            .body(self.same(g, e)?)?
             .first_token()
             .filter(|t| t.kind() == K::LBrace)?;
         let mut notes = Vec::new();
@@ -181,6 +200,30 @@ impl<'a> Original<'a> {
             t = tok.next_token();
         }
         (!notes.is_empty()).then(|| vec![notes.join(" ")])
+    }
+
+    /// The body of the source's element `o`: the Body child of the outermost node of its span.
+    fn body(&self, o: ElementIx) -> Option<SyntaxNode> {
+        let s = self.graph.span(o)?;
+        let range = TextRange::new(s.start.into(), s.end.into());
+        let mut node = match self.tree.covering_element(range) {
+            SyntaxElement::Node(n) => n,
+            SyntaxElement::Token(t) => t.parent()?,
+        };
+        while let Some(p) = node.parent().filter(|p| p.text_range() == range) {
+            node = p;
+        }
+        node.children().find(|c| c.kind() == K::Body)
+    }
+
+    /// The length of a leading byte-order mark, which is the text's, not its first member's
+    /// (ADR 0013).
+    fn bom(&self) -> usize {
+        if self.text.starts_with('\u{feff}') {
+            '\u{feff}'.len_utf8()
+        } else {
+            0
+        }
     }
 
     fn token_at(&self, offset: usize) -> Option<SyntaxToken> {
@@ -202,7 +245,7 @@ impl<'a> Original<'a> {
             prev = first.prev_token();
         }
         if prev.is_none() {
-            return 0;
+            return self.bom().min(start);
         }
         if usize::from(first.text_range().start()) >= start {
             return start;
@@ -266,6 +309,13 @@ impl<'a> Original<'a> {
                 // a `\r` before the `\n` stays: in a comment, it is in the body
                 if i == 0 && from == start {
                     return l.to_owned();
+                }
+                // a line of white space is empty
+                if l.trim_end_matches('\r')
+                    .trim_start_matches([' ', '\t'])
+                    .is_empty()
+                {
+                    return if l.ends_with('\r') { "\r" } else { "" }.to_owned();
                 }
                 let strip = l
                     .chars()
