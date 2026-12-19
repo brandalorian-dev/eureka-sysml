@@ -220,7 +220,7 @@ fn what_an_edit_keeps_of_the_source() {
     // an unchanged member is copied with the notes and blank lines before it and the note after
     // it; a changed one is printed, with the notes around it; the notes on the line of a
     // reprinted body's `{` go first in it, and those at the end of a body or the text stay
-    let cases: [(Language, &str, &str, &str, &str); 3] = [
+    let cases: [(Language, &str, &str, &str, &str); 8] = [
         (
             Language::KerML,
             "package P { // p\n  // before A\n  class A; // after A\n\n  /* doc */\n  class B {\n      feature x; // x\n  }\n  // at the end of P\n}\n// at the end\n",
@@ -244,6 +244,46 @@ fn what_an_edit_keeps_of_the_source() {
             "d",
             "action def A {\n    action a;\n    then  action b; // b\n    action d;\n}\n",
         ),
+        // a note on the line of a changed member, before it
+        (
+            Language::KerML,
+            "package P {\n    //* n */ class B;\n}\n",
+            "B",
+            "C",
+            "package P {\n    //* n */ class C;\n}\n",
+        ),
+        // the notes before a changed `then` and its member
+        (
+            Language::SysML,
+            "action def A {\n    action a;\n    // why b\n    then action b;\n}\n",
+            "b",
+            "c",
+            "action def A {\n    action a;\n    // why b\n    then action c;\n}\n",
+        ),
+        // a copied blank line is empty, with `\r\n` too
+        (
+            Language::KerML,
+            "package P {\r\n    class A {\r\n        feature x;\r\n   \r\n        feature y;\r\n    }\r\n}\r\n",
+            "P",
+            "Q",
+            "package Q {\r\n    class A {\r\n        feature x;\r\n\r\n        feature y;\r\n    }\r\n}\r\n",
+        ),
+        // the notes of a body expression stay in it, once, when its feature changes
+        (
+            Language::KerML,
+            "package P {\n    feature f = xs->select { in x; x > 0\n        // note\n    };\n}\n",
+            "f",
+            "g",
+            "package P {\n    feature g = xs->select {\n        in x;\n        x > 0\n        // note\n    };\n}\n",
+        ),
+        // the byte-order mark stays first when the first member changes (ADR 0013)
+        (
+            Language::KerML,
+            "\u{feff}package P;\npackage Q;\n",
+            "P",
+            "R",
+            "\u{feff}package R {}\npackage Q;\n",
+        ),
     ];
     let failures: Vec<String> = cases
         .iter()
@@ -255,4 +295,17 @@ fn what_an_edit_keeps_of_the_source() {
         })
         .collect();
     assert!(failures.is_empty(), "{}", failures.join("\n\n"));
+}
+
+#[test]
+fn a_string_with_two_slashes_does_not_make_a_body_expression_a_block() {
+    // `//` in a string or a name is no note (KerML 8.2.2.1, 8.2.2.5): the body stays inline, as
+    // the formatter writes it
+    let source = "feature f = xs->select { in x; x == \"a//b\" };\n";
+    let (_, lowered) = model(Language::KerML, source);
+    let printed = text::print(&lowered.graph, lowered.root, Language::KerML);
+    assert!(
+        printed.contains("{ in feature x; x == \"a//b\" }"),
+        "printed:\n{printed}"
+    );
 }

@@ -67,10 +67,11 @@ The printer was changed in the same PR to agree with the formatter. A body expre
   - the notes after it on its last line.
 
   A `then` and the member after it are copied together when both are unchanged (SysML 8.2.2.17.8).
-- *What is printed.* A changed member is printed in the canonical form, and the members inside it are again copied where unchanged. It keeps the notes and blank lines the source had around it. Two more kinds of note are kept when their body is reprinted:
+- *What is printed.* A changed member is printed in the canonical form, and the members inside it are again copied where unchanged. It keeps the notes and blank lines the source had around it, a note before it on its own line included (for a `then` and its member, those before the `then`). Two more kinds of note are kept when their body is reprinted:
   - a note on the line of the body's `{`, which goes with neither the head nor a member, becomes the first line of the body;
   - the notes after a body's last member, before its `}` or at the end of the text, stay at its end.
-- *Indentation.* Copied text loses the indentation of its first line, and the printer indents it where it goes, so its later lines keep their indentation relative to it. A line with nothing but white space becomes empty.
+- *Indentation.* Copied text loses the indentation of its first line, and the printer indents it where it goes, so its later lines keep their indentation relative to it. A line with nothing but white space becomes empty, with `\r\n` too.
+- *Byte-order mark.* A leading byte-order mark is the text's, not its first member's (ADR 0013): the printed text starts with it when the source does, and no member's copied text holds it.
 - *Line terminators.* The printed lines end with the source's first line terminator. A copied line keeps the `\r` of its `\r\n`, which in a comment is part of its body.
 - *Note 1: notes inside a changed head are lost.* A note between the tokens of a changed member's declaration, such as `part p // note` followed by `: P;` on the next line, is lost, as are the notes of a member the edit deletes. The head is printed from the model, which does not hold notes.
 - *Note 2: copied text keeps its meaning only if its context does.* Copied text lowers to the same elements only where its context is the same. The lowering implies some values from the owner, such as a usage's `isComposite` or a parameter's direction. An edit that changes the owner in a way that changes what its members' text implies (a `part def` made an `attribute def`) gives a text that lowers to another model.
